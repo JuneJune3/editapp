@@ -7,6 +7,8 @@ export interface Highlight {
   end: number
   title: string
   reason?: string
+  /** A ready-to-post social caption with a few hashtags. */
+  caption?: string
   /** Caption lines, t in seconds from the clip's own start. */
   captions?: { t: number; text: string }[]
 }
@@ -30,7 +32,7 @@ function sanitize(raw: any[], dur: number, o: FindOpts): Highlight[] {
     const caps = Array.isArray(h.captions) ? h.captions
       .map((c: any) => ({ t: clamp(Number(c.t) || 0, 0, e - s), text: String(c.text || '').trim() }))
       .filter((c: any) => c.text).sort((a: any, b: any) => a.t - b.t) : undefined
-    out.push({ start: s, end: e, title: String(h.title || 'Clip').trim().slice(0, 100), reason: h.reason ? String(h.reason).slice(0, 200) : undefined, captions: caps })
+    out.push({ start: s, end: e, title: String(h.title || 'Clip').trim().slice(0, 100), reason: h.reason ? String(h.reason).slice(0, 200) : undefined, caption: h.caption ? String(h.caption).slice(0, 300) : undefined, captions: caps })
   }
   return out.sort((a, b) => a.start - b.start).slice(0, o.count)
 }
@@ -39,7 +41,7 @@ const brief = (o: FindOpts) =>
   `You are a short-form video editor. From this ${'${dur}'} audio, choose up to ${o.count} standalone moments that would make great vertical clips (TikTok / YouTube Shorts / Reels).` +
   ` Each should be ${o.minSec}-${o.maxSec} seconds, start and end on a natural sentence, and hook the viewer fast.` +
   (o.want ? ` The person is looking for: ${o.want}.` : '') +
-  ` Give start and end in seconds from the very beginning. Give a punchy title (no hashtags) and a one-line reason. Also give caption lines: short on-screen text with t = seconds from that clip's own start.`
+  ` Give start and end in seconds from the very beginning. Give a punchy title (no hashtags) and a one-line reason. Give a ready-to-post social caption with 2-4 relevant hashtags. Also give caption lines: short on-screen text with t = seconds from that clip's own start.`
 
 // ---- Gemini -------------------------------------------------------------
 const G = 'https://generativelanguage.googleapis.com'
@@ -48,7 +50,7 @@ const schema = {
   items: {
     type: 'object',
     properties: {
-      start: { type: 'number' }, end: { type: 'number' }, title: { type: 'string' }, reason: { type: 'string' },
+      start: { type: 'number' }, end: { type: 'number' }, title: { type: 'string' }, reason: { type: 'string' }, caption: { type: 'string' },
       captions: { type: 'array', items: { type: 'object', properties: { t: { type: 'number' }, text: { type: 'string' } }, required: ['t', 'text'] } },
     },
     required: ['start', 'end', 'title'],
@@ -111,7 +113,7 @@ async function openaiFind(k: AIKey, audio: ClipAudio, dur: number, o: FindOpts, 
   if (!transcript.trim()) throw new Error('No speech was found in this video.')
   on('Finding the best moments…')
   const prompt = brief(o).replace('${dur}', `${Math.round(dur)}s`) +
-    `\n\nReturn JSON: {"clips":[{"start":number,"end":number,"title":string,"reason":string}]}. Transcript with [seconds] timestamps:\n` + transcript.slice(0, 48000)
+    `\n\nReturn JSON: {"clips":[{"start":number,"end":number,"title":string,"reason":string,"caption":string}]}. Transcript with [seconds] timestamps:\n` + transcript.slice(0, 48000)
   const cr = await fetch(`${OA}/chat/completions`, {
     method: 'POST', headers: { Authorization: `Bearer ${k.key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: k.model, temperature: 0.4, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }),

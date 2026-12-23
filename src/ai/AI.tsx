@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { Check, Film, Key, Scissors, Sparkles, X } from 'lucide-react'
+import { Check, Clock, Film, Key, Scissors, Sparkles, X } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { edit, fail, get, importMedia, openComp, toast, useS } from '../ui/store'
 import type { Asset } from '../core/types'
@@ -8,6 +8,9 @@ import { currentKey, DEFAULT_MODEL, forgetAIKey, hasKey, KEY_PAGE, PROVIDER_NAME
 import { extractWav, MAX_AUDIO_SEC } from './wav'
 import { findHighlights, testKey, type Highlight } from './providers'
 import { buildClips } from './clips'
+import { addPosts } from './queue'
+import { CADENCE, spread, type Cadence } from './schedtime'
+import { openSchedule } from './Schedule'
 import './ai.css'
 
 const ui = create<{ open: boolean }>(() => ({ open: false }))
@@ -75,6 +78,10 @@ function Finder() {
   const [captions, setCaptions] = useState(true)
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const [err, setErr] = useState('')
+  const [schedule, setSchedule] = useState(true)
+  const [startDay, setStartDay] = useState<'today' | 'tomorrow'>('tomorrow')
+  const [hour, setHour] = useState(18)
+  const [cadence, setCadence] = useState<Cadence>('day')
 
   const a = src ? (assets[src] as Asset) : null
   const tooLong = a && a.dur > MAX_AUDIO_SEC
@@ -99,9 +106,14 @@ function Finder() {
     try {
       let ids: string[] = []
       edit('Add AI clips', p => { ids = buildClips(p, src, chosen, { vertical, captions, fps: a?.fps && a.fps <= 60 ? Math.round(a.fps) : 30 }) })
+      if (schedule && ids.length) {
+        const times = spread(ids.length, startDay, hour, cadence)
+        addPosts(ids.map((id, i) => ({ comp: id, title: chosen[i].title, caption: chosen[i].caption || chosen[i].title, at: times[i] })))
+      }
       if (ids[0]) openComp(ids[0])
-      toast(`Added ${ids.length} clip${ids.length === 1 ? '' : 's'} as new comps.`)
+      toast(schedule ? `Added ${ids.length} clips and put them on your schedule.` : `Added ${ids.length} clip${ids.length === 1 ? '' : 's'} as new comps.`)
       shut()
+      if (schedule && ids.length) setTimeout(openSchedule, 300)
     } catch (e) { fail(e) }
   }
 
@@ -111,9 +123,15 @@ function Finder() {
     <p className="c-lead">Each becomes its own vertical comp you can tweak and export. Untick any you don't want.</p>
     <ul className="ai-clips">{stage.clips.map((c, i) => <li key={i} className={cx(!stage.pick[i] && 'off')} onClick={() => setStage(s => s.kind === 'done' ? { ...s, pick: s.pick.map((p, j) => j === i ? !p : p) } : s)}>
       <input type="checkbox" checked={stage.pick[i]} readOnly aria-label={c.title} />
-      <div><b>{c.title}</b>{c.reason && <span>{c.reason}</span>}</div>
+      <div><b>{c.title}</b>{c.caption ? <span>{c.caption}</span> : c.reason ? <span>{c.reason}</span> : null}</div>
       <span className="tm">{fmtRange(c.start, c.end)}</span>
     </li>)}</ul>
+    <label className="ai-mini" style={{ marginTop: 4 }}><input type="checkbox" checked={schedule} onChange={e => setSchedule(e.target.checked)} /><Clock size={14} />Put them on a posting schedule</label>
+    {schedule && <div className="ai-row">
+      <select className="c-in" value={startDay} onChange={e => setStartDay(e.target.value as 'today' | 'tomorrow')}><option value="today">Starting today</option><option value="tomorrow">Starting tomorrow</option></select>
+      <select className="c-in" value={hour} onChange={e => setHour(+e.target.value)} aria-label="Time of day">{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h % 12 || 12}{h < 12 ? 'am' : 'pm'}</option>)}</select>
+      <select className="c-in" value={cadence} onChange={e => setCadence(e.target.value as Cadence)}>{CADENCE.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+    </div>}
   </Sheet>
 
   return <Sheet title="Find clips with AI" foot={<button className="c-b pri" disabled={!a || !!tooLong} onClick={run}><Sparkles size={15} />Find clips</button>}>

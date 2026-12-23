@@ -78,7 +78,9 @@ The AI runs on the person's own key, so clipping costs the project nothing. Gemi
 
 ## Posting
 
-- **YouTube Shorts** — planned next. We already have Google sign-in, and YouTube supports a scheduled `publishAt`. Uploads from an unverified API project are forced private until the project passes Google's audit.
+The clip finder can drop its clips straight onto a **posting schedule**: the AI also writes a social caption per clip, and `src/ai/schedtime.ts` spreads them over the coming days at a chosen hour and cadence. The queue (`src/ai/queue.ts`) is kept on the device; the **Posting schedule** panel (`src/ai/Schedule.tsx`) lists each post with an editable time, title and caption.
+
+- **YouTube Shorts** — wired via `src/ai/youtube.ts`: connect the Google/YouTube account (extra `youtube.upload` scope), render the clip and upload with YouTube's own `publishAt`, so nothing runs on our side at post time. We already have Google sign-in, and YouTube supports a scheduled `publishAt`. Uploads from an unverified API project are forced private until the project passes Google's audit.
 - **TikTok** — no simple path. An app must pass TikTok's Content Posting API audit before posts can be public; until then every post is forced to private/self-only and only 5 users can post per 24 h. So TikTok stays export-and-post-yourself unless that audit is done.
 - **Scheduling off-platform** would need a server holding people's tokens, which is a security cost a public project shouldn't carry, so it's avoided.
 

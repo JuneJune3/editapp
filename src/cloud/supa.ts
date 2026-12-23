@@ -83,6 +83,18 @@ export async function finish(url: string) {
   finally { useAcc.setState({ busy: false }) }
 }
 
+/** Ask Google for an extra permission (e.g. uploading to YouTube) on top of sign-in. */
+export async function grantScope(scopes: string) {
+  const { data, error } = await supa().auth.signInWithOAuth({ provider: 'google', options: { scopes, queryParams: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' }, redirectTo: backTo(), skipBrowserRedirect: own } })
+  if (error) throw error
+  if (own && data?.url) { if (desktop) desktop.signin(data.url); else open(data.url, '_system') }
+}
+/** The Google access token for calling Google APIs directly, if the session has one. */
+export async function providerToken(): Promise<string | null> {
+  const { data } = await supa().auth.getSession()
+  return (data.session as unknown as { provider_token?: string })?.provider_token ?? null
+}
+
 export async function signOut() {
   useAcc.setState({ busy: true })
   try { await supa().auth.signOut() } finally { useAcc.setState({ busy: false, me: null }) }

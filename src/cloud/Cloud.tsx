@@ -62,10 +62,10 @@ function Code({ code }: { code: string }) {
 function Share() {
   const r = useRoom(), who = me(), [busy, setBusy] = useState(false)
   const mine = r.owner === who?.id
-  const start = async () => { setBusy(true); try { await shareThis(); toast('Shared. Give people the code.') } catch (e) { fail(e) } finally { setBusy(false) } }
-  if (!r.id) return <Sheet title="Edit together" foot={<><button className="c-b" onClick={() => openPanel('join')}>I have a code</button><button className="c-b pri" disabled={busy} onClick={start}>{busy ? 'Sharing…' : 'Share this project'}</button></>}>
-    <p className="c-lead">Sharing puts this project online so up to 5 people can edit it at the same time. Everyone sees the same timeline as it changes.</p>
-    <p className="c-note">Clips stay on each person's own device, so everyone adds their own copy of the footage. Stop sharing whenever you like.</p>
+  const start = async () => { setBusy(true); try { await shareThis(); toast('Lobby created. Give people the code.') } catch (e) { fail(e) } finally { setBusy(false) } }
+  if (!r.id) return <Sheet title="Create a lobby" foot={<><button className="c-b" onClick={() => openPanel('join')}>I have a code</button><button className="c-b pri" disabled={busy} onClick={start}>{busy ? 'Creating…' : 'Create code'}</button></>}>
+    <p className="c-lead">A lobby puts this project online so up to 5 people can edit it at the same time. Everyone sees the same timeline as it changes.</p>
+    <p className="c-note">Clips stay on each person's own device, so everyone adds their own copy of the footage. Close the lobby whenever you like.</p>
   </Sheet>
   const people = [{ id: who!.id, name: 'You' }, ...r.mates.map(m => ({ id: m.id, name: m.name }))]
   return <Sheet title="Edit together" foot={<>
@@ -179,8 +179,9 @@ export function SharedHome({ mobile }: { mobile?: boolean }) {
   const who = useAcc(s => s.me), ready = useAcc(s => s.ready)
   if (!ready) return null
   return <div className={cx('c-home', mobile && 'm')}>
-    <button onClick={() => openPanel(who ? 'rooms' : 'signin')}><Users size={16} />{who ? 'Shared projects' : 'Edit with friends'}</button>
+    <button className="pri" onClick={() => openPanel(who ? 'share' : 'signin')}><Users size={16} />{who ? 'Create a lobby' : 'Edit with friends'}</button>
     {who && <button onClick={() => openPanel('join')}><UserPlus size={16} />Join with a code</button>}
+    {who && <button onClick={() => openPanel('rooms')}><Users size={16} />My lobbies</button>}
   </div>
 }
 export { useUI }
