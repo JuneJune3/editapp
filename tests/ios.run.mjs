@@ -4,7 +4,10 @@ import { spawn } from 'child_process'
 const drv = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' }); drv.on('exit', c => console.log('driver stopped', c))
 for (let i = 0; i < 60; i++) { if (await fetch('http://localhost:4444/status').then(() => true, () => false)) break; await new Promise(r => setTimeout(r, 2000)) }
 const call = async (m, p, b) => { const r = await fetch('http://localhost:4444' + p, { method: m, headers: { 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }), j = await r.json(); if (j.value?.error) throw new Error(j.value.error + ': ' + j.value.message); return j.value }
-const s = await call('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' } } }), S = '/session/' + s.sessionId; console.log(JSON.stringify(s.capabilities))
+const make = () => call('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' } } })
+let s; for (let i = 0; i < 4 && !s; i++) s = await make().catch(e => { console.log('try again:', e.message.slice(0, 80)) })
+if (!s) process.exit(1)
+const S = '/session/' + s.sessionId; console.log(JSON.stringify(s.capabilities))
 let fail = 1
 try {
   await call('POST', S + '/timeouts', { script: 600000, pageLoad: 60000 }); await call('POST', S + '/url', { url: process.env.URL }); await new Promise(r => setTimeout(r, 6000)); const shot = async n => writeFileSync(`shots/ios-${n}.png`, Buffer.from(await call('GET', S + '/screenshot'), 'base64')); await shot(1)
