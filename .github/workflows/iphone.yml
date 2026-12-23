@@ -4,7 +4,7 @@ on: { workflow_dispatch: {}, push: { branches: [main], paths: ['.github/iphone-c
 permissions: { contents: write }
 jobs:
   safari:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
