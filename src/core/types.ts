@@ -1,0 +1,70 @@
+/** Project model. Plain JSON with stable ids so it can be saved, diffed and (later) synced live. */
+export type Vec = number[]
+export type Val = number | number[] | string | boolean
+/** Ease from this key to the next one as a CSS-style cubic bezier. */
+export type Ease = [number, number, number, number]
+export interface Key { id: string; t: number; v: Val; e: Ease; hold?: boolean }
+/** v is the static value; k (when present and non-empty) animates it. Key times are in layer time. */
+export interface Prop { v: Val; k?: Key[] }
+export type Props = Record<string, Prop>
+
+export type LayerType = 'video' | 'image' | 'audio' | 'text' | 'shape' | 'solid' | 'adjust' | 'null' | 'camera' | 'comp'
+export type BlendMode = 'normal' | 'add' | 'screen' | 'multiply' | 'overlay' | 'softLight' | 'hardLight' | 'lighten' | 'darken' | 'colorDodge' | 'colorBurn' | 'difference' | 'exclusion' | 'subtract' | 'hue' | 'saturation' | 'color' | 'luminosity'
+export type MatteMode = 'alpha' | 'alphaInv' | 'luma' | 'lumaInv'
+export type Interp = 'none' | 'blend' | 'flow'
+
+export interface Effect { id: string; type: string; on: boolean; p: Props; open?: boolean }
+export interface MaskPoint { x: number; y: number; ix: number; iy: number; ox: number; oy: number }
+export interface Mask { id: string; name: string; mode: 'add' | 'subtract' | 'intersect'; inverted: boolean; closed: boolean; pts: MaskPoint[]; p: Props }
+
+export interface TextDoc {
+  text: string; font: string; weight: number; italic: boolean; caps: boolean
+  align: 'left' | 'center' | 'right'
+  animIn: string; animInDur: number; animOut: string; animOutDur: number; animBy: 'char' | 'word' | 'line'
+}
+export interface ShapeDoc { kind: string; pts?: MaskPoint[]; closed?: boolean }
+
+export interface Layer {
+  id: string; type: LayerType; name: string
+  /** comp time where layer time = 0 */
+  start: number
+  /** visible range, comp time */
+  in: number; out: number
+  visible: boolean; solo: boolean; locked: boolean; audio: boolean
+  color: number
+  blend: BlendMode
+  threeD: boolean; motionBlur: boolean; fx: boolean
+  parent?: string
+  matte?: { layer: string; mode: MatteMode }
+  asset?: string; comp?: string
+  interp: Interp
+  remapOn: boolean
+  p: Props
+  effects: Effect[]
+  masks: Mask[]
+  text?: TextDoc
+  shape?: ShapeDoc
+  size?: [number, number]
+}
+
+export interface Comp {
+  id: string; name: string; w: number; h: number; fps: number; dur: number
+  bg: [number, number, number]
+  layers: Layer[]
+  /** beat / user markers, comp time */
+  markers: { t: number; kind: 'beat' | 'user'; label?: string }[]
+  work: [number, number]
+  shutter: number
+}
+export interface Asset {
+  id: string; name: string; kind: 'video' | 'image' | 'audio'
+  path?: string; w: number; h: number; dur: number; fps: number; hasAudio: boolean; bytes: number
+}
+export interface Project {
+  format: 1; id: string; name: string
+  assets: Record<string, Asset>
+  comps: Record<string, Comp>
+  order: string[]
+}
+/** Address of a property inside a layer. */
+export type PropRef = { layer: string; group: 'p' | 'fx' | 'mask'; item?: string; name: string }

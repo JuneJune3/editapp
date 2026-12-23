@@ -1,0 +1,170 @@
+import type { Comp, Layer, MaskPoint } from '../core/types'
+import { num, vec, bezier, evalProp } from '../core/anim'
+
+export const css = (c: number[], a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`
+type Ctx = OffscreenCanvasRenderingContext2D
+export function canvas(w: number, h: number) { const c = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); return { c, x: c.getContext('2d', { willReadFrequently: false })! as Ctx } }
+
+// ---- text ---------------------------------------------------------------
+export const TEXT_ANIMS = ['None', 'Fade', 'Rise', 'Drop', 'Pop', 'Zoom out', 'Typewriter', 'Slide', 'Spin', 'Blur', 'Flicker', 'Stretch']
+interface Unit { dx: number; dy: number; sc: number; sx: number; rot: number; a: number; blur: number }
+/** u: 0 = hidden, 1 = settled */
+function animUnit(name: string, u: number, size: number, i: number): Unit {
+  const r: Unit = { dx: 0, dy: 0, sc: 1, sx: 1, rot: 0, a: 1, blur: 0 }
+  if (name === 'None' || u >= 1) return r
+  if (u <= 0) { r.a = 0; return r }
+  const e = bezier([0.16, 1, 0.3, 1], u), back = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2)
+  r.a = Math.min(1, u * 2.5)
+  if (name === 'Rise') r.dy = (1 - e) * size * 0.9
+  else if (name === 'Drop') r.dy = -(1 - e) * size * 0.9
+  else if (name === 'Pop') r.sc = Math.max(0.01, back)
+  else if (name === 'Zoom out') { r.sc = 1 + (1 - e) * 2; r.blur = (1 - e) * size * 0.08 }
+  else if (name === 'Typewriter') r.a = u > 0.5 ? 1 : 0
+  else if (name === 'Slide') { r.dx = (1 - e) * size * 1.6; r.blur = (1 - e) * size * 0.05 }
+  else if (name === 'Spin') { r.rot = (1 - e) * -120; r.sc = Math.max(0.01, e) }
+  else if (name === 'Blur') { r.a = u; r.blur = (1 - e) * size * 0.35 }
+  else if (name === 'Flicker') { const k = Math.sin((u * 37 + i * 3.1) * 7.3); r.a = u > 0.85 ? 1 : k > 0.1 ? 0.9 : 0.08 }
+  else if (name === 'Stretch') { r.sx = Math.max(0.01, e); r.a = Math.min(1, u * 3) }
+  return r
+}
+export interface TextLayout { lines: { s: string; w: number; x: number; y: number }[]; w: number; h: number; size: number; font: string; lead: number; track: number }
+const measure = canvas(4, 4).x
+export function layoutText(l: Layer, comp: { w: number; h: number }, lt: number): TextLayout {
+  const d = l.text!, size = Math.max(1, num(l.p.size, lt, 100)), track = num(l.p.track, lt, 0) / 1000 * size, lead = size * num(l.p.lead, lt, 110) / 100
+  const font = `${d.italic ? 'italic ' : ''}${d.weight} ${size}px "${d.font}", "Segoe UI", sans-serif`
+  measure.font = font; (measure as any).letterSpacing = track + 'px'
+  const raw = (d.caps ? d.text.toUpperCase() : d.text).split('\n')
+  const ws = raw.map(s => Math.max(0, measure.measureText(s).width - (s ? track : 0)))
+  const W = Math.max(1, ...ws), H = size + lead * (raw.length - 1)
+  const x0 = comp.w / 2 - W / 2, y0 = comp.h / 2 - H / 2 + size * 0.82
+  return { lines: raw.map((s, i) => ({ s, w: ws[i], x: x0 + (d.align === 'center' ? (W - ws[i]) / 2 : d.align === 'right' ? W - ws[i] : 0), y: y0 + i * lead })), w: W, h: H, size, font, lead, track }
+}
+export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: number, k: number) {
+  const lt = t - l.start, d = l.text!, L = layoutText(l, comp, lt)
+  const fill = css(vec(l.p.fill, lt, [1, 1, 1])), sw = num(l.p.strokeW, lt), stroke = css(vec(l.p.stroke, lt, [0, 0, 0]))
+  x.setTransform(k, 0, 0, k, 0, 0)
+  x.font = L.font; (x as any).letterSpacing = L.track + 'px'; x.lineJoin = 'round'; x.textBaseline = 'alphabetic'
+  const inOn = d.animIn !== 'None' && d.animInDur > 0, outOn = d.animOut !== 'None' && d.animOutDur > 0
+  const tin = t - l.in, tout = l.out - t
+  const put = (s: string, px: number, py: number) => { if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; x.strokeText(s, px, py) } x.fillStyle = fill; x.fillText(s, px, py) }
+  if (!(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) { for (const n of L.lines) put(n.s, n.x, n.y); return }
+  const units: { s: string; x: number; y: number; w: number }[] = []
+  for (const n of L.lines) {
+    if (d.animBy === 'line') { units.push({ s: n.s, x: n.x, y: n.y, w: n.w }); continue }
+    const parts = d.animBy === 'word' ? n.s.split(/(\s+)/) : [...n.s]
+    let pre = ''
+    for (const p of parts) { if (p.trim()) units.push({ s: p, x: n.x + x.measureText(pre).width, y: n.y, w: x.measureText(p).width }); pre += p }
+  }
+  const N = units.length, span = 0.45
+  const prog = (time: number, dur: number, i: number) => N > 1 ? (time / dur - (i / (N - 1)) * (1 - span)) / span : time / dur
+  units.forEach((u, i) => {
+    let a = animUnit('None', 1, L.size, i)
+    if (inOn && tin < d.animInDur) a = animUnit(d.animIn, prog(tin, d.animInDur, i), L.size, i)
+    else if (outOn && tout < d.animOutDur) a = animUnit(d.animOut, prog(tout, d.animOutDur, N - 1 - i), L.size, i)
+    if (a.a <= 0) return
+    const cx = u.x + u.w / 2, cy = u.y - L.size * 0.35
+    x.save(); x.globalAlpha = a.a
+    if (a.blur > 0.3) x.filter = `blur(${(a.blur * k).toFixed(2)}px)`
+    x.translate(cx + a.dx, cy + a.dy); x.rotate(a.rot * Math.PI / 180); x.scale(a.sc * a.sx, a.sc)
+    put(u.s, -u.w / 2, L.size * 0.35)
+    x.restore()
+  })
+}
+
+// ---- shapes -------------------------------------------------------------
+export const SHAPES = ['Rectangle', 'Ellipse', 'Triangle', 'Polygon', 'Star', 'Heart', 'Arrow', 'Line', 'Ring', 'Cross', 'Bolt', 'Speech', 'Path']
+export function flatten(pts: MaskPoint[], closed: boolean, steps = 24): number[][] {
+  const o: number[][] = [], n = pts.length
+  if (!n) return o
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = pts[i], b = pts[(i + 1) % n]
+    const straight = !a.ox && !a.oy && !b.ix && !b.iy, m = straight ? 1 : steps
+    for (let s = 0; s < m; s++) {
+      const u = s / m, v = 1 - u
+      const f = (p: number, q: number, r: number, w: number) => v * v * v * p + 3 * v * v * u * q + 3 * v * u * u * r + u * u * u * w
+      o.push([f(a.x, a.x + a.ox, b.x + b.ix, b.x), f(a.y, a.y + a.oy, b.y + b.iy, b.y)])
+    }
+  }
+  if (!closed) o.push([pts[n - 1].x, pts[n - 1].y])
+  return o
+}
+/** Outline(s) centred on 0,0. */
+export function shapePaths(l: Layer, lt: number): { pts: number[][]; closed: boolean }[] {
+  const s = l.shape!, w = num(l.p.w, lt, 300) / 2, h = num(l.p.h, lt, 300) / 2, k = s.kind
+  const poly = (n: number, inner = 0) => { const o: number[][] = [], m = inner ? n * 2 : n; for (let i = 0; i < m; i++) { const a = i / m * Math.PI * 2 - Math.PI / 2, r = inner && i % 2 ? inner : 1; o.push([Math.cos(a) * w * r, Math.sin(a) * h * r]) } return o }
+  const unit = (p: number[][]) => p.map(([x, y]) => [x * w, y * h])
+  const ell = (a: number, b: number) => Array.from({ length: 96 }, (_, i) => [Math.cos(i / 48 * Math.PI) * a, Math.sin(i / 48 * Math.PI) * b])
+  const one = (pts: number[][], closed = true) => [{ pts, closed }]
+  if (k === 'Path') return one(flatten(s.pts ?? [], !!s.closed), !!s.closed)
+  if (k === 'Ellipse') return one(ell(w, h))
+  if (k === 'Ring') { const r = num(l.p.inner, lt, 60) / 100; return [...one(ell(w, h)), ...one(ell(w * r, h * r).reverse())] }
+  if (k === 'Triangle') return one(poly(3))
+  if (k === 'Polygon') return one(poly(Math.max(3, Math.round(num(l.p.points, lt, 6)))))
+  if (k === 'Star') return one(poly(Math.max(3, Math.round(num(l.p.points, lt, 5))), num(l.p.inner, lt, 45) / 100))
+  if (k === 'Heart') return one(Array.from({ length: 96 }, (_, i) => { const a = i / 96 * Math.PI * 2; return [Math.pow(Math.sin(a), 3) * w, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16.5 * h] }))
+  if (k === 'Arrow') return one(unit([[-1, -.35], [.2, -.35], [.2, -1], [1, 0], [.2, 1], [.2, .35], [-1, .35]]))
+  if (k === 'Line') return one([[-w, 0], [w, 0]], false)
+  if (k === 'Cross') return one(unit([[-.33, -1], [.33, -1], [.33, -.33], [1, -.33], [1, .33], [.33, .33], [.33, 1], [-.33, 1], [-.33, .33], [-1, .33], [-1, -.33], [-.33, -.33]]))
+  if (k === 'Bolt') return one(unit([[.25, -1], [-.7, .15], [-.05, .15], [-.25, 1], [.7, -.2], [.05, -.2]]))
+  if (k === 'Speech') return one([...unit([[-1, -1], [1, -1], [1, .5], [-.1, .5], [-.5, 1], [-.45, .5], [-1, .5]])])
+  const r = Math.min(num(l.p.round, lt, 0), w, h)
+  if (r <= 0) return one(unit([[-1, -1], [1, -1], [1, 1], [-1, 1]]))
+  const o: number[][] = []
+  for (const [cx, cy, a0] of [[w - r, -h + r, -90], [w - r, h - r, 0], [-w + r, h - r, 90], [-w + r, -h + r, 180]]) for (let i = 0; i <= 12; i++) { const a = (a0 + i * 7.5) * Math.PI / 180; o.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]) }
+  return one(o)
+}
+export function drawShape(x: Ctx, l: Layer, comp: { w: number; h: number }, t: number, k: number) {
+  const lt = t - l.start, paths = shapePaths(l, lt)
+  x.setTransform(k, 0, 0, k, comp.w / 2 * k, comp.h / 2 * k)
+  const fo = num(l.p.fillOp, lt, 100) / 100, sw = num(l.p.strokeW, lt), a = Math.min(num(l.p.trimA, lt), num(l.p.trimB, lt, 100)) / 100, b = Math.max(num(l.p.trimA, lt), num(l.p.trimB, lt, 100)) / 100, off = num(l.p.trimO, lt) / 360
+  const P = new Path2D()
+  for (const { pts, closed } of paths) { pts.forEach(([px, py], i) => i ? P.lineTo(px, py) : P.moveTo(px, py)); if (closed) P.closePath() }
+  if (fo > 0 && paths.some(p => p.closed)) { x.globalAlpha = fo; x.fillStyle = css(vec(l.p.fill, lt, [1, 1, 1])); x.fill(P, 'nonzero'); x.globalAlpha = 1 }
+  if (sw > 0 && b > a) {
+    x.strokeStyle = css(vec(l.p.stroke, lt, [1, 1, 1])); x.lineWidth = sw; x.lineJoin = 'round'; x.lineCap = a > 0 || b < 1 || !paths[0]?.closed ? 'round' : 'butt'
+    if (a > 0 || b < 1) for (const { pts, closed } of paths) {
+      let len = 0; const q = closed ? [...pts, pts[0]] : pts
+      for (let i = 1; i < q.length; i++) len += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])
+      const one = new Path2D(); q.forEach(([px, py], i) => i ? one.lineTo(px, py) : one.moveTo(px, py))
+      x.setLineDash([Math.max(0.01, (b - a) * len), (1 - (b - a)) * len]); x.lineDashOffset = -((a + off) * len); x.stroke(one)
+    } else { x.setLineDash([]); x.stroke(P) }
+  }
+}
+/** Bounds of the visible content in layer pixels, used for selection boxes and snapping. */
+export function contentBox(l: Layer, size: [number, number], t: number, comp: { w: number; h: number }): [number, number, number, number] {
+  const lt = t - l.start
+  if (l.type === 'text') { const L = layoutText(l, comp, lt); return [comp.w / 2 - L.w / 2, comp.h / 2 - L.h / 2, comp.w / 2 + L.w / 2, comp.h / 2 + L.h / 2] }
+  if (l.type === 'shape') {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9
+    for (const { pts } of shapePaths(l, lt)) for (const [x, y] of pts) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y) }
+    if (x0 > x1) return [0, 0, comp.w, comp.h]
+    return [x0 + comp.w / 2, y0 + comp.h / 2, x1 + comp.w / 2, y1 + comp.h / 2]
+  }
+  return [0, 0, size[0], size[1]]
+}
+
+// ---- masks --------------------------------------------------------------
+export function drawMasks(l: Layer, w: number, h: number, t: number, s: number) {
+  const { c, x } = canvas(w * s, h * s), lt = t - l.start
+  const on = l.masks.filter(m => m.pts.length > 2 && m.closed)
+  if (!on.length) return null
+  if (on[0].mode !== 'add') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height) }
+  on.forEach((m, i) => {
+    const fe = num(m.p.feather, lt) * s, op = num(m.p.opacity, lt, 100) / 100, ex = num(m.p.expand, lt) * s, off = vec(m.p.offset, lt, [0, 0]), sc = num(m.p.scale, lt, 100) / 100
+    const one = canvas(w * s, h * s), pts = flatten(m.pts, true)
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length
+    const P = new Path2D(); pts.forEach((p, j) => { const X = ((p[0] - cx) * sc + cx + off[0]) * s, Y = ((p[1] - cy) * sc + cy + off[1]) * s; j ? P.lineTo(X, Y) : P.moveTo(X, Y) }); P.closePath()
+    one.x.fillStyle = '#fff'
+    if (fe > 0) one.x.filter = `blur(${fe / 2}px)`
+    one.x.globalAlpha = op
+    if (m.inverted) P.rect(-c.width, -c.height, c.width * 3, c.height * 3)
+    one.x.fill(P, 'evenodd')
+    if (ex) { one.x.lineWidth = Math.abs(ex) * 2; one.x.lineJoin = 'round'; one.x.strokeStyle = '#fff'; one.x.globalCompositeOperation = ex > 0 !== m.inverted ? 'source-over' : 'destination-out'; one.x.stroke(P) }
+    x.globalCompositeOperation = m.mode === 'add' ? 'source-over' : m.mode === 'subtract' ? 'destination-out' : 'destination-in'
+    if (i === 0 && m.mode === 'intersect') x.globalCompositeOperation = 'destination-in'
+    x.drawImage(one.c, 0, 0)
+  })
+  return c
+}
+export { evalProp }
+export type { Comp }

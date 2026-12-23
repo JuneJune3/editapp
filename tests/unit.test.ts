@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { bezier, evalProp, mkKey, rateAt, setKey, sourceTime } from '../src/core/anim'
+import { mkComp, mkLayer, mkProject, pr } from '../src/core/factory'
+import { EFFECTS } from '../src/core/effects'
+import { beatVelocity, buildFx, presetFrom, PRESETS, TRANSITIONS, VELOCITY, velocityKeys } from '../src/core/presets'
+import { invert, mul, rotX, rotZ, translate } from '../src/core/mat'
+import { sampleProject } from '../src/ui/sample'
+
+const c = mkComp({ dur: 10 }), clip = (o = {}) => mkLayer('video', c, { in: 2, start: 2, out: 6, ...o })
+describe('animation', () => {
+  it('bezier hits its ends and stays accurate', () => { for (const e of [[0.33, 0, 0.67, 1], [0.05, 0.9, 0.1, 1], [0.34, 1.56, 0.64, 1], [1, 0, 0, 1]] as any) { expect(bezier(e, 0)).toBe(0); expect(bezier(e, 1)).toBe(1) } expect(bezier([0.33, 0, 0.67, 1], 0.5)).toBeCloseTo(0.5, 4) })
+  it('holds before the first and after the last key', () => { const p = { v: 0, k: [mkKey(1, 10), mkKey(2, 20)] }; expect(evalProp(p, 0)).toBe(10); expect(evalProp(p, 1.5)).toBeCloseTo(15); expect(evalProp(p, 9)).toBe(20) })
+  it('replaces a key at the same time instead of stacking', () => { let p = setKey(pr(1), 1, 5); p = setKey(p, 1.0002, 7); expect(p.k).toHaveLength(1); expect(p.k![0].v).toBe(7) })
+})
+describe('time mapping', () => {
+  it('constant and reversed speed', () => { const l = clip(); expect(sourceTime(l, 3, 20)).toBeCloseTo(1); l.p.speed = pr(200); expect(sourceTime(l, 3, 20)).toBeCloseTo(2); l.p.speed = pr(-100); expect(sourceTime(l, 3, 20)).toBeCloseTo(19) })
+  it('keyframed speed integrates and never jumps', () => { const l = clip(); l.p.speed = velocityKeys(l, VELOCITY[1].pts); let prev = sourceTime(l, 2, 20); for (let t = 2.01; t < 6; t += 0.01) { const s = sourceTime(l, t, 20); expect(s).toBeGreaterThan(prev); expect(s - prev).toBeLessThan(0.04); prev = s } expect(rateAt(l, 4, 20)).toBeCloseTo(0.35, 1) })
+  it('a trimmed layer keeps its first frame when a curve is added', () => { const l = clip({ start: 0 }); const a = sourceTime(l, 2, 20); l.p.speed = velocityKeys(l, [[0, 100], [1, 300]]); expect(sourceTime(l, 2, 20)).toBeCloseTo(a, 2) })
+  it('beat sync is fast on beats and slow between', () => { const k = mkComp({ dur: 10, markers: [2.5, 3, 3.5, 4, 5].map(t => ({ t, kind: 'beat' as const })) }), l = clip(); l.p.speed = beatVelocity(l, k)!; expect(rateAt(l, 3, 99)).toBeGreaterThan(3); expect(rateAt(l, 3.4, 99)).toBeLessThan(0.6); const ts = l.p.speed.k!.map(x => x.t); expect([...ts].sort((a, b) => a - b)).toEqual(ts) })
+})
+describe('presets', () => {
+  it('only use effects and parameters that exist', () => { const ok = new Map(EFFECTS.map(e => [e.type, new Set(e.params.map(p => p.id))])); for (const f of [...PRESETS.flatMap(p => p.fx), ...TRANSITIONS.flatMap(t => [...t.in, ...t.out])]) { expect(ok.has(f.type), f.type).toBe(true); for (const n of [...Object.keys(f.p ?? {}), ...Object.keys(f.k ?? {})]) expect(ok.get(f.type)!.has(n), `${f.type}.${n}`).toBe(true) } })
+  it('transition keys land exactly on the cut', () => { const l = clip(), e = buildFx(TRANSITIONS[0].out, l, 'out', 0.3); const k = e[0].p.scale.k!; expect(k[1].t + l.start).toBeCloseTo(l.out); expect(k[0].t + l.start).toBeCloseTo(l.out - 0.3); expect(k[0].v).toBe(100) })
+  it('saved presets survive a round trip onto another layer', () => { const l = clip(); l.effects = buildFx(PRESETS.find(p => p.id === 'spinin')!.fx, l); const p = JSON.parse(JSON.stringify(presetFrom(l, 'x'))), m = clip({ in: 8, start: 8, out: 9 }); const e = buildFx(p.fx, m); expect(e[0].p.rot.k!.map(k => k.t)).toEqual([0, 0.55]); expect(e[0].p.rot.k![0].e).toEqual([0.05, 0.9, 0.1, 1]) })
+})
+it('matrix inverse', () => { const m = mul(translate(3, -4, 5), mul(rotZ(33), rotX(71))), i = mul(m, invert(m)!); for (let k = 0; k < 16; k++) expect(i[k]).toBeCloseTo(k % 5 ? 0 : 1, 4) })
+it('projects are plain JSON', () => { for (const p of [mkProject(), sampleProject()]) expect(JSON.parse(JSON.stringify(p))).toEqual(p) })

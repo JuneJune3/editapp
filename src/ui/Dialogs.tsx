@@ -1,0 +1,106 @@
+import { useEffect, useRef, useState } from 'react'
+import { canEncodeVideo } from 'mediabunny'
+import { ArrowRight, Download, FolderOpen, History, Sparkles } from 'lucide-react'
+import { mkProject, mkComp } from '../core/factory'
+import type { Comp } from '../core/types'
+import { four } from '../engine/renderer'
+import { exportMp4, type ExportJob } from '../engine/exporter'
+import { presetFrom } from '../core/presets'
+import { Color, cx, Modal, Num, Pick } from './bits'
+import { confirmLeave, leave, openProject, recover, recovery, savePresets, usedFonts, type Recent } from './persist'
+import { desktop, download, getData, safeName, setData } from './platform'
+import { preview } from './playback'
+import { sampleProject } from './sample'
+import { comp, edit, editComp, fail, get, loadProject, openComp, selected, set, toast, useS } from './store'
+
+export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['21:9', 'Cinema', 21, 9]]
+const even = (x: number) => Math.round(x / 2) * 2
+interface Cfg { name: string; w: number; h: number; fps: number; dur: number; bg: [number, number, number]; shutter: number }
+function CompForm({ v, on, noDur }: { v: Cfg; on: (c: Cfg) => void; noDur?: boolean }) {
+  const p = (o: Partial<Cfg>) => on({ ...v, ...o }), short = Math.min(v.w, v.h), ratio = SIZES.find(s => Math.abs(s[2] / s[3] - v.w / v.h) < .01)?.[0]
+  const dim = (a: number, b: number, s: number) => a >= b ? { h: s, w: even(s * a / b) } : { w: s, h: even(s * b / a) }
+  return <div className="form">
+    <label className="f"><span>Name</span><input value={v.name} maxLength={80} onChange={e => p({ name: e.target.value })} onKeyDown={e => e.stopPropagation()} /></label>
+    <div className="f"><span>Shape</span><div className="ratios">{SIZES.map(([n, t, a, b]) => <button key={n} type="button" title={t} aria-pressed={ratio === n} onClick={() => p(dim(a, b, short))}><i style={{ aspectRatio: `${a}/${b}`, [a > b ? 'width' : 'height']: 26 }} />{n}</button>)}</div></div>
+    <div className="f"><span>Resolution</span><div className="row"><Pick v={[720, 1080, 1440, 2160].includes(short) ? short : 0} label="Resolution" on={s => s && p(dim(v.w, v.h, s))} opts={[[720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K'], ...([720, 1080, 1440, 2160].includes(short) ? [] : [[0, 'Custom'] as [number, string]])]} /><Num v={v.w} min={16} max={4096} label="Width" on={w => p({ w: even(w) })} /><em>×</em><Num v={v.h} min={16} max={4096} label="Height" on={h => p({ h: even(h) })} /></div></div>
+    <div className="f"><span>Frame rate</span><Pick v={v.fps} label="Frame rate" on={fps => p({ fps })} opts={[[24, '24 fps'], [25, '25 fps'], [30, '30 fps'], [50, '50 fps'], [60, '60 fps'], ...([24, 25, 30, 50, 60].includes(v.fps) ? [] : [[v.fps, `${v.fps} fps`] as [number, string]])]} /></div>
+    {!noDur && <div className="f"><span>Length</span><Num v={v.dur} min={0.1} max={3600} step={0.5} unit="s" label="Length" on={dur => p({ dur })} /></div>}
+    <div className="f"><span>Background</span><Color v={v.bg} label="Background color" on={c => p({ bg: c as Cfg['bg'] })} /></div>
+  </div>
+}
+const DEF: Cfg = { name: '', w: 1080, h: 1920, fps: 30, dur: 15, bg: [0, 0, 0], shutter: 180 }
+
+export function Home() {
+  const [v, setV] = useState<Cfg>(DEF), [recent, setRecent] = useState<Recent[]>([]), [rec, setRec] = useState<Awaited<ReturnType<typeof recovery>>>(null), [upd, setUpd] = useState<string | null>(null)
+  useEffect(() => { void getData<Recent[]>('recent', []).then(setRecent); void recovery().then(setRec); void desktop?.update().then(setUpd); void getData<Cfg>('lastcomp', DEF).then(c => setV({ ...DEF, ...c, name: '' })) }, [])
+  const go = () => { const { name, ...c } = v; void setData('lastcomp', v); loadProject(mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }), null) }
+  return <main className="home">
+    <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
+      <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { loadProject(sampleProject(), null); void usedFonts() }}><Sparkles size={16} />Explore the example</button></div>
+      {upd && <div className="rec upd"><Download size={16} /><div><b>Version {upd} is out</b><span>You have {desktop?.version}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => desktop?.link('releases')}>Get it</button></div>}
+      {rec && <div className="rec"><History size={16} /><div><b>Unsaved work from {new Date(rec.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</b><span>“{rec.project.name}” wasn’t saved before the app closed.</span></div><button className="b2 pri" onClick={() => { try { recover(rec) } catch (e) { fail(e) } }}>Restore</button><button className="b2" onClick={() => { void setData('recovery', null); setRec(null) }}>Discard</button></div>}
+      {recent.length > 0 && <div className="recent"><h2>Recent</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
+    </div>
+    <form className="new" onSubmit={e => { e.preventDefault(); go() }}><h2>New project</h2><CompForm v={v} on={setV} noDur /><button className="big" type="submit">Create<ArrowRight size={16} /></button></form>
+  </main>
+}
+export const Mark = ({ s = 20 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff6b45" /><path d="M7 21.5C12 21.5 12.5 10.5 17 10.5S21 21.5 25 21.5" fill="none" stroke="#17110f" strokeWidth="3" strokeLinecap="round" /><rect x="14.4" y="7.9" width="5.2" height="5.2" rx="1" transform="rotate(45 17 10.5)" fill="#fff" /></svg>
+
+function CompDialog({ fresh }: { fresh: boolean }) {
+  const c = comp(), [v, setV] = useState<Cfg>(fresh ? { ...DEF, w: c.w, h: c.h, fps: c.fps, dur: c.dur, name: `Comp ${get().project.order.length + 1}` } : { name: c.name, w: c.w, h: c.h, fps: c.fps, dur: c.dur, bg: c.bg, shutter: c.shutter }), close = () => set({ dialog: null })
+  const ok = () => { if (fresh) { const k = mkComp({ ...v, work: [0, v.dur] }); edit('New comp', p => { p.comps[k.id] = k; p.order.push(k.id) }); openComp(k.id) } else editComp('Comp settings', k => { const full = Math.abs(k.work[1] - k.dur) < 1e-3, dx = (v.w - k.w) / 2, dy = (v.h - k.h) / 2; if (dx || dy) for (const l of k.layers) if (l.p.pos && !l.parent) { const q = l.p.pos, mv = (a: any) => [a[0] + dx, a[1] + dy, a[2] ?? 0]; l.p.pos = q.k ? { v: q.v, k: q.k.map(x => ({ ...x, v: mv(x.v) })) } : { v: mv(q.v) }; if (['text', 'shape', 'adjust'].includes(l.type)) l.p.anchor = { v: [(l.p.anchor.v as number[])[0] + dx, (l.p.anchor.v as number[])[1] + dy, 0] } } Object.assign(k, v); k.work = [Math.min(k.work[0], v.dur - .1), full ? v.dur : Math.min(k.work[1], v.dur)] }); close() }
+  return <Modal title={fresh ? 'New comp' : 'Comp settings'} close={close} foot={<><button className="b2" onClick={close}>Cancel</button><button className="b2 pri" onClick={ok}>{fresh ? 'Create' : 'Apply'}</button></>}><CompForm v={v} on={setV} /><div className="form"><div className="f"><span>Motion blur</span><Num v={v.shutter} min={0} max={720} unit="°" label="Shutter angle" on={shutter => setV({ ...v, shutter })} /></div></div></Modal>
+}
+
+function ExportDialog() {
+  const c = comp(), [h, setH] = useState(1080), [fps, setFps] = useState(c.fps), [q, setQ] = useState(1), [all, setAll] = useState(false), [st, setSt] = useState<{ d: number; n: number; f: number } | null>(null), [done, setDone] = useState<string | null>(null), job = useRef<ExportJob | null>(null), prev = useRef<HTMLCanvasElement>(null), [enc, setEnc] = useState(true)
+  const range: [number, number] = all ? [0, c.dur] : c.work, len = range[1] - range[0], k = h / Math.min(c.w, c.h), W = four(c.w * k), H = four(c.h * k), mbps = Math.max(1, Math.round(W * H * fps * [0.07, 0.13, 0.24][q] / 1e5) / 10)
+  useEffect(() => { void canEncodeVideo('avc', { width: W, height: H, bitrate: mbps * 1e6 }).then(setEnc) }, [W, H, mbps])
+  const close = () => { if (st && !done) return; set({ dialog: null }) }
+  const go = async () => {
+    preview.pause(); await usedFonts()
+    const name = safeName(get().project.name) + '.mp4'; let w: Awaited<ReturnType<NonNullable<typeof desktop>['writer']>> = null
+    try {
+      if (desktop) { w = await desktop.writer(name); if (!w) return }
+      setSt({ d: 0, n: 1, f: 0 }); setDone(null)
+      let last = 0
+      job.current = exportMp4(get().project, { comp: c.id, height: h, fps, mbps, range, samples: 16 }, (d, n, f, cv) => { const t = performance.now(); if (t - last > 120 || d === n) { last = t; setSt({ d, n, f }); const p = prev.current; if (p) { p.width = 320; p.height = Math.round(320 * cv.height / cv.width); p.getContext('2d')!.drawImage(cv, 0, 0, p.width, p.height) } } }, w ? { write: (b, p) => desktop!.write(w!.id, b, p), close: () => desktop!.close(w!.id, true), abort: () => desktop!.close(w!.id, false) } : undefined)
+      const b = await job.current.done
+      if (b.ok) { if (b.blob) download(name, b.blob); setDone(w?.path ?? name) } else setSt(null)
+    } catch (e) { fail(e); setSt(null) } finally { job.current = null }
+  }
+  const left = st && st.f > 0 ? Math.ceil((st.n - st.d) / st.f) : 0
+  if (st) return <Modal title={done ? 'Export finished' : 'Exporting'} close={close} foot={done ? <><button className="b2" onClick={() => { setSt(null); setDone(null) }}>Export again</button>{desktop && <button className="b2" onClick={() => desktop!.reveal(done)}>Show in folder</button>}<button className="b2 pri" onClick={() => set({ dialog: null })}>Done</button></> : <button className="b2" onClick={() => { job.current?.cancel() }}>Cancel export</button>}>
+    <div className="expo"><canvas ref={prev} /><div className="pbar" role="progressbar" aria-valuenow={Math.round(st.d / st.n * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${st.d / st.n * 100}%` }} /></div>{done ? <p>Saved to {done}</p> : <p>{Math.round(st.d / st.n * 100)}%, {st.d} of {st.n} frames{left > 1 && st.d > 8 ? `, about ${left > 90 ? `${Math.round(left / 60)} min` : `${left} s`} left` : ''}</p>}</div></Modal>
+  return <Modal title="Export video" close={close} foot={<><button className="b2" onClick={close}>Cancel</button><button className="b2 pri" onClick={go}>Export MP4</button></>}><div className="form">
+    <div className="f"><span>Resolution</span><Pick v={h} label="Resolution" on={setH} opts={[[480, '480p'], [720, '720p'], [1080, '1080p']]} /><em>{W} × {H}</em></div>
+    <div className="f"><span>Frame rate</span><Pick v={fps} label="Frame rate" on={setFps} opts={[...new Set([24, 25, 30, 50, 60, c.fps])].filter(x => x <= 60).sort((a, b) => a - b).map(x => [x, `${x} fps`])} /></div>
+    <div className="f"><span>Quality</span><Pick v={q} label="Quality" on={setQ} opts={[[0, 'Small file'], [1, 'High'], [2, 'Best']]} /><em>{mbps} Mbps, about {Math.max(1, Math.round((mbps + .25) * len / 8))} MB</em></div>
+    <div className="f"><span>Range</span><Pick v={all ? 1 : 0} label="Range" on={x => setAll(!!x)} opts={[[0, 'Work area'], [1, 'Whole comp']]} /><em>{len.toFixed(1)} s</em></div>
+    {!enc && <p className="note">This computer can’t make standard H.264 at this size, so a newer video format will be used inside the MP4. Some apps may not play it.</p>}</div></Modal>
+}
+export const KEYS: [string, [string, string][]][] = [
+  ['Playback', [['Space', 'Play or pause'], ['Page Up / Down', 'One frame back or forward'], ['Shift+Page Up / Down', 'Ten frames'], ['Home / End', 'Start or end'], ['J / K', 'Previous or next keyframe'], ['B / N', 'Work area start or end'], ['M', 'Add marker']]],
+  ['Tools', [['V', 'Select'], ['H, or hold Space', 'Hand'], ['Z', 'Zoom'], ['W', 'Rotate'], ['Y', 'Move anchor'], ['C', 'Camera'], ['Q', 'Shape'], ['G', 'Pen'], ['Ctrl+T', 'Text']]],
+  ['Layers', [['[ / ]', 'Move start or end to playhead'], ['Alt+[ / Alt+]', 'Trim to playhead'], ['Ctrl+Shift+D', 'Split'], ['Ctrl+D', 'Duplicate'], ['Ctrl+Shift+C', 'Precompose'], ['Ctrl+Y', 'New solid'], ['Ctrl+Alt+Y', 'New adjustment layer'], ['Ctrl+Alt+F', 'Fill the frame'], ['Ctrl+[ / Ctrl+]', 'Move down or up'], ['Del', 'Delete']]],
+  ['Properties', [['P S R T A', 'Position, scale, rotation, opacity, anchor'], ['U', 'Show animated properties'], ['F9', 'Easy ease'], ['Shift+F3', 'Graph editor'], ['Ctrl+F', 'Search effects'], ['Ctrl+Alt+T', 'Time remap']]],
+  ['Project', [['Ctrl+I', 'Import'], ['Ctrl+S', 'Save'], ['Ctrl+Z / Ctrl+Shift+Z', 'Undo or redo'], ['Ctrl+N', 'New comp'], ['Ctrl+K', 'Comp settings'], ['Ctrl+M', 'Export']]],
+]
+export function Dialogs() {
+  const d = useS(s => s.dialog), [, tick] = useState(0), close = () => set({ dialog: null })
+  useEffect(() => { const f = () => tick(x => x + 1); leave.listeners.add(f); return () => { leave.listeners.delete(f) } }, [])
+  if (leave.open) return <Modal title="Save your changes?" close={() => leave.answer('stay')} foot={<><button className="b2" onClick={() => leave.answer('drop')}>Don’t save</button><span className="sp" /><button className="b2" onClick={() => leave.answer('stay')}>Cancel</button><button className="b2 pri" onClick={() => leave.answer('save')}>Save</button></>}><p>“{get().project.name}” has changes that aren’t saved yet.</p></Modal>
+  if (d === 'comp' || d === 'newcomp') return <CompDialog key={d} fresh={d === 'newcomp'} />
+  if (d === 'export') return <ExportDialog />
+  if (d === 'savepreset') return <SavePreset />
+  if (d === 'keys') return <Modal wide title="Keyboard shortcuts" close={close}><div className="keys">{KEYS.map(([n, l]) => <section key={n}><h3>{n}</h3>{l.map(([k, t]) => <p key={k}><kbd>{k}</kbd><span>{t}</span></p>)}</section>)}</div></Modal>
+  if (d === 'about') return <Modal title="About EditApp" close={close} foot={<><button className="b2" onClick={() => desktop?.link('repo')}>Source code</button><button className="b2 pri" onClick={close}>Close</button></>}><div className="about"><Mark s={48} /><p><b>EditApp {desktop?.version ?? 'web build'}</b><br />A free layer-based video editor. No watermark and no account needed.</p></div></Modal>
+  return null
+}
+function SavePreset() {
+  const l = selected()[0], [n, setN] = useState('My preset'), close = () => set({ dialog: null }); if (!l) return null
+  const ok = () => { void savePresets([...get().userPresets, presetFrom(JSON.parse(JSON.stringify(l)), n.trim() || 'My preset')]); toast(`Saved “${n.trim()}” to My presets`); close() }
+  return <Modal title="Save as preset" close={close} foot={<><button className="b2" onClick={close}>Cancel</button><button className="b2 pri" onClick={ok}>Save</button></>}><div className="form"><label className="f"><span>Name</span><input value={n} maxLength={60} onFocus={e => e.target.select()} onChange={e => setN(e.target.value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') ok(); if (e.key === 'Escape') close() }} /></label></div><p className="note">Saves {l.effects.length} {l.effects.length === 1 ? 'effect' : 'effects'} from “{l.name}”, with keyframes. Right-click a preset later to save it as a file for friends.</p></Modal>
+}
+export { confirmLeave, cx }
+export type { Comp }

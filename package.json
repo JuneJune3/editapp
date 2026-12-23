@@ -1,0 +1,107 @@
+{
+  "name": "editapp",
+  "productName": "EditApp",
+  "version": "0.1.0",
+  "description": "Free layer-based video editor for velocity edits, shakes, 3D and motion graphics",
+  "author": "JuneJune3",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "homepage": "https://github.com/JuneJune3/editapp",
+  "repository": "github:JuneJune3/editapp",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "start": "npm run build && electron .",
+    "test": "vitest run tests/unit.test.ts",
+    "test:engine": "tsx tests/engine.run.ts",
+    "test:ui": "tsx tests/ui.run.ts",
+    "dist": "npm run build && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "app.editapp.desktop",
+    "productName": "EditApp",
+    "files": [
+      "NOTICE.md",
+      "LICENSE",
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "EditApp-Setup.exe",
+      "uninstallDisplayName": "EditApp"
+    },
+    "fileAssociations": [
+      {
+        "ext": "editapp",
+        "name": "EditApp project",
+        "role": "Editor"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/archivo-black": "^5.3.1",
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
+    "@fontsource/pacifico": "^5.3.1",
+    "@fontsource/permanent-marker": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/rubik-glitch": "^5.3.1",
+    "@fontsource/space-mono": "^5.3.1",
+    "@fontsource/unifrakturcook": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
+    "@mediabunny/aac-encoder": "^1.66.8",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "immer": "^11.2.26",
+    "lucide-react": "^1.95.0",
+    "mediabunny": "^1.66.8",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.1"
+  }
+}

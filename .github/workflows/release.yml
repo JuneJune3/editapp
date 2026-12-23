@@ -1,0 +1,31 @@
+name: Build
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: build-${{ github.ref }}, cancel-in-progress: false }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with: { name: EditApp-Setup, path: release/EditApp-Setup.exe, retention-days: 14 }
+      # A new version number in package.json becomes a new public release.
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V="v$(node -p "require('./package.json').version")"
+          if gh release view "$V" >/dev/null 2>&1; then echo "$V is already out"; exit 0; fi
+          (cd release && sha256sum EditApp-Setup.exe > EditApp-Setup.exe.sha256)
+          NOTES="docs/releases/$V.md"; [ -f "$NOTES" ] || echo "EditApp $V" > "$NOTES"
+          gh release create "$V" release/EditApp-Setup.exe release/EditApp-Setup.exe.sha256 --title "EditApp $V" --notes-file "$NOTES"
