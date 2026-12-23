@@ -1,0 +1,10 @@
+file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:6
+const call = async (m, p, b) => { const r = await fetch('http://localhost:4444' + p, { method: m, headers: { 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }), j = await r.json(); if (j.value?.error) throw new Error(j.value.error + ': ' + j.value.message); return j.value }
+                                                                                                                                                                                                                                             ^
+
+Error: session not created: Could not create a session: The session timed out while connecting to a Safari instance. The following asynchronous operation timed out: Finding or launching a compatible remote Safari and waiting for its RWIApplication to appear.
+    at call (file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:6:238)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:7:11
+
+Node.js v22.24.0
