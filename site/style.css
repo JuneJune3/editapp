@@ -146,3 +146,11 @@ footer p { color: var(--muted); font-size: .9375rem; }
   .demo { width: 100%; max-width: 24rem; }
   .graph { position: static; }
 }
+
+/* Privacy and terms */
+.brand a { display: flex; align-items: center; gap: .6rem; text-decoration: none; }
+.page { padding-block: clamp(2.5rem, 6vw, 4rem); max-width: 44rem; }
+.page h1 { font-size: clamp(2.1rem, 5vw, 3.2rem); }
+.page h2 { font-size: clamp(1.3rem, 2.4vw, 1.6rem); margin-block: 2.5rem 1rem; }
+.page p { color: var(--muted); margin-bottom: 1rem; max-width: none; }
+.page .sub { margin-block: 1rem 0; font-size: 1rem; }
