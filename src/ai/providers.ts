@@ -1,41 +1,11 @@
 import type { AIKey } from './key'
-import type { ClipAudio } from './wav'
+import type { Asset } from '../core/types'
+import { extractWav, type ClipAudio } from './wav'
+import { transcribeAsset, transcriptLines, type Seg } from './transcribe'
+import { callAI, refreshCredits } from './builtin'
 
-/** One moment the AI thinks would make a good short. Times are seconds into the source video. */
-export interface Highlight {
-  start: number
-  end: number
-  title: string
-  reason?: string
-  /** A ready-to-post social caption with a few hashtags. */
-  caption?: string
-  /** Caption lines, t in seconds from the clip's own start. */
-  captions?: { t: number; text: string }[]
-}
-
-export interface FindOpts { count: number; minSec: number; maxSec: number; want: string }
-export type OnStage = (text: string) => void
-
-const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
-
-/** Exposed for the offline test. */
-export const sanitizeForTest = (raw: any[], dur: number, o: FindOpts) => sanitize(raw, dur, o)
-function sanitize(raw: any[], dur: number, o: FindOpts): Highlight[] {
-  const out: Highlight[] = []
-  for (const h of raw ?? []) {
-    let s = Number(h.start), e = Number(h.end)
-    if (!Number.isFinite(s) || !Number.isFinite(e)) continue
-    s = clamp(s, 0, dur); e = clamp(e, 0, dur)
-    if (e - s < 1) continue
-    // keep lengths sane even if the model ignores the ask
-    if (e - s > o.maxSec * 1.5) e = s + o.maxSec
-    const caps = Array.isArray(h.captions) ? h.captions
-      .map((c: any) => ({ t: clamp(Number(c.t) || 0, 0, e - s), text: String(c.text || '').trim() }))
-      .filter((c: any) => c.text).sort((a: any, b: any) => a.t - b.t) : undefined
-    out.push({ start: s, end: e, title: String(h.title || 'Clip').trim().slice(0, 100), reason: h.reason ? String(h.reason).slice(0, 200) : undefined, caption: h.caption ? String(h.caption).slice(0, 300) : undefined, captions: caps })
-  }
-  return out.sort((a, b) => a.start - b.start).slice(0, o.count)
-}
+export { sanitizeForTest, type FindOpts, type Highlight, type OnStage } from './pick'
+import { sanitize, type FindOpts, type Highlight, type OnStage } from './pick'
 
 const brief = (o: FindOpts) =>
   `You are a short-form video editor. From this ${'${dur}'} audio, choose up to ${o.count} standalone moments that would make great vertical clips (TikTok / YouTube Shorts / Reels).` +
@@ -100,43 +70,52 @@ async function geminiFind(k: AIKey, audio: ClipAudio, dur: number, o: FindOpts, 
 // ---- OpenAI -------------------------------------------------------------
 const OA = 'https://api.openai.com/v1'
 
-async function openaiFind(k: AIKey, audio: ClipAudio, dur: number, o: FindOpts, on: OnStage): Promise<Highlight[]> {
-  if (audio.bytes > 25 << 20) throw new Error('OpenAI’s transcription takes files up to 25 MB — about 13 minutes. For a longer video, use a Gemini key instead.')
-  on('Transcribing with Whisper…')
-  const fd = new FormData()
-  fd.append('file', audio.wav, 'audio.wav'); fd.append('model', 'whisper-1'); fd.append('response_format', 'verbose_json'); fd.append('timestamp_granularities[]', 'segment')
-  const tr = await fetch(`${OA}/audio/transcriptions`, { method: 'POST', headers: { Authorization: `Bearer ${k.key}` }, body: fd })
-  const tj = await tr.json().catch(() => null)
-  if (!tr.ok) throw new Error(tj?.error?.message || `Transcription failed (${tr.status})`)
-  const segs: { start: number; end: number; text: string }[] = tj.segments ?? []
-  const transcript = segs.map(s => `[${s.start.toFixed(1)}] ${s.text.trim()}`).join('\n') || tj.text || ''
-  if (!transcript.trim()) throw new Error('No speech was found in this video.')
-  on('Finding the best moments…')
+/** OpenAI picks moments from a transcript we already made. */
+async function openaiPick(k: AIKey, segs: Seg[], dur: number, o: FindOpts): Promise<Highlight[]> {
   const prompt = brief(o).replace('${dur}', `${Math.round(dur)}s`) +
-    `\n\nReturn JSON: {"clips":[{"start":number,"end":number,"title":string,"reason":string,"caption":string}]}. Transcript with [seconds] timestamps:\n` + transcript.slice(0, 48000)
+    `\n\nReturn JSON: {"clips":[{"start":number,"end":number,"title":string,"reason":string,"caption":string}]}. Transcript with [seconds] timestamps:\n` + transcriptLines(segs).slice(0, 48000)
   const cr = await fetch(`${OA}/chat/completions`, {
     method: 'POST', headers: { Authorization: `Bearer ${k.key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model: k.model, temperature: 0.4, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }),
   })
   const cj = await cr.json().catch(() => null)
   if (!cr.ok) throw new Error(cj?.error?.message || `The model failed (${cr.status})`)
-  const parsed = parseArray(cj?.choices?.[0]?.message?.content ?? '[]')
-  const hs = sanitize(parsed, dur, o)
-  // captions come from the transcript we already have
-  for (const h of hs) h.captions = segs.filter(s => s.start >= h.start - 0.3 && s.start < h.end).map(s => ({ t: Math.max(0, s.start - h.start), text: s.text.trim() })).filter(c => c.text)
-  return hs
+  return sanitize(parseArray(cj?.choices?.[0]?.message?.content ?? '[]'), dur, o)
+}
+/** The built-in AI picks moments from a transcript. */
+async function builtinPick(segs: Seg[], dur: number, o: FindOpts): Promise<Highlight[]> {
+  const r = await callAI<{ clips: any[] }>('/highlights', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transcript: transcriptLines(segs), count: o.count, minSec: o.minSec, maxSec: o.maxSec, want: o.want, dur }) })
+  void refreshCredits()
+  return sanitize(r.clips ?? [], dur, o)
+}
+/** On-screen caption lines for a clip, from the transcript. */
+export function captionsFor(h: Highlight, segs: Seg[]) {
+  return segs.filter(s => s.start >= h.start - 0.3 && s.start < h.end).map(s => ({ t: Math.max(0, s.start - h.start), text: s.text.trim() })).filter(c => c.text)
 }
 
 // ---- shared -------------------------------------------------------------
-export async function findHighlights(k: AIKey, audio: ClipAudio, dur: number, o: FindOpts, on: OnStage): Promise<Highlight[]> {
-  if (!k.key) throw new Error('Add your AI key first.')
-  const hs = k.provider === 'gemini' ? await geminiFind(k, audio, dur, o, on) : await openaiFind(k, audio, dur, o, on)
+export async function findHighlights(k: AIKey, a: Asset, o: FindOpts, on: OnStage): Promise<Highlight[]> {
+  if (k.provider !== 'builtin' && !k.key) throw new Error('Add your AI key first.')
+  let hs: Highlight[]
+  if (k.provider === 'gemini') {
+    on('Reading the audio…')
+    const audio = await extractWav(a)
+    if (audio.seconds < 1) throw new Error('This video has no sound to work from.')
+    hs = await geminiFind(k, audio, a.dur, o, on)
+  } else {
+    const segs = await transcribeAsset(k, a, on)
+    if (!segs.length) throw new Error('No speech was found in this video.')
+    on('Finding the best moments…')
+    hs = k.provider === 'builtin' ? await builtinPick(segs, a.dur, o) : await openaiPick(k, segs, a.dur, o)
+    for (const h of hs) h.captions = captionsFor(h, segs)
+  }
   if (!hs.length) throw new Error('The AI didn’t find any clear moments. Try a video with more talking, or raise the clip count.')
   return hs
 }
 
 /** A tiny call that just checks the key works. */
 export async function testKey(k: AIKey): Promise<void> {
+  if (k.provider === 'builtin') { await refreshCredits(); return }
   if (!k.key) throw new Error('Enter a key.')
   if (k.provider === 'gemini') { await gjson(await fetch(`${G}/v1beta/models?key=${k.key}&pageSize=1`, {})) }
   else { const r = await fetch(`${OA}/models?limit=1`, { headers: { Authorization: `Bearer ${k.key}` } }); if (!r.ok) throw new Error((await r.json().catch(() => null))?.error?.message || `Key check failed (${r.status})`) }

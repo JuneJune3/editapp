@@ -44,3 +44,12 @@
 .sc-acts{display:flex;gap:8px;align-items:center}
 .sc-gone,.sc-posted{color:var(--mut);font-size:12px}
 .sc-posted{color:#8fd49a}
+
+/* Choosing which AI does the work */
+.ai-choose{display:grid;gap:8px}
+.ai-choose button{text-align:left;padding:11px 12px;border-radius:11px;background:var(--p3);display:grid;gap:3px;border:1.5px solid transparent}
+.ai-choose button.on{border-color:var(--ac);background:#ff6b4514}
+.ai-choose b{display:flex;align-items:center;gap:7px;font-weight:700}
+.ai-choose span{color:var(--mut);font-size:12px;line-height:1.4}
+.ai-credits{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px}
+.ai-credits svg{color:var(--ac2)}.ai-credits b{color:var(--tx)}

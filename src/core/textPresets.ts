@@ -1,4 +1,5 @@
-import type { TextDoc } from './types'
+import type { Layer, TextDoc } from './types'
+import { mkEffect } from './factory'
 
 /** A ready-made text look: a style and an in/out animation in one, like CapCut's text menu. */
 export interface TextPreset {
@@ -95,4 +96,25 @@ export function previewStyle(p: TextPreset): Record<string, string> {
   if (p.fx === 'shadow') shadows.push('2px 3px 4px rgba(0,0,0,.6)')
   if (shadows.length) s.textShadow = shadows.join(',')
   return s
+}
+
+/** Give a text layer a whole look, style and animation, in place. Pure, so captions and the looks menu share it. */
+export function stylize(x: Layer, p: TextPreset) {
+  if (!x.text) return
+  Object.assign(x.text, {
+    font: p.font, weight: p.weight, caps: !!p.caps, italic: !!p.italic,
+    animIn: p.animIn, animInDur: p.animInDur,
+    animOut: p.animOut ?? 'None', animOutDur: p.animOutDur ?? 0.4, animBy: p.animBy,
+    fillB: p.fillB ? [...p.fillB] : null, gloss: !!p.gloss, mirror: !!p.mirror,
+  })
+  x.motionBlur = !!p.motionBlur
+  x.blend = p.blend ?? 'normal'
+  // 3D floor looks lay the text back (negative tips the top away); other looks leave a layer's own 3D alone
+  if (p.tilt) { x.threeD = true; x.p.rotX = { v: -p.tilt } }
+  x.p.fill = { v: [...p.fill] }
+  x.p.stroke = { v: [...(p.stroke ?? [0, 0, 0])] }
+  x.p.strokeW = { v: p.strokeW ?? 0 }
+  x.effects = x.effects.filter(e => !['dglow', 'shadow'].includes(e.type))
+  if (p.fx === 'dglow') x.effects.push(mkEffect('dglow', { tint: [...(p.glow ?? p.fill)], exp: 0.7, r: 80 }))
+  else if (p.fx === 'shadow') x.effects.push(mkEffect('shadow'))
 }

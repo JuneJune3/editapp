@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { mkEffect } from '../core/factory'
-import { previewStyle, TEXT_CATS, TEXT_PRESETS, type TextPreset } from '../core/textPresets'
+import { previewStyle, stylize, TEXT_CATS, TEXT_PRESETS, type TextPreset } from '../core/textPresets'
 import { comp, editLayers, get, seek, snapT } from './store'
 import { loadFont } from './persist'
 import { preview } from './playback'
@@ -9,25 +8,7 @@ import './textfx.css'
 
 /** Apply a whole look — style and animation — to a text layer in one step. */
 export function applyTextPreset(p: TextPreset, id: string) {
-  editLayers('Text look', [id], x => {
-    if (!x.text) return
-    Object.assign(x.text, {
-      font: p.font, weight: p.weight, caps: !!p.caps, italic: !!p.italic,
-      animIn: p.animIn, animInDur: p.animInDur,
-      animOut: p.animOut ?? 'None', animOutDur: p.animOutDur ?? 0.4, animBy: p.animBy,
-      fillB: p.fillB ? [...p.fillB] : null, gloss: !!p.gloss, mirror: !!p.mirror,
-    })
-    x.motionBlur = !!p.motionBlur
-    x.blend = p.blend ?? 'normal'
-    // 3D floor looks lay the text back; other looks leave a layer's own 3D setting alone
-    if (p.tilt) { x.threeD = true; x.p.rotX = { v: -p.tilt } }   // negative tips the top away, so the text lies back on the floor
-    x.p.fill = { v: [...p.fill] }
-    x.p.stroke = { v: [...(p.stroke ?? [0, 0, 0])] }
-    x.p.strokeW = { v: p.strokeW ?? 0 }
-    x.effects = x.effects.filter(e => !['dglow', 'shadow'].includes(e.type))
-    if (p.fx === 'dglow') x.effects.push(mkEffect('dglow', { tint: [...(p.glow ?? p.fill)], exp: 0.7, r: 80 }))
-    else if (p.fx === 'shadow') x.effects.push(mkEffect('shadow'))
-  })
+  editLayers('Text look', [id], x => stylize(x, p))
   void loadFont(p.font, p.weight, false)
 }
 

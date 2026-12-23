@@ -27,7 +27,7 @@ it('matrix inverse', () => { const m = mul(translate(3, -4, 5), mul(rotZ(33), ro
 it('projects are plain JSON', () => { for (const p of [mkProject(), sampleProject()]) expect(JSON.parse(JSON.stringify(p))).toEqual(p) })
 
 import { buildClips } from '../src/ai/clips'
-import { sanitizeForTest } from '../src/ai/providers'
+import { sanitizeForTest } from '../src/ai/pick'
 describe('AI clip builder', () => {
   const base = () => { const p = mkProject('src'); const a = { id: 'a1', name: 'long.mp4', kind: 'video' as const, path: 'x', w: 1920, h: 1080, dur: 120, fps: 30, hasAudio: true, bytes: 1 }; p.assets['a1'] = a; return p }
   it('makes one vertical comp per clip, windowed to the moment', () => {
@@ -121,5 +121,46 @@ describe('trending text looks', () => {
     expect(by('negative').mixBlendMode).toBe('difference')
     expect(by('mirror').WebkitBoxReflect).toContain('below')
     expect(by('floor').transform).toContain('rotateX')
+  })
+})
+
+import { chunkCaptions, buildCaptions } from '../src/ai/captions'
+import { buildBeatEdit } from '../src/ai/beatcut'
+describe('auto captions', () => {
+  const segs = [{ start: 1, end: 3, text: 'Welcome back to the channel.', words: [{ start: 1, end: 1.4, word: 'Welcome' }, { start: 1.4, end: 1.7, word: 'back' }, { start: 1.7, end: 1.9, word: 'to' }, { start: 1.9, end: 2.2, word: 'the' }, { start: 2.2, end: 3, word: 'channel.' }] }, { start: 5, end: 7, text: 'Let us go' }]
+  it('breaks speech into a few words at a time, in order, never overlapping', () => {
+    const caps = chunkCaptions(segs, 3)
+    expect(caps.map(c => c.text)).toEqual(['Welcome back to', 'the channel.', 'Let us go'])
+    for (let i = 1; i < caps.length; i++) expect(caps[i].t0).toBeGreaterThanOrEqual(caps[i - 1].t1 - 1e-9)
+  })
+  it('spreads words evenly when the AI gave no word times', () => {
+    const caps = chunkCaptions([{ start: 0, end: 4, text: 'one two three four' }], 2)
+    expect(caps.map(c => c.text)).toEqual(['one two', 'three four']); expect(caps[1].t0).toBeCloseTo(2)
+  })
+  it('places captions in comp time through the clip start, and only inside the clip', () => {
+    const k = mkComp({ dur: 20 }), clip = mkLayer('video', k, { in: 2, start: 0, out: 6 })
+    const look = TEXT_PRESETS.find(p => p.id === 'caption')!
+    const ls = buildCaptions(k, clip, chunkCaptions(segs, 3), look, { pos: 'bottom', size: 90 })
+    expect(ls.every(l => l.in >= 2 && l.out <= 6)).toBe(true)
+    expect(ls[0].text!.text).toBe('the channel.'); expect(ls[0].in).toBeCloseTo(2); expect(ls[0].text!.font).toBe(look.font)   // 'Welcome back to' is spoken before the clip starts, so it's left out
+    expect(ls.find(l => l.text!.text === 'Let us go')!.in).toBeCloseTo(5)
+  })
+})
+describe('cut to the beat', () => {
+  const song = { id: 's', name: 'song.mp3', kind: 'audio' as const, w: 0, h: 0, dur: 10, fps: 0, hasAudio: true, bytes: 1 }
+  const a = { id: 'a', name: 'a.mp4', kind: 'video' as const, w: 1920, h: 1080, dur: 4, fps: 30, hasAudio: true, bytes: 1 }
+  const b = { id: 'b', name: 'b.png', kind: 'image' as const, w: 800, h: 800, dur: 0, fps: 0, hasAudio: false, bytes: 1 }
+  const beats = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5]
+  it('cuts land on every n-th beat, fill the song end to end, and alternate clips', () => {
+    const c = buildBeatEdit(song, [a, b], beats, { every: 2, w: 1080, h: 1920, fps: 30 })
+    const cuts = c.layers.filter(l => l.type !== 'audio').sort((x, y) => x.in - y.in)
+    expect(cuts[0].in).toBe(0); expect(cuts[cuts.length - 1].out).toBeCloseTo(10)
+    for (let i = 1; i < cuts.length; i++) { expect(cuts[i].in).toBeCloseTo(cuts[i - 1].out); if (i < cuts.length - 1) expect(beats.some(t => Math.abs(t - cuts[i].in) < 1e-9)).toBe(true) }
+    expect(cuts[0].asset).toBe('a'); expect(cuts[1].asset).toBe('b')
+    expect(c.layers.some(l => l.type === 'audio' && l.asset === 's')).toBe(true)
+  })
+  it('never shows past the end of a clip', () => {
+    const c = buildBeatEdit(song, [a], beats, { every: 1, w: 1080, h: 1920, fps: 30 })
+    for (const l of c.layers.filter(l => l.type === 'video')) { expect(l.in - l.start).toBeGreaterThanOrEqual(-1e-9); expect(l.out - l.start).toBeLessThanOrEqual(a.dur + 1e-9) }
   })
 })
