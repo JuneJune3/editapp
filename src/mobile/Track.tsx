@@ -71,7 +71,7 @@ export function Track({ solo }: { solo?: boolean }) {
   const step = NICE.find(n => n * pps >= 58) ?? 600, a0 = Math.max(0, Math.floor(vis[0] / pps / step)), ticks: number[] = []; for (let i = a0; i * step * pps < vis[1] && i * step <= c.dur + step; i++) ticks.push(i * step)
   const clip = (l: Layer, h: number) => <Clip key={l.id} l={mv?.id === l.id && l.main ? { ...l, in: l.in + mv.dx / pps, out: l.out + mv.dx / pps, start: l.start + mv.dx / pps } : l} pps={pps} h={h} vis={vis} sel={sel.includes(l.id)} ghost={mv?.id === l.id} />
   const allOff = ms.length > 0 && ms.every(l => !l.audio)
-  return <div className={cx('m-tlw', solo && 'solo')}><div className={cx('m-tl', playing && 'play')} ref={box} onScroll={onScroll} onClick={tap}>
+  return <div className={cx('m-tlw', solo && 'solo')}><div className={cx('m-tl', playing && 'rolling')} ref={box} onScroll={onScroll} onClick={tap}>
     <div className="m-in" style={{ width: len + pad * 2, paddingLeft: pad }}>
       <div className="m-ruler" style={{ marginLeft: -pad, width: len + pad * 2 }}>{ticks.map(t => <span key={t} style={{ left: pad + t * pps }}>{fmt(t)}</span>)}{c.markers.map((m, i) => m.t * pps > vis[0] && m.t * pps < vis[1] && <i key={i} className={m.kind} style={{ left: pad + m.t * pps }} />)}</div>
       {solo ? one && <div className="m-row" style={{ height: one.main ? H.main : H.lane + 6 }}>{clip(one, one.main ? H.main : H.lane + 6)}</div> : <>
