@@ -1,7 +1,8 @@
 // Drives Safari in the iPhone simulator through Apple's own WebDriver.
 import { readFileSync, writeFileSync } from 'fs'
 import { spawn } from 'child_process'
-const drv = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' }); await new Promise(r => setTimeout(r, 3000))
+const drv = spawn('safaridriver', ['-p', '4444'], { stdio: 'inherit' }); drv.on('exit', c => console.log('driver stopped', c))
+for (let i = 0; i < 60; i++) { if (await fetch('http://localhost:4444/status').then(() => true, () => false)) break; await new Promise(r => setTimeout(r, 2000)) }
 const call = async (m, p, b) => { const r = await fetch('http://localhost:4444' + p, { method: m, headers: { 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }), j = await r.json(); if (j.value?.error) throw new Error(j.value.error + ': ' + j.value.message); return j.value }
 const s = await call('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' } } }), S = '/session/' + s.sessionId; console.log(JSON.stringify(s.capabilities))
 let fail = 1

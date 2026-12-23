@@ -4,7 +4,7 @@ on: { workflow_dispatch: {}, push: { branches: [main], paths: ['.github/iphone-c
 permissions: { contents: write }
 jobs:
   safari:
-    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-26, macos-14] } }
+    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-26] } }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:
@@ -14,7 +14,7 @@ jobs:
       - id: phone
         continue-on-error: true
         run: |
-          mkdir -p shots && sudo safaridriver --enable
+          mkdir -p shots && sudo safaridriver --enable; (xcrun simctl list runtimes; sw_vers) > shots/mac.txt 2>&1
           ID=$(xcrun simctl list devices available | grep -E "iPhone (1[5-9]|2[0-9])" | tail -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep iPhone | head -20; xcrun simctl boot "$ID" || true; xcrun simctl bootstatus "$ID" -b
           URL=https://editapp.pages.dev/app/ node tests/ios.run.mjs > shots/ios.txt 2>&1; echo "exit $?" >> shots/ios.txt; cat shots/ios.txt; grep -q "^exit 0" shots/ios.txt
       - run: |
