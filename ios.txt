@@ -1,0 +1,46 @@
+{"safari:deviceName":"iPhone 16 Plus","safari:platformVersion":"26.2","safari:automaticInspection":false,"webkit:WebRTC":{"DisableICECandidateFiltering":false,"DisableInsecureMediaCapture":false},"webkit:alwaysAllowAutoplay":false,"browserVersion":"26.2","safari:deviceType":"iPhone","strictFileInteractability":false,"browserName":"Safari","safari:useSimulator":true,"safari:platformBuildVersion":"23C54","setWindowRect":false,"safari:deviceUDID":"5778AB22-157B-4E90-9DA5-9EEB111425FB","safari:automaticProfiling":false,"acceptInsecureCerts":false,"safari:experimentalWebSocketUrl":false,"platformName":"iOS","safari:diagnose":false}
+info Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1
+info decoder true, encoder true, audio decoder true, safe top max(0px,0px)
+ok   asks which style
+ok   mobile home
+ok   new project form
+ok   empty editor
+ok   clip imported
+ok   picture is drawn
+info first picture after 2113 ms
+ok   main tools
+ok   sound sheet
+ok   song imported
+ok   beats tool
+ok   beat sheet
+ok   beats marked
+ok   back to the tools
+ok   effects sheet
+ok   text tool
+ok   text sheet
+console Sound could not start
+info timeline 0:00.0@0/215 0:00.0@8/207 0:00.4@30/185 0:00.7@48/167 0:01.1@64/151 0:01.3@80/135 0:01.9@112/103 0:02.0@120/95 0:02.6@154/61 0:02.8@166/49
+ok   timeline keeps its place while playing (0.0)
+ok   plays: 0:00.0/ 0:04.0 to 0:02.8/ 0:04.0
+ok   export sheet
+ok   export button
+ok   exported
+info export took 129 s: Tap Save or share, then Save Video to put it in your photos.
+ok   done button
+ok   project is in the list
+ok   project opens again
+info missing clips: 0, toast: none
+ok   back home
+state ["EditApp\n\nNew project\nProjects\n\n0:04\n\nDec 23 edit\nDec 23\n\n",["190192 pointerdown IMG. 112,336","254660 pointerup IMG. 112,336","254660 touchend IMG. NaN,NaN","254685 pointerdown IMG. 112,336"],[16,240,192,192],430,775,0,1,null]
+plain page [["7820 pointerup","8283 pointerdown"],""]
+file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:6
+const call = async (m, p, b) => { const r = await fetch('http://localhost:4444' + p, { method: m, headers: { 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }), j = await r.json(); if (j.value?.error) throw new Error(j.value.error + ': ' + j.value.message); return j.value }
+                                                                                                                                                                                                                                             ^
+
+Error: no such element: 
+    at call (file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:6:238)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async tap (file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:18:122)
+    at async file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:20:1092
+
+Node.js v22.24.0
