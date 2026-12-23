@@ -14,6 +14,7 @@ import { list, openLib, openNew, type Item } from './library'
 import { setMode } from '../mobile/Mobile'
 import { sampleProject } from './sample'
 import { comp, edit, editComp, fail, resizeComp, get, loadProject, openComp, selected, set, toast, useS } from './store'
+import { SharedHome } from '../cloud/Cloud'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['21:9', 'Cinema', 21, 9]]
 const even = (x: number) => Math.round(x / 2) * 2
@@ -39,6 +40,7 @@ export function Home() {
   return <main className="home">
     <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
       <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { loadProject(sampleProject(), null); void usedFonts() }}><Sparkles size={16} />Explore the example</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
+      <SharedHome />
       {upd && <div className="rec upd"><Download size={16} /><div><b>Version {upd} is out</b><span>You have {desktop?.version}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => desktop?.link('releases')}>Get it</button></div>}
       {rec && <div className="rec"><History size={16} /><div><b>Unsaved work from {new Date(rec.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</b><span>“{rec.project.name}” wasn’t saved before the app closed.</span></div><button className="b2 pri" onClick={() => { try { recover(rec) } catch (e) { fail(e) } }}>Restore</button><button className="b2" onClick={() => { void setData('recovery', null); setRec(null) }}>Discard</button></div>}
       {lib.length > 0 && <div className="recent"><h2>On this device</h2>{lib.slice(0, 8).map(i => <button key={i.id} onClick={() => openLib(i.id).then(() => usedFonts()).catch(fail)}><b>{i.name}</b><span>{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></button>)}</div>}

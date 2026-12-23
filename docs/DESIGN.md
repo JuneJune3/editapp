@@ -44,8 +44,19 @@ What each app does best, what its users complain about, and what EditApp does wi
 
 **Smooth slow motion** estimates how the picture moves between two frames, from coarse to fine, directly on the grid of the in-between frame. On a test pattern the made-up frame scores 46 dB against the true one; plain blending scores 17 dB. Around scene cuts it switches off so two shots never melt together.
 
+## Editing together
+
+| | Where | How |
+| --- | --- | --- |
+| Accounts | `src/cloud/supa.ts` | Supabase Auth with Google and Discord. The desktop app and the Android app send people to their real browser and catch the answer on `editapp://auth`; the web app comes straight back to the page |
+| Shared projects | `src/cloud/room.ts` | Each project is a row holding the project itself. Row-level rules mean only the people invited can read or change it, and a trigger keeps a project to 5 |
+| Live changes | `src/ui/store.ts` | Every edit already runs through one function, so while a project is shared it also hands out the list of changes Immer worked out. They go over a Realtime channel and are applied on the other side without becoming an undo step. Everyone's undo history gets them too, so undoing your own work can't wipe out someone else's |
+| Cursors and playheads | Realtime presence | Name, colour, playhead and pointer, about eight times a second |
+| Chat | `notes` table | Sent straight to the database, and arrives live |
+
+Clips are never uploaded. A project carries which files it uses, so a co-editor sees them as missing until they add their own copy. That keeps a free plan free and means nobody's footage leaves their device.
+
 ## Next
 
-1. Accounts and editing together, up to 5 people
-2. AI helper with free daily credits
-3. A shared feed for templates and presets
+1. AI helper with free daily credits
+2. A shared feed for templates and presets

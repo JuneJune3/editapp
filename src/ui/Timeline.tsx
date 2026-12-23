@@ -14,6 +14,7 @@ import { PropRow } from './Props'
 import { addEffect, addMarker, allProps, applyPreset, clampIn, clampOut, closeTab, comp, easeKeys, editComp, editLayers, get, importMedia, moveKeys, openComp, placeAssets, placeComp, reorder, seek, set, setMatte, setParent, snapT, toast, useS } from './store'
 import { PRESETS } from '../core/presets'
 import { layerMenu, tc } from './Viewer'
+import { MateHeads } from '../cloud/Cloud'
 
 export const BLENDS: [BlendMode, string][] = [['normal', 'Normal'], ['add', 'Add'], ['screen', 'Screen'], ['multiply', 'Multiply'], ['overlay', 'Overlay'], ['softLight', 'Soft light'], ['hardLight', 'Hard light'], ['lighten', 'Lighten'], ['darken', 'Darken'], ['colorDodge', 'Color dodge'], ['colorBurn', 'Color burn'], ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['subtract', 'Subtract'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Color'], ['luminosity', 'Luminosity']]
 const HEAD = 460, ROW = 28, SUB = 23
@@ -190,7 +191,7 @@ export function Timeline() {
           {!rows.length && <div className="tempty">Drag clips and songs here. Layers higher in the list sit in front.</div>}
           {mq && <div className="mq" style={{ left: mq[0], top: mq[1], width: mq[2], height: mq[3] }} />}
         </div>}
-      <div className="phw" style={{ left: HEAD, width: w }}><Playhead h={h + 34} /></div>
+      <div className="phw" style={{ left: HEAD, width: w }}><MateHeads xOf={t => t * pps - scroll} /><Playhead h={h + 34} /></div>
     </div>
     <div className="hs" style={{ marginLeft: HEAD }}><HScroll total={(c.dur + 1) * pps} w={w} /></div>
   </div>

@@ -18,9 +18,13 @@ export interface Desktop {
   getData(key: string): Promise<string | null>
   setData(key: string, text: string | null): Promise<void>
   link(which: string): void
+  /** Open a sign-in page in the real browser. */
+  signin(url: string): void
   win(a: 'min' | 'max' | 'close' | 'full'): void
   onClose(f: () => void): void
   onOpen(f: (path: string) => void): void
+  /** The browser handed the sign-in back through editapp://auth. */
+  onAuth(f: (url: string) => void): void
   reallyClose(): void
   update(): Promise<string | null>
 }

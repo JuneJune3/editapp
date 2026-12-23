@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { produce, setAutoFreeze } from 'immer'
+import { applyPatches, enablePatches, produce, produceWithPatches, setAutoFreeze, type Patch } from 'immer'
 import type { Comp, Effect, Ease, Key, Layer, Mask, MatteMode, Project, Prop, PropRef, Val } from '../core/types'
 import { animated, evalProp, keyBefore, LINEAR, mkKey, num, setKey, sourceTime, uid } from '../core/anim'
 import { fitScale, layerFromAsset, mkComp, mkEffect, mkLayer, mkProject, pr } from '../core/factory'
@@ -9,6 +9,7 @@ import { closeMedia, io, probe } from '../engine/media'
 import { layerSize } from '../engine/renderer'
 import { desktop, idb, pickFiles } from './platform'
 setAutoFreeze(true)
+enablePatches()   // needed to send changes to the other people in a shared project
 
 export type Tool = 'select' | 'hand' | 'zoom' | 'rotate' | 'anchor' | 'shape' | 'pen' | 'mask' | 'text' | 'camera'
 export type Dialog = null | 'comp' | 'newcomp' | 'export' | 'keys' | 'about' | 'savepreset'
@@ -65,11 +66,35 @@ function tidy(c: Comp, p: Project) {
 let mergeKey = '', mergeAt = 0
 /** Change the project. Calls sharing a merge key within a moment become one undo step (dragging a slider). */
 export function edit(label: string, fn: (p: Project) => void, merge = '') {
-  const s = get(), next = produce(s.project, d => { fn(d); const c = d.comps[s.comp]; if (c) tidy(c, d) })
+  const s = get(), step = (d: Project) => { fn(d); const c = d.comps[s.comp]; if (c) tidy(c, d) }
+  // Working out the list of changes costs a little, so it only happens while sharing.
+  let next: Project, patches: Patch[] = []
+  if (sendEdit) [next, patches] = produceWithPatches(s.project, step) as [Project, Patch[], Patch[]]
+  else next = produce(s.project, step)
   if (next === s.project) return
   const now = performance.now(), join = merge && merge === mergeKey && (now - mergeAt < 900 || document.body.classList.contains('dragging')) && s.past.length
   mergeKey = merge; mergeAt = now
   set({ project: next, past: join ? s.past : [...s.past.slice(-199), { p: s.project, label }], future: [] })
+  if (sendEdit && patches.length) sendEdit(patches as Patch[], label)
+}
+/** Set while a project is shared, so every change also goes to the others. */
+let sendEdit: ((p: Patch[], label: string) => void) | null = null
+export const watchEdits = (f: typeof sendEdit) => { sendEdit = f }
+/** A change someone else made. It isn't an undo step of ours, but our undo
+ *  steps get it too, so undoing our own work can't wipe out theirs. */
+export function takeEdit(patches: Patch[]) {
+  const s = get(); let next: Project
+  try { next = applyPatches(s.project, patches) } catch { return }
+  if (next === s.project) return
+  const fix = (p: Project) => { try { return applyPatches(p, patches) } catch { return p } }
+  const cid = next.comps[s.comp] ? s.comp : next.order[0]
+  const ids = new Set(next.comps[cid]?.layers.map(l => l.id) ?? [])
+  set({
+    project: next, comp: cid, open: s.open.filter(i => next.comps[i]).length ? s.open.filter(i => next.comps[i]) : [cid],
+    sel: s.sel.filter(i => ids.has(i)), keys: [],
+    past: s.past.map(h => ({ ...h, p: fix(h.p) })), future: s.future.map(h => ({ ...h, p: fix(h.p) })),
+  })
+  endMerge()
 }
 export const endMerge = () => { mergeKey = '' }
 export const editComp = (label: string, fn: (c: Comp, p: Project) => void, merge = '') => { const id = get().comp; edit(label, p => fn(p.comps[id], p), merge) }

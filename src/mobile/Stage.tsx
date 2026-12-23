@@ -9,10 +9,11 @@ import { preview, useTime } from '../ui/playback'
 import { editMask, endMerge, get, layer, set, setProp, useS } from '../ui/store'
 import { hit, posDelta, unproject } from '../ui/Viewer'
 import { open, useM } from './ops'
+import { useRoom } from '../cloud/room'
 
 /** The picture. Tap picks a layer, one finger moves it, two fingers scale and turn it. */
 export function Stage() {
-  const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), c = useS(s => s.project.comps[s.comp]), sel = useS(s => s.sel[0]), mask = useS(s => s.mask), playing = useS(s => s.playing), missing = useS(s => s.missing.length), full = useM(s => s.full), t = useTime()
+  const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), c = useS(s => s.project.comps[s.comp]), sel = useS(s => s.sel[0]), mask = useS(s => s.mask), playing = useS(s => s.playing), missing = useS(s => s.missing.length), full = useM(s => s.full), shared = useRoom(s => !!s.id), t = useTime()
   const [sz, setSz] = useState({ w: 390, h: 400 }), [sn, setSn] = useState<{ x?: boolean; y?: boolean; r?: boolean }>({})
   useEffect(() => { preview.attach(cv.current); const o = new ResizeObserver(([e]) => setSz({ w: e.contentRect.width, h: e.contentRect.height })); o.observe(box.current!); return () => { o.disconnect(); preview.attach(null) } }, [])
   const m = full ? 0 : 12, z = Math.max(.02, Math.min((sz.w - m * 2) / c.w, (sz.h - m) / c.h)), ox = (sz.w - c.w * z) / 2, oy = (sz.h - c.h * z) / 2, G = useRef<any>(null); G.current = { c, z, ox, oy }
@@ -66,5 +67,5 @@ export function Stage() {
   }, [c, sel, t, z, ox, oy, playing, mask])
   return <div className="m-stage" ref={box}><canvas ref={cv} style={{ left: ox, top: oy, width: c.w * z, height: c.h * z }} />
     <svg className={cx('m-over')}>{sn.x && <line x1={sz.w / 2} x2={sz.w / 2} y1={oy} y2={oy + c.h * z} />}{sn.y && <line y1={sz.h / 2} y2={sz.h / 2} x1={ox} x2={ox + c.w * z} />}{over}</svg>
-    {missing > 0 && <button className="m-lost" onClick={() => open('missing')}><TriangleAlert size={14} />{missing} missing {missing === 1 ? 'clip' : 'clips'}. Tap to find {missing === 1 ? 'it' : 'them'}.</button>}</div>
+    {missing > 0 && <button className="m-lost" onClick={() => open('missing')}><TriangleAlert size={14} />{missing} missing {missing === 1 ? 'clip' : 'clips'}. {shared ? 'Tap to add your own copy.' : `Tap to find ${missing === 1 ? 'it' : 'them'}.`}</button>}</div>
 }

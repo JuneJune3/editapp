@@ -4,13 +4,14 @@ const path = require('path'), fs = require('fs'), fsp = fs.promises, { pathToFil
 
 const ROOT = path.join(__dirname, '..', 'dist'), REPO = 'https://github.com/JuneJune3/editapp'
 const LINKS = { repo: REPO, releases: REPO + '/releases/latest' }
+const AUTH = 'https://dkvcuzqrjramglugridj.supabase.co/auth/v1/authorize?', SCHEME = 'editapp'
 const MEDIA = ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'ts', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'svg', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'flac']
 const isMedia = p => typeof p === 'string' && MEDIA.includes(path.extname(p).slice(1).toLowerCase())
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
 app.commandLine.appendSwitch('ignore-gpu-blocklist')
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 
-let win = null, pending = null, closing = false
+let win = null, pending = null, waiting = null, closing = false
 /** Files the person has chosen (picked, dropped, or part of a project they opened). Nothing else can be read. */
 const media = new Set(), projects = new Set(), handles = new Map(), writers = new Map(); let wid = 0
 const key = p => path.resolve(p)
@@ -75,14 +76,19 @@ on('getData', async k => {
 })
 on('setData', async (k, v) => { if (v == null) await fsp.rm(dataFile(k), { force: true }); else await atomic(dataFile(k), v) })
 on('link', w => { if (LINKS[w]) shell.openExternal(LINKS[w]) })
+// Sign-in opens in the real browser, so the person sees the address they are typing into.
+on('signin', u => { if (typeof u === 'string' && u.startsWith(AUTH)) shell.openExternal(u) })
 on('win', a => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else if (a === 'close') win.close(); else if (a === 'full') win.setFullScreen(!win.isFullScreen()) })
 on('reallyClose', () => { closing = true; win.close() })
-on('ready', () => { const p = pending; pending = null; if (p) win.webContents.send('open', p) })
+on('ready', () => { const p = pending; pending = null; if (p) win.webContents.send('open', p); const a = waiting; waiting = null; if (a) win.webContents.send('auth', a) })
 on('update', async () => {
   try { const r = await net.fetch('https://api.github.com/repos/JuneJune3/editapp/releases/latest', { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) return null; const t = String((await r.json()).tag_name).replace(/^v/, ''), n = x => x.split('.').map(Number), [a, b] = [n(t), n(app.getVersion())]; for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return a[i] > b[i] ? t : null; return null } catch { return null }
 })
 
 const projectArg = argv => argv.slice(1).find(a => a.toLowerCase().endsWith('.editapp') && fs.existsSync(a))
+const authArg = argv => argv.find(a => typeof a === 'string' && a.startsWith(SCHEME + '://'))
+/** The browser hands the sign-in back through editapp://auth?code=... */
+const gotAuth = u => { if (!u) return; if (win) { if (win.isMinimized()) win.restore(); win.focus(); win.webContents.send('auth', u) } else waiting = u }
 function create() {
   win = new BrowserWindow({ width: 1500, height: 920, minWidth: 1080, minHeight: 640, show: false, backgroundColor: '#121316', frame: false, title: 'EditApp', icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, additionalArguments: ['--appv=' + app.getVersion()], spellcheck: false } })
@@ -98,11 +104,15 @@ function create() {
 }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', (_e, argv) => { if (!win) return; if (win.isMinimized()) win.restore(); win.focus(); const p = projectArg(argv); if (p) { projects.add(key(p)); win.webContents.send('open', key(p)) } })
+  app.on('second-instance', (_e, argv) => { gotAuth(authArg(argv)); if (!win) return; if (win.isMinimized()) win.restore(); win.focus(); const p = projectArg(argv); if (p) { projects.add(key(p)); win.webContents.send('open', key(p)) } })
+  app.on('open-url', (e, u) => { e.preventDefault(); gotAuth(u) })
   app.whenReady().then(() => {
     protocol.handle('app', req => { const u = new URL(req.url), f = path.normalize(path.join(ROOT, decodeURIComponent(u.pathname))); if (f !== ROOT && !f.startsWith(ROOT + path.sep)) return new Response('', { status: 403 }); return net.fetch(pathToFileURL(f).toString()) })
     session.defaultSession.setPermissionRequestHandler((_w, _p, cb) => cb(false))
+    if (process.defaultApp) app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1] || '.')])
+    else app.setAsDefaultProtocolClient(SCHEME)
     const p = projectArg(process.argv); if (p) { pending = key(p); projects.add(pending) }
+    waiting = authArg(process.argv) || null
     create()
   })
   app.on('window-all-closed', () => app.quit())

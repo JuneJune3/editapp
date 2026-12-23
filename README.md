@@ -1,6 +1,6 @@
 # EditApp
 
-A free layer-based video editor for velocity edits, shakes, 3D and motion graphics. No watermark and no account.
+A free layer-based video editor for velocity edits, shakes, 3D and motion graphics. No watermark, and up to 5 people can edit a project together.
 
 ![The editor](docs/img/editor.jpg)
 
@@ -20,6 +20,12 @@ The app asks which one you want on first start. Switch any time from the menu; b
 
 - **Mobile style**: a main track, big tools and touch controls, in the spirit of CapCut, Blurrr and Alight Motion
 - **Pro style**: layers, panels, a graph editor and shortcuts, laid out like After Effects
+
+## Editing together
+
+Sign in with Google or Discord, open a project and pick **Edit together**. You get a 6-letter code; anyone who types it joins the same timeline. Up to 5 people, everyone can change anything, and you see each other's cursors, playheads and chat as you work.
+
+Clips are not uploaded. Each person adds their own copy of the footage, and a clip you don't have shows up as missing until you do. Editing on your own needs no account.
 
 ## Quick start (Pro style)
 

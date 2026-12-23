@@ -11,6 +11,8 @@ import { preview, usePreviewTick, useTime } from './playback'
 import { add } from './Props'
 import { addLayer, comp, edit, editLayers, editMask, fail, get, importMedia, newLayer, placeAssets, placeComp, seek, set, setProp, step, toast, useS } from './store'
 import { mkLayer, pr } from '../core/factory'
+import { Cursors } from '../cloud/Cloud'
+import { point, useRoom } from '../cloud/room'
 import { addEffect, applyPreset } from './store'
 import { PRESETS } from '../core/presets'
 
@@ -48,6 +50,7 @@ export function Viewer() {
   const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null)
   const c = useS(s => s.project.comps[s.comp]), sel = useS(s => s.sel), tool = useS(s => s.tool), maskId = useS(s => s.mask), quality = useS(s => s.quality), guides = useS(s => s.guides), missing = useS(s => s.missing), playing = useS(s => s.playing), loop = useS(s => s.loop), blur = useS(s => s.blur), shapeKind = useS(s => s.shape), assets = useS(s => s.project.assets)
   const t = useTime(); usePreviewTick()
+  const shared = useRoom(s => !!s.id)
   const [size, setSize] = useState({ w: 800, h: 500 }), [zoom, setZoom] = useState<number | null>(null), [pan, setPan] = useState([0, 0]), [pen, setPen] = useState<MaskPoint[]>([]), [ghost, setGhost] = useState<number[] | null>(null), [snapL, setSnapL] = useState<{ x?: number; y?: number }>({})
   useEffect(() => { preview.attach(cv.current); const o = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height })); o.observe(box.current!); return () => { o.disconnect(); preview.attach(null) } }, [])
   useEffect(() => { setPen([]) }, [tool, c.id])
@@ -144,7 +147,7 @@ export function Viewer() {
   const save = async () => { try { const b = await preview.still(), n = `${safeName(c.name)} ${tc(get().time, c.fps).replace(/:/g, '-')}.png`; if (desktop) { if (await desktop.saveFile(n, 'png', new Uint8Array(await b.arrayBuffer()))) toast('Frame saved') } else download(n, b) } catch (e) { fail(e) } }
   const cursor = { select: 'default', hand: 'grab', zoom: 'zoom-in', rotate: 'default', anchor: 'default', shape: 'crosshair', pen: 'crosshair', mask: 'crosshair', text: 'text', camera: 'move' }[tool]
   return <div className="viewer">
-    <div className="stage" ref={box} style={{ cursor }} onPointerDown={down} onContextMenu={ctx} onDragOver={e => e.preventDefault()} onDrop={drop} onDoubleClick={e => { const l = hit(c, ...at(e), get().time); if (l?.type === 'text') { set({ sel: [l.id], tab: 'fx' }); setTimeout(() => { const b = document.getElementById('textbox') as HTMLTextAreaElement | null; b?.focus(); b?.select() }, 30) } else if (l?.type === 'comp') { set({ time: Math.max(0, get().time - l.start) }); import('./store').then(s => s.openComp(l.comp!)) } }}>
+    <div className="stage" ref={box} style={{ cursor }} onPointerDown={down} onPointerMove={e => { const [x, y] = at(e); point(x >= 0 && y >= 0 && x <= c.w && y <= c.h ? x : undefined, y) }} onPointerLeave={() => point()} onContextMenu={ctx} onDragOver={e => e.preventDefault()} onDrop={drop} onDoubleClick={e => { const l = hit(c, ...at(e), get().time); if (l?.type === 'text') { set({ sel: [l.id], tab: 'fx' }); setTimeout(() => { const b = document.getElementById('textbox') as HTMLTextAreaElement | null; b?.focus(); b?.select() }, 30) } else if (l?.type === 'comp') { set({ time: Math.max(0, get().time - l.start) }); import('./store').then(s => s.openComp(l.comp!)) } }}>
       <canvas ref={cv} className="screen" style={{ left: ox, top: oy, width: c.w * z, height: c.h * z, imageRendering: z > 3 ? 'pixelated' : 'auto' }} />
       <svg className="over">
         {guides && <g className="guide"><path d={[1, 2].map(i => `M${ox + c.w * z * i / 3} ${oy}v${c.h * z}M${ox} ${oy + c.h * z * i / 3}h${c.w * z}`).join('')} /><rect x={ox + c.w * z * .05} y={oy + c.h * z * .05} width={c.w * z * .9} height={c.h * z * .9} /></g>}
@@ -152,8 +155,9 @@ export function Viewer() {
         {overlay}
         {ghost && <rect className="sel" x={Math.min(ghost[0], ghost[2]) * z + ox} y={Math.min(ghost[1], ghost[3]) * z + oy} width={Math.abs(ghost[2] - ghost[0]) * z} height={Math.abs(ghost[3] - ghost[1]) * z} />}
         {pen.length > 0 && <g><polyline className="mask on" points={flatten(pen, false).map(p => P(p[0], p[1])).join(' ')} />{pen.map((p, i) => <rect key={i} className="hd mk" x={p.x * z + ox - 4} y={p.y * z + oy - 4} width="8" height="8" pointerEvents="none" />)}</g>}
+        <Cursors z={z} ox={ox} oy={oy} comp={c.id} />
       </svg>
-      {missing.length > 0 && <button className="lostbar" onPointerDown={e => e.stopPropagation()} onClick={() => set({ tab: 'project' })}><TriangleAlert size={14} />{missing.length} media {missing.length === 1 ? 'file is' : 'files are'} missing. Relink in the Project panel.</button>}
+      {missing.length > 0 && <button className="lostbar" onPointerDown={e => e.stopPropagation()} onClick={() => set({ tab: 'project' })}><TriangleAlert size={14} />{missing.length} media {missing.length === 1 ? 'file is' : 'files are'} missing. {shared ? 'Clips stay on each person’s own device: add your copy in the Project panel.' : 'Relink in the Project panel.'}</button>}
       {!c.layers.length && <div className="hint"><b>Drop a clip here to start</b><span>or press Ctrl+I to import</span></div>}
       {pen.length > 0 && <div className="tip">Click the first point to close the path{tool === 'pen' ? ', or press Enter to leave it open' : ''}</div>}
     </div>
