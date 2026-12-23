@@ -1,0 +1,37 @@
+node:internal/deps/undici/undici:15503
+      Error.captureStackTrace(err);
+            ^
+
+TypeError: fetch failed
+    at node:internal/deps/undici/undici:15503:13
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async call (file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:5:45)
+    at async file:///Users/runner/work/editapp/editapp/tests/ios.run.mjs:6:11 {
+  [cause]: AggregateError [ECONNREFUSED]: 
+      at internalConnectMultiple (node:net:1135:18)
+      at afterConnectMultiple (node:net:1716:7) {
+    code: 'ECONNREFUSED',
+    [errors]: [
+      Error: connect ECONNREFUSED ::1:4444
+          at createConnectionError (node:net:1679:14)
+          at afterConnectMultiple (node:net:1709:16) {
+        errno: -61,
+        code: 'ECONNREFUSED',
+        syscall: 'connect',
+        address: '::1',
+        port: 4444
+      },
+      Error: connect ECONNREFUSED 127.0.0.1:4444
+          at createConnectionError (node:net:1679:14)
+          at afterConnectMultiple (node:net:1709:16) {
+        errno: -61,
+        code: 'ECONNREFUSED',
+        syscall: 'connect',
+        address: '127.0.0.1',
+        port: 4444
+      }
+    ]
+  }
+}
+
+Node.js v22.24.0
