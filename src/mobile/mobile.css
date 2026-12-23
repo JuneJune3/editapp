@@ -52,3 +52,7 @@
 /* 3D on/off toggle in the transform sheet header */
 .m-3d{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:8px;background:var(--p3);font-weight:700;font-size:12px;color:var(--mut)}
 .m-3d.on{background:var(--ac);color:#22110b}
+
+/* Find-clips call to action on the mobile home */
+.m-clip{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;height:52px;margin-top:10px;border-radius:14px;background:linear-gradient(100deg,#ff6b45,#ff8a5e);color:#22110b;font-weight:800;font-size:16px;box-shadow:0 6px 20px #ff6b4533}
+.m-clip em{font-style:normal;font-size:11px;font-weight:800;background:#22110b22;border-radius:6px;padding:2px 6px}

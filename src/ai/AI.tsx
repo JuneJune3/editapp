@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { Check, Clock, Film, Key, Scissors, Sparkles, X } from 'lucide-react'
 import { cx } from '../ui/bits'
-import { edit, fail, get, importMedia, openComp, toast, useS } from '../ui/store'
+import { edit, fail, get, importMedia, loadProject, openComp, set, toast, useS } from '../ui/store'
+import { mkProject } from '../core/factory'
+import { openNew } from '../ui/library'
+import { desktop } from '../ui/platform'
 import type { Asset } from '../core/types'
 import { currentKey, DEFAULT_MODEL, forgetAIKey, hasKey, KEY_PAGE, PROVIDER_NAME, saveAIKey, useAI, type AIProvider } from './key'
 import { extractWav, MAX_AUDIO_SEC } from './wav'
@@ -16,6 +19,18 @@ import './ai.css'
 const ui = create<{ open: boolean }>(() => ({ open: false }))
 export const openAIClips = () => ui.setState({ open: true })
 const shut = () => ui.setState({ open: false })
+
+/** From the home screen: start a fresh vertical project and open the clip finder. */
+export function startClipping() {
+  const cur = get().project
+  const empty = get().view === 'home' && Object.keys(cur.assets).length === 0
+  if (!empty) {
+    const p = mkProject('AI clips', { name: 'Main', w: 1080, h: 1920, fps: 30, dur: 0.5, work: [0, 0.5], auto: true })
+    desktop ? loadProject(p, null) : openNew(p)
+  }
+  set({ pps: 60 })
+  openAIClips()
+}
 
 function Sheet({ title, children, foot }: { title: string; children: React.ReactNode; foot?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null)

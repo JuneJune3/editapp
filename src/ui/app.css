@@ -81,3 +81,8 @@ input[type=range]{appearance:none;height:14px;background:none;flex:1;min-width:3
 .tb .looks[open] summary::before{content:'▾ '}
 .tb .looks .tp-wrap{margin-top:6px}
 .tb .looks .tp-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+
+/* Find-clips call to action on the Pro home */
+.home .clipcta{display:inline-flex;align-items:center;gap:9px;height:46px;padding:0 20px;margin:4px 0 2px;border-radius:12px;background:linear-gradient(100deg,#ff6b45,#ff8a5e);color:#22110b;font-weight:800;font-size:15px;box-shadow:0 6px 20px #ff6b4533}
+.home .clipcta:hover{filter:brightness(1.05)}
+.home .clipcta em{font-style:normal;font-size:11px;font-weight:800;background:#22110b22;border-radius:6px;padding:2px 6px;margin-left:2px}

@@ -17,7 +17,7 @@ import { Stage } from './Stage'
 import { Track } from './Track'
 import './mobile.css'
 import { MatesBar, openPanel, SharedHome } from '../cloud/Cloud'
-import { openAIClips } from '../ai/AI'
+import { openAIClips, startClipping } from '../ai/AI'
 import { openSchedule } from '../ai/Schedule'
 
 const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`
@@ -48,6 +48,7 @@ function Home() {
   const menu = (e: React.MouseEvent, i: Item) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => { useAsk.setState({ q: { title: 'Rename project', value: i.name, ok: 'Rename', run: n => void rename(i.id, n) } }) } }, { label: 'Duplicate', run: () => dupLib(i.id) }, '-', { label: 'Delete', run: () => { useAsk.setState({ q: { title: `Delete “${i.name}”?`, text: 'This can’t be undone.', ok: 'Delete', run: () => void remove(i.id) } }) } }], b.left, b.bottom, 170) }
   return <main className="m-home"><header><Mark s={28} /><h1>EditApp</h1><button aria-label="Menu" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Open project file…', run: () => openProject() }, { label: 'Explore the example', run: () => { openNew(sampleProject()); set({ pps: 60 }); void usedFonts() } }, '-', { label: 'Switch to Pro style', run: () => setMode('pro') }], b.right - 210, b.bottom, 210) }}><Ellipsis size={20} /></button></header>
     <button className="m-new" onClick={() => setFresh(true)}><Plus size={26} />New project</button>
+    <button className="m-clip" onClick={startClipping}><Scissors size={20} />Find clips with AI<em>New</em></button>
     <SharedHome mobile />
     {items && (items.length ? <><h2>Projects</h2><div className="m-projs">{items.map(i => <div key={i.id} className="m-proj"><button className="t" onClick={() => go(i.id)} aria-label={`Open ${i.name}`}>{i.thumb ? <img src={i.thumb} alt="" /> : <Film size={26} />}<i>{clock(i.dur).replace(/\.\d$/, '')}</i></button><div><button className="n" onClick={() => go(i.id)}><b>{i.name}</b><span>{new Date(i.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></button><button aria-label={`Options for ${i.name}`} onClick={e => menu(e, i)}><Ellipsis size={18} /></button></div></div>)}</div></> : <div className="m-none"><p>Your projects show up here and save by themselves.</p><button onClick={() => { openNew(sampleProject()); set({ pps: 60 }); void usedFonts() }}><Sparkles size={16} />Explore the example</button></div>)}
     {fresh && <div className="m-veil" onClick={e => { if (e.target === e.currentTarget) setFresh(false) }}><section className="m-sheet m-newp" role="dialog" aria-label="New project"><header><button aria-label="Close" onClick={() => setFresh(false)}><X size={20} /></button><h2>New project</h2><span className="w" /></header><div className="m-sb"><FormatForm v={v} on={o => setV({ ...v, ...o })} /><div className="m-btns lg"><button className="pri" onClick={create}>Create</button></div></div></section></div>}
