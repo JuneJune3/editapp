@@ -9,5 +9,11 @@
   "server": {
     "androidScheme": "https",
     "hostname": "editapp.local"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
   }
 }

@@ -73,6 +73,13 @@ interface Entry { asset: string; ts: number; dur: number; rt: RT; used: number }
 interface Cursor { asset: string; it: AsyncGenerator<any, void, unknown>; pos: number; used: number; last: Entry | null }
 export interface Frame { tex: Tex; w: number; h: number; free?: RT }
 
+/** Clips whose hardware decoder failed or hung on this device. */
+const soft = new Set<string>()
+/** Some phone decoders accept a clip and then never return a picture, so the first one has a time limit. */
+function decodeStep<T>(it: AsyncGenerator<T, void, unknown>, id: string, first: boolean): Promise<IteratorResult<T, void>> {
+  const n = it.next(); if (!first || soft.has(id)) return n
+  return new Promise((yes, no) => { const k = setTimeout(() => no(new Error('The video decoder stalled')), 6000); n.then(r => { clearTimeout(k); yes(r) }, e => { clearTimeout(k); no(e) }) })
+}
 const ROT = `uniform float r; void main(){ vec2 p=uv; if(r>2.5) p=vec2(1.-uv.y,uv.x); else if(r>1.5) p=1.-uv; else if(r>.5) p=vec2(uv.y,1.-uv.x); o=textureLod(tex,p,0.); }`
 export class FrameProvider {
   entries = new Map<string, Entry[]>()
@@ -115,11 +122,19 @@ export class FrameProvider {
     for (const e of all) { if (this.bytes < this.budget * 0.8) break; const l = this.entries.get(e.asset)!; l.splice(l.indexOf(e), 1); this.drop(e) }
   }
   private async entry(a: Asset, t: number, client: string): Promise<Entry | null> {
+    try { return await this.decode(a, t, client) } catch (e) {
+      if (soft.has(a.id) || !(e instanceof Error) || !/decod|codec|stalled/i.test(e.name + e.message)) throw e
+      console.warn('Hardware decoding failed, using software:', e.message); soft.add(a.id)
+      for (const [k, c] of this.cursors) if (c.asset === a.id) { void c.it.return().catch(() => {}); this.cursors.delete(k) }
+      this.sinks.delete(a.id); return this.decode(a, t, client)
+    }
+  }
+  private async decode(a: Asset, t: number, client: string): Promise<Entry | null> {
     t = Math.max(0, Math.min(t, Math.max(0, a.dur - 1e-3)))
     const hit = this.find(a.id, t)
     if (hit) { hit.used = ++this.clock; return hit }
     let sink = this.sinks.get(a.id)
-    if (!sink) { const m = await openMedia(a); if (!m.video) return null; sink = new VideoSampleSink(m.video); this.sinks.set(a.id, sink) }
+    if (!sink) { const m = await openMedia(a); if (!m.video) return null; sink = new VideoSampleSink(m.video, soft.has(a.id) ? { hardwareAcceleration: 'prefer-software' } : undefined); this.sinks.set(a.id, sink) }
     let c = this.cursors.get(client)
     if (c && c.asset !== a.id) { c.it.return().catch(() => {}); c = undefined }
     const back = !!c && t < c.pos - 1e-4
@@ -132,7 +147,7 @@ export class FrameProvider {
     }
     c.used = ++this.clock
     for (;;) {
-      const r = await c.it.next()
+      const r = await decodeStep(c.it, a.id, !c.last)
       if (r.done) { this.cursors.delete(client); if (c.last) return c.last; break }
       const s = r.value, end = s.timestamp + (s.duration || 1 / 30)
       c.pos = Math.max(c.pos, end)
