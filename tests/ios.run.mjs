@@ -10,6 +10,10 @@ try {
   await call('POST', S + '/timeouts', { script: 600000, pageLoad: 60000 }); await call('POST', S + '/url', { url: process.env.URL }); await new Promise(r => setTimeout(r, 6000)); const shot = async n => writeFileSync(`shots/ios-${n}.png`, Buffer.from(await call('GET', S + '/screenshot'), 'base64')); await shot(1)
   const b = f => readFileSync('tests/media/' + f).toString('base64'); await call('POST', S + '/execute/sync', { script: `window.__log=null; (${readFileSync('tests/device-page.js', 'utf8').replace(/^\/\/.*\n/, '')})(arguments[0], arguments[1]).then(l => { window.__log = l })`, args: [b('clip.mp4'), b('beat.wav')] })
   let log = null; for (let i = 2; i < 70 && !log; i++) { await new Promise(r => setTimeout(r, 8000)); if (i < 10) await shot(i); log = await call('POST', S + '/execute/sync', { script: 'return window.__log', args: [] }) }
-  console.log((log ?? ['STOP timed out']).join('\n')); await shot('end'); fail = !log || log.some(l => /^(FAIL|STOP)|page errors/.test(l)) ? 1 : 0
+  console.log((log ?? ['STOP timed out']).join('\n')); await shot('end'); 
+  // a real tap, because iPhones only allow sound after one
+  const js = (script, args = []) => call('POST', S + '/execute/sync', { script, args }), tap = async css => { const el = await call('POST', S + '/element', { using: 'css selector', value: css }); await call('POST', S + '/element/' + Object.values(el)[0] + '/click', {}) }, nap = ms => new Promise(r => setTimeout(r, ms))
+  await js("window.__w = []; const f = console.warn; console.warn = (...a) => { window.__w.push(a.join(' ')); f.apply(console, a) }"); await tap('.m-proj .t'); await nap(4000); await tap('.m-tr .play'); await nap(3000); const now = await js("return [document.querySelector('.m-tr .tm').textContent, window.__w]"); await shot('play')
+  const good = /^0:0[1-9]/.test(now[0]) && !now[1].some(x => /Sound/.test(x)); log?.push((good ? 'ok   ' : 'FAIL ') + 'plays with sound after a real tap: ' + JSON.stringify(now)); console.log(log?.at(-1)); fail = !log || log.some(l => /^(FAIL|STOP)|page errors/.test(l)) ? 1 : 0
 } finally { await call('DELETE', S).catch(() => {}); drv.kill() }
 process.exit(fail)

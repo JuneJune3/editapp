@@ -64,6 +64,7 @@ export class Player {
   playing = false
   level: [number, number] = [0, 0]
   private an: AnalyserNode[] = []
+  private mute = false; private wall = 0
   private out: GainNode | null = null
   volume = 1
   /** Phones only let sound start from inside a tap. */
@@ -76,12 +77,14 @@ export class Player {
       this.an = [0, 1].map(i => { const a = ctx.createAnalyser(); a.fftSize = 1024; sp.connect(a, i); return a })
     }
     this.out.gain.value = this.volume
-    if (ctx.state === 'suspended') await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))])
+    if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 400))])
+    // when the device refuses sound (a call, or no tap yet) the picture still plays, on an ordinary clock
+    this.mute = (ctx.state as string) !== 'running'; if (this.mute) console.warn('Sound could not start')
     const id = ++this.run
     this.playing = true; this.t0 = t; this.next = t
     const first = await this.chunk(get, t)
     if (id !== this.run) return
-    this.at = ctx.currentTime + 0.05
+    this.at = ctx.currentTime + 0.05; this.wall = performance.now()
     this.push(first, t); this.next = t + CH
     const loop = async () => {
       while (id === this.run) {
@@ -102,7 +105,7 @@ export class Player {
     this.nodes.add(n); n.onended = () => this.nodes.delete(n)
   }
   /** Current comp time. */
-  time() { return this.ctx && this.at ? Math.max(this.t0, this.t0 + this.ctx.currentTime - this.at) : this.t0 }
+  time() { if (this.mute && this.playing && this.at) return this.t0 + (performance.now() - this.wall) / 1000; return this.ctx && this.at ? Math.max(this.t0, this.t0 + this.ctx.currentTime - this.at) : this.t0 }
   meter(): [number, number] {
     if (!this.playing) return [0, 0]
     return this.an.map(a => { const b = new Float32Array(1024); a.getFloatTimeDomainData(b); let m = 0; for (const x of b) m = Math.max(m, Math.abs(x)); return m }) as [number, number]
