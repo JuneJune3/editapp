@@ -5,7 +5,7 @@ const { page, close } = await open('index.html', { width: 1600, height: 920 })
 const shot = (n: string) => page.screenshot({ path: `test-out/${n}.png` }), ea = <T>(f: (e: any) => T) => page.evaluate(`(${f})(window.ea)`) as Promise<T>, wait = (n: number) => page.waitForTimeout(n)
 let bad = 0; const ok = (n: string, v: unknown, info: unknown = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, info) }
 const layers = () => ea(e => e.comp().layers.map((l: any) => ({ n: l.name, t: l.type, i: +l.in.toFixed(3), o: +l.out.toFixed(3), fx: l.effects.length })))
-await page.waitForSelector('.home'); await wait(300); await shot('ui-home')
+await page.click('text=Pro style'); await page.waitForSelector('.home'); await wait(300); await shot('ui-home')
 await page.click('button:has-text("16:9")'); await page.click('button:has-text("Create")'); await page.waitForSelector('.tl')
 ok('comp is 16:9', await ea(e => e.comp().w === 1920 && e.comp().h === 1080))
 const imp = async (files: string[]) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+i')]); await fc.setFiles(files); await page.waitForFunction(`!window.ea.get().busy && Object.keys(window.ea.get().project.assets).length >= ${files.length}`) }
@@ -41,7 +41,7 @@ await page.keyboard.press('Control+Shift+C'); ok('precomposed', await ea(e => e.
 // playback
 await page.keyboard.press('Home'); await ea(e => e.seek(2)); await page.keyboard.press('Space'); await wait(2500); const t = await ea(e => e.get().time); await page.keyboard.press('Space'); ok('plays and pauses', t > 2.5 && await ea(e => !e.get().playing), `t=${t.toFixed(2)}`)
 // save and reopen
-const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]); await dl.saveAs('test-out/p.editapp'); ok('saved file', statSync('test-out/p.editapp').size > 2000); const n0 = (await layers()).length
+const [dl] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+Shift+S')]); await dl.saveAs('test-out/p.editapp'); ok('saved file', statSync('test-out/p.editapp').size > 2000); const n0 = (await layers()).length
 await page.click('.logo'); await page.waitForSelector('.home'); const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('text=Open a project')]); await fc.setFiles('test-out/p.editapp'); await page.waitForSelector('.tl'); ok('reopened', (await layers()).length === n0)
 // export through the dialog
 await ea(e => e.editComp('w', (c: any) => { c.work = [2.5, 3.5] })); await page.keyboard.press('Control+m'); await page.selectOption('.modal select[aria-label="Resolution"]', '480'); await shot('ui-export'); const [d2] = await Promise.all([page.waitForEvent('download', { timeout: 120000 }), page.click('text=Export MP4')]); await d2.saveAs('test-out/ui.mp4'); await wait(300); await shot('ui-exported'); ok('exported', existsSync('test-out/ui.mp4') && statSync('test-out/ui.mp4').size > 20000, statSync('test-out/ui.mp4').size)

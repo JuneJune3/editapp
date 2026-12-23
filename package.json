@@ -1,7 +1,7 @@
 {
   "name": "editapp",
   "productName": "EditApp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Free layer-based video editor for velocity edits, shakes, 3D and motion graphics",
   "author": "JuneJune3",
   "license": "MIT",
@@ -17,7 +17,10 @@
     "test": "vitest run tests/unit.test.ts",
     "test:engine": "tsx tests/engine.run.ts",
     "test:ui": "tsx tests/ui.run.ts",
-    "dist": "npm run build && electron-builder --win --publish never"
+    "dist": "npm run build && electron-builder --win --publish never",
+    "build:web": "vite build --mode web",
+    "build:android": "npm run build && cap sync android",
+    "test:mobile": "tsx tests/mobile.run.ts"
   },
   "build": {
     "appId": "app.editapp.desktop",
@@ -66,6 +69,10 @@
     ]
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^9.2.1",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/archivo-black": "^5.3.1",

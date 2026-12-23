@@ -66,6 +66,8 @@ export class Player {
   private an: AnalyserNode[] = []
   private out: GainNode | null = null
   volume = 1
+  /** Phones only let sound start from inside a tap. */
+  unlock() { const ctx = this.ctx ??= new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' }); if (ctx.state !== 'running') void ctx.resume().catch(() => {}); try { (navigator as any).audioSession.type = 'playback' } catch { /* only on iPhone */ } }
   async start(get: () => { p: Project; c: Comp }, t: number) {
     this.stop()
     const ctx = this.ctx ??= new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' })

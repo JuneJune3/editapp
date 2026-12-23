@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { canEncodeVideo } from 'mediabunny'
-import { ArrowRight, Download, FolderOpen, History, Sparkles } from 'lucide-react'
+import { ArrowRight, Download, FolderOpen, History, Smartphone, Sparkles } from 'lucide-react'
 import { mkProject, mkComp } from '../core/factory'
 import type { Comp } from '../core/types'
 import { four } from '../engine/renderer'
@@ -10,8 +10,10 @@ import { Color, cx, Modal, Num, Pick } from './bits'
 import { confirmLeave, leave, openProject, recover, recovery, savePresets, usedFonts, type Recent } from './persist'
 import { desktop, download, getData, safeName, setData } from './platform'
 import { preview } from './playback'
+import { list, openLib, openNew, type Item } from './library'
+import { setMode } from '../mobile/Mobile'
 import { sampleProject } from './sample'
-import { comp, edit, editComp, fail, get, loadProject, openComp, selected, set, toast, useS } from './store'
+import { comp, edit, editComp, fail, resizeComp, get, loadProject, openComp, selected, set, toast, useS } from './store'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['21:9', 'Cinema', 21, 9]]
 const even = (x: number) => Math.round(x / 2) * 2
@@ -31,14 +33,15 @@ function CompForm({ v, on, noDur }: { v: Cfg; on: (c: Cfg) => void; noDur?: bool
 const DEF: Cfg = { name: '', w: 1080, h: 1920, fps: 30, dur: 15, bg: [0, 0, 0], shutter: 180 }
 
 export function Home() {
-  const [v, setV] = useState<Cfg>(DEF), [recent, setRecent] = useState<Recent[]>([]), [rec, setRec] = useState<Awaited<ReturnType<typeof recovery>>>(null), [upd, setUpd] = useState<string | null>(null)
-  useEffect(() => { void getData<Recent[]>('recent', []).then(setRecent); void recovery().then(setRec); void desktop?.update().then(setUpd); void getData<Cfg>('lastcomp', DEF).then(c => setV({ ...DEF, ...c, name: '' })) }, [])
-  const go = () => { const { name, ...c } = v; void setData('lastcomp', v); loadProject(mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }), null) }
+  const [v, setV] = useState<Cfg>(DEF), [recent, setRecent] = useState<Recent[]>([]), [lib, setLib] = useState<Item[]>([]), [rec, setRec] = useState<Awaited<ReturnType<typeof recovery>>>(null), [upd, setUpd] = useState<string | null>(null)
+  useEffect(() => { void list().then(setLib); void getData<Recent[]>('recent', []).then(setRecent); void recovery().then(setRec); void desktop?.update().then(setUpd); void getData<Cfg>('lastcomp', DEF).then(c => setV({ ...DEF, ...c, name: '' })) }, [])
+  const go = () => { const { name, ...c } = v; void setData('lastcomp', v); const p = mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }); desktop ? loadProject(p, null) : openNew(p) }
   return <main className="home">
     <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
-      <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { loadProject(sampleProject(), null); void usedFonts() }}><Sparkles size={16} />Explore the example</button></div>
+      <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { loadProject(sampleProject(), null); void usedFonts() }}><Sparkles size={16} />Explore the example</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
       {upd && <div className="rec upd"><Download size={16} /><div><b>Version {upd} is out</b><span>You have {desktop?.version}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => desktop?.link('releases')}>Get it</button></div>}
       {rec && <div className="rec"><History size={16} /><div><b>Unsaved work from {new Date(rec.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</b><span>“{rec.project.name}” wasn’t saved before the app closed.</span></div><button className="b2 pri" onClick={() => { try { recover(rec) } catch (e) { fail(e) } }}>Restore</button><button className="b2" onClick={() => { void setData('recovery', null); setRec(null) }}>Discard</button></div>}
+      {lib.length > 0 && <div className="recent"><h2>On this device</h2>{lib.slice(0, 8).map(i => <button key={i.id} onClick={() => openLib(i.id).then(() => usedFonts()).catch(fail)}><b>{i.name}</b><span>{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></button>)}</div>}
       {recent.length > 0 && <div className="recent"><h2>Recent</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
     </div>
     <form className="new" onSubmit={e => { e.preventDefault(); go() }}><h2>New project</h2><CompForm v={v} on={setV} noDur /><button className="big" type="submit">Create<ArrowRight size={16} /></button></form>
@@ -48,7 +51,7 @@ export const Mark = ({ s = 20 }: { s?: number }) => <svg width={s} height={s} vi
 
 function CompDialog({ fresh }: { fresh: boolean }) {
   const c = comp(), [v, setV] = useState<Cfg>(fresh ? { ...DEF, w: c.w, h: c.h, fps: c.fps, dur: c.dur, name: `Comp ${get().project.order.length + 1}` } : { name: c.name, w: c.w, h: c.h, fps: c.fps, dur: c.dur, bg: c.bg, shutter: c.shutter }), close = () => set({ dialog: null })
-  const ok = () => { if (fresh) { const k = mkComp({ ...v, work: [0, v.dur] }); edit('New comp', p => { p.comps[k.id] = k; p.order.push(k.id) }); openComp(k.id) } else editComp('Comp settings', k => { const full = Math.abs(k.work[1] - k.dur) < 1e-3, dx = (v.w - k.w) / 2, dy = (v.h - k.h) / 2; if (dx || dy) for (const l of k.layers) if (l.p.pos && !l.parent) { const q = l.p.pos, mv = (a: any) => [a[0] + dx, a[1] + dy, a[2] ?? 0]; l.p.pos = q.k ? { v: q.v, k: q.k.map(x => ({ ...x, v: mv(x.v) })) } : { v: mv(q.v) }; if (['text', 'shape', 'adjust'].includes(l.type)) l.p.anchor = { v: [(l.p.anchor.v as number[])[0] + dx, (l.p.anchor.v as number[])[1] + dy, 0] } } Object.assign(k, v); k.work = [Math.min(k.work[0], v.dur - .1), full ? v.dur : Math.min(k.work[1], v.dur)] }); close() }
+  const ok = () => { if (fresh) { const k = mkComp({ ...v, work: [0, v.dur] }); edit('New comp', p => { p.comps[k.id] = k; p.order.push(k.id) }); openComp(k.id) } else editComp('Comp settings', k => { if (v.dur !== k.dur) k.auto = false; resizeComp(k, v) }); close() }
   return <Modal title={fresh ? 'New comp' : 'Comp settings'} close={close} foot={<><button className="b2" onClick={close}>Cancel</button><button className="b2 pri" onClick={ok}>{fresh ? 'Create' : 'Apply'}</button></>}><CompForm v={v} on={setV} /><div className="form"><div className="f"><span>Motion blur</span><Num v={v.shutter} min={0} max={720} unit="°" label="Shutter angle" on={shutter => setV({ ...v, shutter })} /></div></div></Modal>
 }
 

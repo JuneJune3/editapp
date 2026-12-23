@@ -5,6 +5,21 @@ export const css = (c: number[], a = 1) => `rgba(${Math.round(c[0] * 255)},${Mat
 type Ctx = OffscreenCanvasRenderingContext2D
 export function canvas(w: number, h: number) { const c = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); return { c, x: c.getContext('2d', { willReadFrequently: false })! as Ctx } }
 
+// Safari has no canvas filters and only newer versions space letters, so both have hand-made stand-ins.
+const probe = canvas(4, 4).x as any, FILTER = 'filter' in probe, SPACING = 'letterSpacing' in probe
+/** Blur a canvas in place by shrinking and enlarging it. */
+function soften(src: OffscreenCanvas, r: number): OffscreenCanvas {
+  let cur = src
+  for (let left = r; left > 0.4;) {
+    const k = Math.min(8, Math.max(1.2, left * 0.9)), a = canvas(src.width / k, src.height / k), b = canvas(src.width, src.height)
+    for (const x of [a.x, b.x]) { x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high' }
+    a.x.drawImage(cur, 0, 0, a.c.width, a.c.height); b.x.drawImage(a.c, 0, 0, src.width, src.height); cur = b.c; left -= k * 0.8
+  }
+  return cur
+}
+function textWidth(x: Ctx, s: string, track: number) { return SPACING || !track ? x.measureText(s).width : x.measureText(s).width + track * [...s].length }
+function eachRun(x: Ctx, s: string, px: number, track: number, f: (s: string, px: number) => void) { if (SPACING || !track) return f(s, px); let at = px; for (const ch of s) { f(ch, at); at += x.measureText(ch).width + track } }
+
 // ---- text ---------------------------------------------------------------
 export const TEXT_ANIMS = ['None', 'Fade', 'Rise', 'Drop', 'Pop', 'Zoom out', 'Typewriter', 'Slide', 'Spin', 'Blur', 'Flicker', 'Stretch']
 interface Unit { dx: number; dy: number; sc: number; sx: number; rot: number; a: number; blur: number }
@@ -34,7 +49,7 @@ export function layoutText(l: Layer, comp: { w: number; h: number }, lt: number)
   const font = `${d.italic ? 'italic ' : ''}${d.weight} ${size}px "${d.font}", "Segoe UI", sans-serif`
   measure.font = font; (measure as any).letterSpacing = track + 'px'
   const raw = (d.caps ? d.text.toUpperCase() : d.text).split('\n')
-  const ws = raw.map(s => Math.max(0, measure.measureText(s).width - (s ? track : 0)))
+  const ws = raw.map(s => Math.max(0, textWidth(measure, s, track) - (s ? track : 0)))
   const W = Math.max(1, ...ws), H = size + lead * (raw.length - 1)
   const x0 = comp.w / 2 - W / 2, y0 = comp.h / 2 - H / 2 + size * 0.82
   return { lines: raw.map((s, i) => ({ s, w: ws[i], x: x0 + (d.align === 'center' ? (W - ws[i]) / 2 : d.align === 'right' ? W - ws[i] : 0), y: y0 + i * lead })), w: W, h: H, size, font, lead, track }
@@ -46,14 +61,14 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
   x.font = L.font; (x as any).letterSpacing = L.track + 'px'; x.lineJoin = 'round'; x.textBaseline = 'alphabetic'
   const inOn = d.animIn !== 'None' && d.animInDur > 0, outOn = d.animOut !== 'None' && d.animOutDur > 0
   const tin = t - l.in, tout = l.out - t
-  const put = (s: string, px: number, py: number) => { if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; x.strokeText(s, px, py) } x.fillStyle = fill; x.fillText(s, px, py) }
+  const put = (s: string, px: number, py: number) => { if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; eachRun(x, s, px, L.track, (c, at) => x.strokeText(c, at, py)) } x.fillStyle = fill; eachRun(x, s, px, L.track, (c, at) => x.fillText(c, at, py)) }
   if (!(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) { for (const n of L.lines) put(n.s, n.x, n.y); return }
   const units: { s: string; x: number; y: number; w: number }[] = []
   for (const n of L.lines) {
     if (d.animBy === 'line') { units.push({ s: n.s, x: n.x, y: n.y, w: n.w }); continue }
     const parts = d.animBy === 'word' ? n.s.split(/(\s+)/) : [...n.s]
     let pre = ''
-    for (const p of parts) { if (p.trim()) units.push({ s: p, x: n.x + x.measureText(pre).width, y: n.y, w: x.measureText(p).width }); pre += p }
+    for (const p of parts) { if (p.trim()) units.push({ s: p, x: n.x + textWidth(x, pre, L.track), y: n.y, w: textWidth(x, p, L.track) }); pre += p }
   }
   const N = units.length, span = 0.45
   const prog = (time: number, dur: number, i: number) => N > 1 ? (time / dur - (i / (N - 1)) * (1 - span)) / span : time / dur
@@ -64,9 +79,10 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
     if (a.a <= 0) return
     const cx = u.x + u.w / 2, cy = u.y - L.size * 0.35
     x.save(); x.globalAlpha = a.a
-    if (a.blur > 0.3) x.filter = `blur(${(a.blur * k).toFixed(2)}px)`
+    if (a.blur > 0.3 && FILTER) x.filter = `blur(${(a.blur * k).toFixed(2)}px)`
     x.translate(cx + a.dx, cy + a.dy); x.rotate(a.rot * Math.PI / 180); x.scale(a.sc * a.sx, a.sc)
-    put(u.s, -u.w / 2, L.size * 0.35)
+    if (a.blur > 0.3 && !FILTER) { x.globalAlpha = a.a / 13; for (let q = 0; q < 13; q++) { const g = q * 2.4, d = q ? a.blur * Math.sqrt(q / 12) * 1.4 : 0; x.save(); x.translate(Math.cos(g) * d, Math.sin(g) * d); put(u.s, -u.w / 2, L.size * 0.35); x.restore() } }
+    else put(u.s, -u.w / 2, L.size * 0.35)
     x.restore()
   })
 }
@@ -155,14 +171,14 @@ export function drawMasks(l: Layer, w: number, h: number, t: number, s: number) 
     const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length
     const P = new Path2D(); pts.forEach((p, j) => { const X = ((p[0] - cx) * sc + cx + off[0]) * s, Y = ((p[1] - cy) * sc + cy + off[1]) * s; j ? P.lineTo(X, Y) : P.moveTo(X, Y) }); P.closePath()
     one.x.fillStyle = '#fff'
-    if (fe > 0) one.x.filter = `blur(${fe / 2}px)`
+    if (fe > 0 && FILTER) one.x.filter = `blur(${fe / 2}px)`
     one.x.globalAlpha = op
     if (m.inverted) P.rect(-c.width, -c.height, c.width * 3, c.height * 3)
     one.x.fill(P, 'evenodd')
     if (ex) { one.x.lineWidth = Math.abs(ex) * 2; one.x.lineJoin = 'round'; one.x.strokeStyle = '#fff'; one.x.globalCompositeOperation = ex > 0 !== m.inverted ? 'source-over' : 'destination-out'; one.x.stroke(P) }
     x.globalCompositeOperation = m.mode === 'add' ? 'source-over' : m.mode === 'subtract' ? 'destination-out' : 'destination-in'
     if (i === 0 && m.mode === 'intersect') x.globalCompositeOperation = 'destination-in'
-    x.drawImage(one.c, 0, 0)
+    x.drawImage(fe > 0 && !FILTER ? soften(one.c, fe / 2) : one.c, 0, 0)
   })
   return c
 }

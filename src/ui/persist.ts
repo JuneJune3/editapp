@@ -2,7 +2,8 @@ import type { Asset, Project } from '../core/types'
 import { bumpFonts } from '../engine/renderer'
 import { available } from '../engine/media'
 import { preview } from './playback'
-import { desktop, download, getData, pickFiles, safeName, setData } from './platform'
+import { flush, openNew, saveLib, startLibrary } from './library'
+import { desktop, download, getData, isPhone, loadNative, pickFiles, safeName, setData } from './platform'
 import { edit, fail, get, loadProject, set, toast, useS } from './store'
 import type { Preset } from '../core/presets'
 
@@ -19,7 +20,7 @@ export async function openProject(path?: string) {
     let text: string | null = null, p: string | null = null
     if (desktop) { const r = await desktop.openProject(path); if (!r) return; text = r.text; p = r.path } else { const [f] = await pickFiles('.editapp', false); if (!f) return; text = await f.text() }
     let j: unknown; try { j = JSON.parse(text!) } catch { throw new Error('That project file is damaged and can’t be opened.') }
-    loadProject(check(j), p); if (p) await remember(p, get().project.name)
+    const proj = check(j); if (!desktop || get().mode === 'mobile') { proj.id = 'p' + Date.now().toString(36); openNew(proj) } else loadProject(proj, p); if (p) await remember(p, get().project.name)
     void usedFonts()
     const lost = Object.values(get().project.assets).filter((a: Asset) => !available(a)).length
     if (lost) toast(`${lost} media ${lost === 1 ? 'file needs' : 'files need'} relinking in the Project panel`, true)
@@ -27,22 +28,24 @@ export async function openProject(path?: string) {
 }
 export async function saveProject(as = false): Promise<boolean> {
   const s = get()
+  if (s.lib && !as) { await saveLib(); toast('Saved'); return true }
   try {
     const path = as ? null : s.path
     if (desktop) {
       const got = await desktop.saveProject(JSON.stringify(s.project), path, safeName(s.project.name) + '.editapp'); if (!got) return false
       const name = got.split(/[\\/]/).pop()!.replace(/\.editapp$/i, '')
       if (name !== get().project.name) edit('Rename', p => { p.name = name })
-      set({ path: got, saved: get().project }); await remember(got, name)
+      set({ path: got, lib: null, saved: get().project }); await remember(got, name)
     } else { download(safeName(s.project.name) + '.editapp', new Blob([JSON.stringify(s.project)], { type: 'application/json' })); set({ saved: s.project }) }
     await setData('recovery', null); toast('Saved'); return true
   } catch (e) { fail(e); return false }
 }
 async function remember(path: string, name: string) { const r = await getData<Recent[]>('recent', []); await setData('recent', [{ path, name, at: Date.now() }, ...r.filter(x => x.path !== path)].slice(0, 12)) }
-export const dirty = () => get().view === 'edit' && get().project !== get().saved
+export const dirty = () => get().view === 'edit' && !get().lib && get().project !== get().saved
 let ask: ((v: 'save' | 'drop' | 'stay') => void) | null = null
 export const leave = { open: false, listeners: new Set<() => void>(), answer(v: 'save' | 'drop' | 'stay') { leave.open = false; leave.listeners.forEach(l => l()); ask?.(v); ask = null } }
 export async function confirmLeave(): Promise<boolean> {
+  if (get().lib) { await flush(); return true }
   if (!dirty()) return true
   leave.open = true; leave.listeners.forEach(l => l())
   const v = await new Promise<'save' | 'drop' | 'stay'>(r => { ask = r })
@@ -79,8 +82,8 @@ export async function addFontFile() {
 export async function boot() {
   const names = await getData<string[]>('fonts', []), ok: string[] = []
   for (const n of names) { const d = await getData<string | null>('font-' + n, null); if (d) try { const face = new FontFace(n, Uint8Array.from(atob(d), c => c.charCodeAt(0))); await face.load(); document.fonts.add(face); ok.push(n) } catch { /* skip a broken font */ } }
-  set({ fonts: ok, userPresets: await getData<Preset[]>('presets', []) })
-  startAutosave()
+  set({ fonts: ok, userPresets: await getData<Preset[]>('presets', []) , mode: await getData<'mobile' | 'pro' | null>('mode', null), booted: true, ...(isPhone ? { quality: 0.33 } : {}) })
+  startAutosave(); startLibrary(); void loadNative()
 }
 export async function savePresets(list: Preset[]) { set({ userPresets: list }); await setData('presets', list) }
 export async function exportPreset(p: Preset) {

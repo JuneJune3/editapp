@@ -5,3 +5,9 @@ release/
 .vite/
 test-media/
 test-out/
+site/app/
+android/app/src/main/assets/public/
+android/.gradle/
+android/**/build/
+*.keystore
+*.jks

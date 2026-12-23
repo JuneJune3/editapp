@@ -13,7 +13,7 @@ export type BlendMode = 'normal' | 'add' | 'screen' | 'multiply' | 'overlay' | '
 export type MatteMode = 'alpha' | 'alphaInv' | 'luma' | 'lumaInv'
 export type Interp = 'none' | 'blend' | 'flow'
 
-export interface Effect { id: string; type: string; on: boolean; p: Props; open?: boolean }
+export interface Effect { id: string; type: string; on: boolean; p: Props; open?: boolean; /** set on effects that belong to a transition: which end, and which one */ tr?: 'in' | 'out'; trId?: string }
 export interface MaskPoint { x: number; y: number; ix: number; iy: number; ox: number; oy: number }
 export interface Mask { id: string; name: string; mode: 'add' | 'subtract' | 'intersect'; inverted: boolean; closed: boolean; pts: MaskPoint[]; p: Props }
 
@@ -45,6 +45,8 @@ export interface Layer {
   text?: TextDoc
   shape?: ShapeDoc
   size?: [number, number]
+  /** on the mobile layout's main track, where clips stay end to end */
+  main?: boolean
 }
 
 export interface Comp {
@@ -55,6 +57,8 @@ export interface Comp {
   markers: { t: number; kind: 'beat' | 'user'; label?: string }[]
   work: [number, number]
   shutter: number
+  /** length follows the content (projects started in the mobile layout) */
+  auto?: boolean
 }
 export interface Asset {
   id: string; name: string; kind: 'video' | 'image' | 'audio'

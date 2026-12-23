@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Player } from '../engine/audio'
 import { Renderer } from '../engine/renderer'
+import { isPhone } from './platform'
+import { limits } from '../engine/media'
 import { comp, fail, get, set, useS } from './store'
+if (isPhone) { limits.frames = 130 << 20; limits.pcm = 160 }
 
 /** Owns the preview: renders what the playhead shows, caches finished frames, and keeps picture locked to sound. */
 class Preview {
@@ -15,7 +18,7 @@ class Preview {
   fps = 0
   private shown = -1
   listeners = new Set<() => void>()
-  budget = 512 << 20
+  budget = (isPhone ? 120 : 512) << 20
 
   attach(c: HTMLCanvasElement | null) { this.view = c; if (c) { this.shown = -1; this.kick() } }
   private renderer() {
@@ -43,7 +46,7 @@ class Preview {
     const s = get(), c = comp(), hit = this.cache.get(f)
     if (hit) { if (this.shown !== f) this.paint(hit); this.shown = f; return }
     const r = this.renderer(), sig = this.sig
-    r.fp.setMaxDim(s.quality >= 1 ? 1920 : s.quality >= 0.5 ? 1280 : 960)
+    r.fp.setMaxDim(isPhone ? 960 : s.quality >= 1 ? 1920 : s.quality >= 0.5 ? 1280 : 960)
     // keep huge comps responsive while previewing
     const scale = Math.min(s.quality, 2048 / Math.max(c.w, c.h))
     await r.render(s.project, s.comp, f / c.fps + 1e-6, { scale, samples: s.blur ? (s.playing ? 6 : 10) : 1 })
@@ -94,7 +97,7 @@ class Preview {
     } catch (e) { console.error(e); fail(e); set({ playing: false }) } finally { this.player.stop(); this.busy = false; this.fps = 0; this.emit(); this.kick() }
   }
   pause() { set({ playing: false }); this.player.stop() }
-  toggle() { get().playing ? this.pause() : void this.play() }
+  toggle() { if (get().playing) return this.pause(); this.player.unlock(); void this.play() }
   forget(id: string) { this.r?.forget(id); this.invalidate() }
   async still(): Promise<Blob> {
     const s = get(), c = comp(), cv = new OffscreenCanvas(16, 16), r = new Renderer(cv, 4096)

@@ -1,0 +1,13 @@
+{
+  "appId": "app.editapp.mobile",
+  "appName": "EditApp",
+  "webDir": "dist",
+  "backgroundColor": "#0d0e10",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https",
+    "hostname": "editapp.local"
+  }
+}

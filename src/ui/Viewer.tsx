@@ -17,7 +17,7 @@ import { PRESETS } from '../core/presets'
 export const tc = (t: number, fps: number) => { const f = Math.round(t * fps), r = Math.round(fps), s = Math.floor(f / r), p = (n: number) => String(n).padStart(2, '0'); return `${p(Math.floor(s / 60))}:${p(s % 60)}:${p(f % r)}` }
 
 /** Comp pixel -> layer pixel, through whatever perspective the layer has. */
-function unproject(c: Comp, m: M4, X: number, Y: number): [number, number] | null {
+export function unproject(c: Comp, m: M4, X: number, Y: number): [number, number] | null {
   const x = X / c.w * 2 - 1, y = Y / c.h * 2 - 1
   // rows of the plane homography: clip.x, clip.y, clip.w as functions of (u, v, 1)
   const a = m[0] - x * m[3], b = m[4] - x * m[7], e = m[12] - x * m[15], d = m[1] - y * m[3], f = m[5] - y * m[7], g = m[13] - y * m[15], D = a * f - b * d
@@ -26,7 +26,7 @@ function unproject(c: Comp, m: M4, X: number, Y: number): [number, number] | nul
   return m[3] * u + m[7] * v + m[15] > 0 ? [u, v] : null
 }
 const visible = (l: Layer, t: number) => l.visible && t >= l.in && t < l.out && !['audio', 'adjust'].includes(l.type)
-function hit(c: Comp, x: number, y: number, t: number): Layer | null {
+export function hit(c: Comp, x: number, y: number, t: number): Layer | null {
   const p = get().project
   for (const l of c.layers) {
     if (!visible(l, t) || l.type === 'camera' || l.locked) continue
@@ -37,7 +37,7 @@ function hit(c: Comp, x: number, y: number, t: number): Layer | null {
   return null
 }
 /** Turn a comp-space drag into a change of the layer's position value. */
-function posDelta(c: Comp, l: Layer, t: number, dx: number, dy: number): number[] {
+export function posDelta(c: Comp, l: Layer, t: number, dx: number, dy: number): number[] {
   let d = [dx, dy, 0]
   if (l.threeD) { const cam = cameraAt(c, t), w = worldMatrix(c, l.id, t), pos = vec(l.p.anchor, t - l.start), z = Math.max(1, apply(mul(cam.view, w), pos[0], pos[1], 0)[2]), k = z / cam.zoom, v = cam.view; d = [(v[0] * dx + v[1] * dy) * k, (v[4] * dx + v[5] * dy) * k, (v[8] * dx + v[9] * dy) * k] }
   if (l.parent) { const i = invert(worldMatrix(c, l.parent, t)); if (i) { const o = apply(i, 0, 0, 0), q = apply(i, d[0], d[1], d[2]); d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]] } }

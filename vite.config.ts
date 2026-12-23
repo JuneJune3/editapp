@@ -1,9 +1,24 @@
+import { createHash } from 'crypto'
+import { readdirSync, writeFileSync } from 'fs'
+import { join } from 'path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 const csp = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'"
-export default defineConfig({
-  plugins: [react(), { name: 'csp', apply: 'build', transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' }] }],
-  base: './',
-  build: { outDir: 'dist', target: 'chrome130', chunkSizeWarningLimit: 3000 },
-  server: { port: 5199, strictPort: true },
+/** Web app only: a service worker that keeps the whole editor available offline. */
+const offline = () => ({
+  name: 'offline', apply: 'build' as const,
+  writeBundle(_o: unknown, bundle: Record<string, unknown>) {
+    const pub = (d: string): string[] => readdirSync(join('public', d), { withFileTypes: true }).flatMap(f => f.isDirectory() ? pub(join(d, f.name)) : [join(d, f.name).replace(/\\/g, '/')])
+    const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html'), ...pub('')].filter(f => !/\.woff$|\.map$/.test(f)), id = createHash('sha1').update(Object.keys(bundle).sort().join() + JSON.stringify(files)).digest('hex').slice(0, 12)
+    writeFileSync('site/app/sw.js', `const C='editapp-${id}',F=${JSON.stringify(files)};
+self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'}))))));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('editapp-')&&n!==C).map(n=>caches.delete(n))))));
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;e.respondWith(caches.open(C).then(async c=>(await c.match(e.request.mode==='navigate'?'./':e.request,{ignoreSearch:true}))||fetch(e.request)))});`)
+  },
 })
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), { name: 'csp', apply: 'build', transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' }] }, ...(mode === 'web' ? [offline()] : [])],
+  base: './',
+  build: { outDir: mode === 'web' ? 'site/app' : 'dist', emptyOutDir: true, target: 'chrome130', chunkSizeWarningLimit: 3000 },
+  server: { port: 5199, strictPort: true },
+}))

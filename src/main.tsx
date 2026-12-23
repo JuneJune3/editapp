@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/figtree'
 import '@fontsource/anton'; import '@fontsource/bebas-neue'; import '@fontsource/oswald/400.css'; import '@fontsource/oswald/700.css'
@@ -12,4 +13,12 @@ import { preview } from './ui/playback'
 import * as store from './ui/store'
 void boot()
 if (import.meta.env.DEV) Object.assign(window, { ea: { ...store, preview } })
-createRoot(document.getElementById('root')!).render(<App />)
+/** If the screen ever breaks, the work is still saved: offer a way back in. */
+class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
+  state = { bad: false }
+  static getDerivedStateFromError() { return { bad: true } }
+  render() { return this.state.bad ? <div className="crash"><b>Something went wrong on this screen</b><span>Your project was saved a moment ago.</span><button className="b2 pri" onClick={() => location.reload()}>Reload EditApp</button></div> : this.props.children }
+}
+createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>)
+
+if (import.meta.env.MODE === 'web' && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {})

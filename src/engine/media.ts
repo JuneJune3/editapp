@@ -1,4 +1,4 @@
-import { ALL_FORMATS, AudioBufferSink, BlobSource, CustomSource, Input, VideoSampleSink, type InputAudioTrack, type InputVideoTrack } from 'mediabunny'
+import { ALL_FORMATS, AudioBufferSink, BlobSource, BufferTarget, Conversion, CustomSource, Input, Mp4OutputFormat, Output, VideoSampleSink, type InputAudioTrack, type InputVideoTrack } from 'mediabunny'
 import type { Asset } from '../core/types'
 import type { GL, RT, Tex } from './gl'
 import { COPY } from './fxrun'
@@ -40,7 +40,7 @@ export function openMedia(a: Asset): Promise<Open> {
   }
   return o
 }
-export function closeMedia(id: string) { opened.get(id)?.then(o => o.input.dispose()).catch(() => {}); opened.delete(id); pcm.delete(id) }
+export function closeMedia(id: string) { opened.get(id)?.then(o => o.input.dispose()).catch(() => {}); opened.delete(id); pcm.delete(id); whole.delete(id) }
 
 /** Read size, duration, frame rate and so on from a file the user picked. */
 export async function probe(id: string, name: string, src: { blob?: Blob; path?: string }): Promise<Asset> {
@@ -54,7 +54,7 @@ export async function probe(id: string, name: string, src: { blob?: Blob; path?:
     const m = await openMedia(a)
     if (!m.video && !m.audio) throw new Error('no tracks')
     a.dur = await m.input.computeDuration(); a.hasAudio = !!m.audio
-    if (m.audio && !(await m.audio.canDecode())) a.hasAudio = false
+    if (m.audio && typeof AudioDecoder !== 'undefined' && !(await m.audio.canDecode())) a.hasAudio = false
     if (m.video) {
       if (!(await m.video.canDecode())) throw new Error(`“${name}” uses a video format this computer can’t play.`)
       a.w = await m.video.getDisplayWidth(); a.h = await m.video.getDisplayHeight()
@@ -82,7 +82,7 @@ export class FrameProvider {
   tmp: Tex | undefined
   clock = 0
   bytes = 0
-  constructor(public g: GL, public maxDim: number, public budget = 420 << 20) {}
+  constructor(public g: GL, public maxDim: number, public budget = limits.frames) {}
 
   setMaxDim(d: number) { if (d !== this.maxDim) { this.maxDim = d; this.flush() } }
   flush(asset?: string) {
@@ -173,11 +173,33 @@ export const RATE = 48000
 type Block = [Float32Array, Float32Array]
 const pcm = new Map<string, Map<number, Block | Promise<Block>>>()
 const order: [string, number][] = []
+/** Memory ceilings; phones lower these at start. */
+export const limits = { frames: 420 << 20, pcm: 900 }
+/** Older iPhones have no audio decoder for web apps, so the whole track goes through the system decoder once. */
+const whole = new Map<string, Promise<AudioBuffer>>()
+function decodeWhole(a: Asset) {
+  let p = whole.get(a.id)
+  if (!p) {
+    p = (async () => {
+      const m = await openMedia(a), ctx = new OfflineAudioContext(2, 1, RATE)
+      if (!m.video) return ctx.decodeAudioData(await (await assetBlob(a)).arrayBuffer())
+      const out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() })
+      await (await Conversion.init({ input: m.input, output: out, video: { discard: true } })).execute()
+      return ctx.decodeAudioData((out.target as BufferTarget).buffer!)
+    })()
+    whole.set(a.id, p); p.catch(() => whole.delete(a.id))
+    if (whole.size > 3) whole.delete(whole.keys().next().value!)
+  }
+  return p
+}
+async function* buffers(a: Asset, track: InputAudioTrack, from: number, to: number): AsyncGenerator<{ buffer: AudioBuffer; timestamp: number }> {
+  if (typeof AudioDecoder === 'undefined') yield { buffer: await decodeWhole(a), timestamp: 0 }
+  else yield* new AudioBufferSink(track).buffers(from, to)
+}
 async function decodeBlock(a: Asset, n: number): Promise<Block> {
   const L = new Float32Array(RATE), R = new Float32Array(RATE), m = await openMedia(a)
   if (!m.audio) return [L, R]
-  const sink = new AudioBufferSink(m.audio)
-  for await (const { buffer, timestamp } of sink.buffers(Math.max(0, n - 0.01), n + 1)) {
+  for await (const { buffer, timestamp } of buffers(a, m.audio, Math.max(0, n - 0.01), n + 1)) {
     const r = buffer.sampleRate / RATE, l = buffer.getChannelData(0), q = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : l
     const from = Math.max(0, Math.ceil((timestamp - n) * RATE)), to = Math.min(RATE, Math.ceil((timestamp + buffer.duration - n) * RATE))
     for (let i = from; i < to; i++) {
@@ -194,6 +216,6 @@ export function block(a: Asset, n: number): Block | Promise<Block> {
   const p = decodeBlock(a, n).then(b => { m!.set(n, b); return b })
   p.catch(() => m!.delete(n))
   m.set(n, p); order.push([a.id, n])
-  if (order.length > 900) { const [id, k] = order.shift()!; pcm.get(id)?.delete(k) }
+  if (order.length > limits.pcm) { const [id, k] = order.shift()!; pcm.get(id)?.delete(k) }
   return p
 }

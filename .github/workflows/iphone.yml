@@ -1,0 +1,22 @@
+name: iPhone
+# Opens the published web app in Safari on a simulated iPhone and uses it.
+on: { workflow_dispatch: {}, push: { branches: [main], paths: ['.github/iphone-check'] } }
+permissions: { contents: write }
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - id: phone
+        continue-on-error: true
+        run: |
+          mkdir -p shots && sudo safaridriver --enable
+          ID=$(xcrun simctl list devices available | grep -E "iPhone (1[5-9]|2[0-9])" | tail -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl list devices available | grep iPhone | head -20; xcrun simctl boot "$ID" || true; xcrun simctl bootstatus "$ID" -b
+          URL=https://editapp.pages.dev/app/ node tests/ios.run.mjs > shots/ios.txt 2>&1; echo "exit $?" >> shots/ios.txt; cat shots/ios.txt; grep -q "^exit 0" shots/ios.txt
+      - run: |
+          cd shots && git init -q -b ci/iphone && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "iPhone check of $GITHUB_SHA" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci/iphone
+      - if: steps.phone.outcome != 'success'
+        run: exit 1

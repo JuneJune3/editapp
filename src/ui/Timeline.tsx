@@ -40,17 +40,17 @@ function thumb(a: Asset) {
   return thumbs.get(a.id)
 }
 export const forgetArt = (id: string) => { waves.delete(id); thumbs.delete(id) }
-const BarArt = memo(function BarArt({ l, a, w, x0, pps }: { l: Layer; a: Asset; w: number; x0: number; pps: number }) {
+export const BarArt = memo(function BarArt({ l, a, w, x0, pps, h = ROW - 6 }: { l: Layer; a: Asset; w: number; x0: number; pps: number; h?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), [, tick] = useState(0)
   useEffect(() => { const f = () => tick(x => x + 1); subs.add(f); return () => { subs.delete(f) } }, [])
-  const ok = available(a), pk = a.hasAudio && ok ? wave(a) : null, th = a.kind === 'video' && ok ? thumb(a) : null
+  const ok = available(a), pk = a.hasAudio && ok ? wave(a) : null, th = a.kind === 'video' && l.type !== 'audio' && ok ? thumb(a) : null
   useLayoutEffect(() => {
     const c = ref.current; if (!c) return
-    const W = Math.max(1, Math.min(4000, Math.round(w))), H = ROW - 6; c.width = W; c.height = H
+    const W = Math.max(1, Math.min(4000, Math.round(w))), H = h; c.width = W; c.height = H
     const x = c.getContext('2d')!, at = (px: number) => sourceTime(l, l.in + (px + x0) / pps, a.dur)
     if (th?.length) { const tw = th[0].c.width / th[0].c.height * H, first = Math.floor(x0 / tw) * tw - x0; x.globalAlpha = .85; for (let px = first; px < W; px += tw) { const s = at(Math.max(0, px + tw / 2)); let b = th[0]; for (const q of th) if (Math.abs(q.t - s) < Math.abs(b.t - s)) b = q; x.drawImage(b.c, px, 0, tw, H) } x.globalAlpha = 1; x.fillStyle = 'rgba(12,14,18,.34)'; x.fillRect(0, 0, W, H) }
     if (pk) { const base = th ? H : H / 2, k = th ? H * .55 : H * .46; x.fillStyle = th ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.62)'; for (let px = 0; px < W; px++) { const i0 = Math.floor(at(px) * 50), i1 = Math.max(i0 + 1, Math.floor(at(px + 1) * 50)); let m = 0; for (let i = Math.max(0, i0); i < Math.min(pk.length, i1); i++) m = Math.max(m, pk[i]); const h = Math.max(.5, m * k); th ? x.fillRect(px, base - h, 1, h) : x.fillRect(px, base - h, 1, h * 2) } }
-  }, [l, a, w, x0, pps, pk, th])
+  }, [l, a, w, x0, pps, pk, th, h])
   return <canvas ref={ref} className="art" />
 })
 

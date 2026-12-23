@@ -1,7 +1,7 @@
 import { AudioBufferSource, BufferTarget, canEncodeAudio, getFirstEncodableVideoCodec, Mp4OutputFormat, Output, StreamTarget, VideoSample, VideoSampleSource, type StreamTargetChunk } from 'mediabunny'
 import type { Project } from '../core/types'
 import { mix, voices } from './audio'
-import { RATE } from './media'
+import { limits, RATE } from './media'
 import { four, Renderer } from './renderer'
 
 export interface ExportOpts { comp: string; height: number; fps: number; mbps: number; range: [number, number]; samples: number }
@@ -15,7 +15,7 @@ export function exportMp4(p: Project, o: ExportOpts, onProgress: (done: number, 
     const c = p.comps[o.comp]
     // "1080p" means the short side, as in every phone editor
     const k = o.height / Math.min(c.w, c.h), W = four(c.w * k), H = four(c.h * k), buf = new Uint8Array(W * H * 1.5)
-    const cv = new OffscreenCanvas(W, H), r = new Renderer(cv, 4096, 700 << 20)
+    const cv = new OffscreenCanvas(W, H), r = new Renderer(cv, 4096, Math.min(700 << 20, limits.frames * 2))
     const total = Math.max(1, Math.round((o.range[1] - o.range[0]) * o.fps))
     const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'av1', 'vp9'], { width: W, height: H, bitrate: o.mbps * 1e6 })
     if (!codec) { r.dispose(); throw new Error('No video encoder was found on this computer.') }

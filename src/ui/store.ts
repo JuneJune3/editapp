@@ -7,14 +7,16 @@ import { beatVelocity, buildFx, velocityKeys, type Preset, type Transition } fro
 import { detectBeats, monoOf } from '../engine/audio'
 import { closeMedia, io, probe } from '../engine/media'
 import { layerSize } from '../engine/renderer'
-import { desktop, pickFiles } from './platform'
+import { desktop, idb, pickFiles } from './platform'
 setAutoFreeze(true)
 
 export type Tool = 'select' | 'hand' | 'zoom' | 'rotate' | 'anchor' | 'shape' | 'pen' | 'mask' | 'text' | 'camera'
 export type Dialog = null | 'comp' | 'newcomp' | 'export' | 'keys' | 'about' | 'savepreset'
 export interface Toast { id: number; text: string; bad?: boolean; act?: { label: string; run: () => void } }
 interface S {
-  view: 'home' | 'edit'
+  view: 'home' | 'edit'; mode: 'mobile' | 'pro' | null; booted: boolean
+  /** id in the on-device library; null for a project kept as a file */
+  lib: string | null
   project: Project; path: string | null; saved: Project | null
   past: { p: Project; label: string }[]; future: { p: Project; label: string }[]
   comp: string; open: string[]
@@ -27,7 +29,7 @@ interface S {
 }
 const first = mkProject()
 export const useS = create<S>(() => ({
-  view: 'home', project: first, path: null, saved: first, past: [], future: [], comp: first.order[0], open: [first.order[0]], sel: [], keys: [], fx: null, mask: null, active: null,
+  view: 'home', mode: null, booted: false, lib: null, project: first, path: null, saved: first, past: [], future: [], comp: first.order[0], open: [first.order[0]], sel: [], keys: [], fx: null, mask: null, active: null,
   time: 0, playing: false, quality: 0.5, blur: true, loop: true, pps: 60, scroll: 0, twirl: {}, tool: 'select', shape: 'Rectangle', graph: false, snap: true, guides: false, follow: true,
   tab: 'project', dialog: null, toasts: [], busy: null, missing: [], cached: 0, userPresets: [], fonts: [], clip: null,
 }))
@@ -45,13 +47,27 @@ export function toast(text: string, bad = false, act?: Toast['act']) {
 }
 export const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e), true)
 
+/** Keep things that depend on each other in step after every edit. */
+function tidy(c: Comp, p: Project) {
+  // the main track has no gaps
+  const main = c.layers.filter(l => l.main).sort((a, b) => a.in - b.in); let t = 0
+  main.forEach((l, i) => { const d = t - l.in; if (Math.abs(d) > 1e-6) { l.start += d; l.in += d; l.out += d } t = l.out; if (!i && l.effects.some(e => e.tr === 'in')) l.effects = l.effects.filter(e => e.tr !== 'in'); if (i === main.length - 1 && l.effects.some(e => e.tr === 'out')) l.effects = l.effects.filter(e => e.tr !== 'out') })
+  // transitions stay glued to their cut when a clip is trimmed
+  for (const l of c.layers) for (const e of l.effects) if (e.tr) {
+    let lo = Infinity, hi = -Infinity; for (const q of Object.values(e.p)) if (q.k?.length) { lo = Math.min(lo, q.k[0].t); hi = Math.max(hi, q.k[q.k.length - 1].t) }
+    const d = e.tr === 'in' ? l.in - l.start - lo : l.out - l.start - hi
+    if (Number.isFinite(d) && Math.abs(d) > 1e-5) for (const q of Object.values(e.p)) q.k?.forEach(k => { k.t += d })
+  }
+  if (c.auto) { const d = Math.max(0.5, ...c.layers.filter(l => l.type !== 'camera').map(l => l.out)); if (Math.abs(d - c.dur) > 1e-6) { for (const l of c.layers) if (l.type === 'camera') l.out = d; c.dur = d; c.work = [0, d] } }
+  void p
+}
 // ---- history ------------------------------------------------------------
 let mergeKey = '', mergeAt = 0
 /** Change the project. Calls sharing a merge key within a moment become one undo step (dragging a slider). */
 export function edit(label: string, fn: (p: Project) => void, merge = '') {
-  const s = get(), next = produce(s.project, d => { fn(d) })
+  const s = get(), next = produce(s.project, d => { fn(d); const c = d.comps[s.comp]; if (c) tidy(c, d) })
   if (next === s.project) return
-  const now = performance.now(), join = merge && merge === mergeKey && now - mergeAt < 900 && s.past.length
+  const now = performance.now(), join = merge && merge === mergeKey && (now - mergeAt < 900 || document.body.classList.contains('dragging')) && s.past.length
   mergeKey = merge; mergeAt = now
   set({ project: next, past: join ? s.past : [...s.past.slice(-199), { p: s.project, label }], future: [] })
 }
@@ -69,7 +85,7 @@ export function redo() { const s = get(), h = s.future[0]; if (!h) return; set({
 export function loadProject(p: Project, path: string | null) {
   for (const id of Object.keys(get().project.assets)) if (!p.assets[id]) { closeMedia(id); io.blobs.delete(id) }
   endMerge()
-  set({ view: 'edit', project: p, saved: p, path, past: [], future: [], comp: p.order[0], open: [p.order[0]], sel: [], keys: [], fx: null, mask: null, active: null, time: 0, playing: false, twirl: {}, tab: 'project', graph: false, scroll: 0 })
+  set({ view: 'edit', lib: null, project: p, saved: p, path, past: [], future: [], comp: p.order[0], open: [p.order[0]], sel: [], keys: [], fx: null, mask: null, active: null, time: 0, playing: false, twirl: {}, tab: 'project', graph: false, scroll: 0 })
 }
 
 // ---- properties ---------------------------------------------------------
@@ -151,21 +167,22 @@ export function addLayer(l: Layer, label = `Add ${l.type}`) {
   set({ sel: [l.id], tab: 'fx', keys: [] })
 }
 const nextName = (c: Comp, n: string) => { let i = 1; while (c.layers.some(l => l.name === `${n} ${i}`)) i++; return `${n} ${i}` }
+export const cutoff = 3
 export function newLayer(kind: 'text' | 'solid' | 'adjust' | 'null' | 'camera' | 'shape', o: Partial<Layer> = {}, p = {}) {
   const c = comp(), t = get().time, names = { text: 'Text', solid: 'Solid', adjust: 'Adjustment', null: 'Null', camera: 'Camera', shape: 'Shape' }
   const l = mkLayer(kind, c, { name: nextName(c, names[kind]), in: kind === 'camera' ? 0 : t, start: kind === 'camera' ? 0 : t, out: kind === 'text' || kind === 'shape' ? Math.min(c.dur, t + 5) : c.dur, ...o }, kind === 'null' ? [100, 100] : undefined, p)
   addLayer(l); return l
 }
-export async function importMedia(files?: File[] | string[], place = false) {
+export async function importMedia(files?: File[] | string[], place = false, accept = 'video/*,image/*,audio/*,.mkv,.mov') {
   let list: { name: string; blob?: Blob; path?: string }[]
   if (!files && desktop) files = await desktop.pickMedia()
-  if (!files) files = await pickFiles('video/*,image/*,audio/*,.mkv,.mov')
+  if (!files) files = await pickFiles(accept)
   if (typeof files[0] === 'string') list = (files as string[]).map(p => ({ path: p, name: p.split(/[\\/]/).pop()! }))
   else list = await Promise.all((files as File[]).map(async f => { const path = desktop ? await desktop.pathFor(f) : ''; return path ? { name: f.name, path } : { name: f.name, blob: f } }))
   const ids: string[] = []
   for (const [i, f] of list.entries()) {
     set({ busy: `Importing ${i + 1} of ${list.length}` })
-    try { const a = await probe(uid('a'), f.name, f); edit('Import', p => { p.assets[a.id] = a }); ids.push(a.id) } catch (e) { fail(e) }
+    try { const a = await probe(uid('a'), f.name, f); if (f.blob) await idb('media', 'readwrite', s => s.put(f.blob, a.id)); edit('Import', p => { p.assets[a.id] = a }); ids.push(a.id) } catch (e) { fail(e) }
   }
   set({ busy: null })
   if (place && ids.length) placeAssets(ids)
@@ -187,7 +204,7 @@ export async function relink(id: string) {
   if (desktop) { const p = await desktop.relink(a.name); if (p) { src = { path: p }; name = p.split(/[\\/]/).pop()! } } else { const [f] = await pickFiles('', false); if (f) { src = { blob: f }; name = f.name } }
   if (!src) return
   closeMedia(id); io.blobs.delete(id)
-  try { const n = await probe(id, name, src); if (n.kind !== a.kind) throw new Error(`“${name}” is ${n.kind}, but this item is ${a.kind}.`); edit('Relink', p => { p.assets[id] = n }) } catch (e) { fail(e) }
+  try { const n = await probe(id, name, src); if (src.blob) await idb('media', 'readwrite', s => s.put(src!.blob, id)); if (n.kind !== a.kind) throw new Error(`“${name}” is ${n.kind}, but this item is ${a.kind}.`); edit('Relink', p => { p.assets[id] = n }) } catch (e) { fail(e) }
 }
 export function deleteSel() {
   const s = get()
@@ -215,7 +232,7 @@ export function split(times = [get().time], ids = get().sel) {
     for (const t of [...times].sort((a, b) => b - a)) for (let i = c.layers.length - 1; i >= 0; i--) {
       const l = c.layers[i]
       if (l.locked || (ids.length ? !ids.includes(l.id) : false) || t <= l.in + 1e-3 || t >= l.out - 1e-3) continue
-      const b = cloneLayer(JSON.parse(JSON.stringify(l))); b.in = t; l.out = t
+      const b = cloneLayer(JSON.parse(JSON.stringify(l))); b.in = t; l.out = t; l.effects = l.effects.filter(e => e.tr !== 'out'); b.effects = b.effects.filter(e => e.tr !== 'in')
       if (l.text) { b.text!.animIn = 'None'; l.text.animOut = 'None' }
       if (l.p.fadeOut && num(l.p.fadeOut, 0)) l.p.fadeOut = pr(0)
       if (b.p.fadeIn && num(b.p.fadeIn, 0)) b.p.fadeIn = pr(0)
@@ -273,13 +290,24 @@ export function applyPreset(p: Preset, ids = get().sel) {
   editLayers(`Preset: ${p.name}`, ls.map(l => l.id), l => { l.effects.push(...buildFx(p.fx, l)); if (p.mb) l.motionBlur = true })
   set({ tab: 'fx' })
 }
+/** Set, change or remove the transition on one cut. */
+export function setTransition(a: string, b: string, tr: Transition | null, dur = tr?.dur ?? 0) {
+  editComp(tr ? `Transition: ${tr.name}` : 'Remove transition', c => {
+    for (const [id, side] of [[a, 'out'], [b, 'in']] as [string, 'in' | 'out'][]) {
+      const l = c.layers.find(x => x.id === id); if (!l) continue
+      l.effects = l.effects.filter(e => e.tr !== `${side}`)
+      if (!tr) continue
+      const f = buildFx(tr[side], l as Layer, side, Math.min(dur, (l.out - l.in) * 0.5)); for (const e of f) { e.tr = side; e.trId = tr.id } l.effects.push(...f); if (f.some(e => e.type === 'transform')) l.motionBlur = true
+    }
+  }, 'tr' + a + b)
+}
 /** Put a transition on the cut nearest the playhead, or on the ends of the selected layers. */
 export function applyTransition(tr: Transition) {
   const s = get(), c = comp(), vis = c.layers.filter(l => canFx(l) && l.type !== 'adjust' && l.type !== 'text' && l.type !== 'shape'), pool = s.sel.length ? vis.filter(l => s.sel.includes(l.id)) : vis
   let best: [Layer, Layer] | null = null, bd = 1e9
   for (const a of pool) for (const b of vis) if (a !== b && Math.abs(a.out - b.in) < 0.06) { const d = Math.abs(a.out - s.time); if (d < bd) { bd = d; best = [a, b] } }
   for (const b of pool) for (const a of vis) if (a !== b && Math.abs(a.out - b.in) < 0.06) { const d = Math.abs(a.out - s.time); if (d < bd) { bd = d; best = [a, b] } }
-  const put = (l: Layer, side: 'in' | 'out', len: number) => { const f = buildFx(tr[side], l, side, Math.min(tr.dur, len * 0.5)); l.effects.push(...f); if (f.some(e => e.type === 'transform')) l.motionBlur = true }
+  const put = (l: Layer, side: 'in' | 'out', len: number) => { const f = buildFx(tr[side], l, side, Math.min(tr.dur, len * 0.5)); for (const e of f) { e.tr = side; e.trId = tr.id } l.effects = l.effects.filter(e => e.tr !== side); l.effects.push(...f); if (f.some(e => e.type === 'transform')) l.motionBlur = true }
   if (best) { const [a, b] = best; editComp(`Transition: ${tr.name}`, k => { for (const l of k.layers) { if (l.id === a.id) put(l, 'out', l.out - l.in); if (l.id === b.id) put(l, 'in', l.out - l.in) } }); seek(b.in - tr.dur); return }
   if (!pool.length || !s.sel.length) return toast('Put two clips end to end, or select a clip, then pick a transition')
   editLayers(`Transition: ${tr.name}`, pool.map(l => l.id), l => { if (tr.in.length) put(l, 'in', l.out - l.in); else put(l, 'out', l.out - l.in) })
@@ -385,6 +413,17 @@ export function paste() {
   })
 }
 
+/** Change a comp's size and settings, keeping everything centred. */
+export function resizeComp(k: Comp, v: Partial<Pick<Comp, 'name' | 'w' | 'h' | 'fps' | 'dur' | 'bg' | 'shutter'>>, p?: Project) {
+  const w = v.w ?? k.w, h = v.h ?? k.h, dx = (w - k.w) / 2, dy = (h - k.h) / 2
+  if (dx || dy) for (const l of k.layers) {
+    if (p && l.main && l.p.scale && !l.p.scale.k) { const [a, b] = layerSize(p, k, l as Layer), r = fitScale({ ...k, w, h } as Comp, a, b, true) / fitScale(k as Comp, a, b, true), q = l.p.scale.v as number[]; l.p.scale = pr([q[0] * r, q[1] * r, q[2] ?? 100]) }
+    if (!l.p.pos || l.parent) continue
+    const q = l.p.pos, mv = (a: any) => [a[0] + dx, a[1] + dy, a[2] ?? 0]; l.p.pos = q.k ? { v: q.v, k: q.k.map(x => ({ ...x, v: mv(x.v) })) } : { v: mv(q.v) }
+    if (['text', 'shape', 'adjust'].includes(l.type)) { const a = l.p.anchor.v as number[]; l.p.anchor = { v: [a[0] + dx, a[1] + dy, 0] } }
+  }
+  const full = Math.abs(k.work[1] - k.dur) < 1e-3, dur = v.dur ?? k.dur; Object.assign(k, v); k.work = [Math.min(k.work[0], dur - .1), full ? dur : Math.min(k.work[1], dur)]
+}
 // ---- misc ---------------------------------------------------------------
 export const setParent = (id: string, parent?: string) => {
   const c = comp(); for (let p = parent; p; p = c.layers.find(l => l.id === p)?.parent) if (p === id) return toast('That would make a loop', true)

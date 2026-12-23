@@ -1,4 +1,5 @@
 name: Build
+# Every push is built and tested. A new version is published once its signed Android app and release notes are in place.
 on:
   push: { branches: [main] }
   pull_request:
@@ -18,14 +19,22 @@ jobs:
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with: { name: EditApp-Setup, path: release/EditApp-Setup.exe, retention-days: 14 }
-      # A new version number in package.json becomes a new public release.
+      - name: Install it and use it
+        shell: pwsh
+        run: |
+          Start-Process .\release\EditApp-Setup.exe -ArgumentList '/S' -Wait
+          $env:EA_EXE = Join-Path $env:LOCALAPPDATA 'Programs\editapp\EditApp.exe'
+          npx tsx tests/desktop.run.ts
       - name: Publish release
+        # The signed Android app is put on the signed-android branch by hand, because the signing key is not kept on GitHub.
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: bash
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          V="v$(node -p "require('./package.json').version")"
+          N="$(node -p "require('./package.json').version")"; V="v$N"
           if gh release view "$V" >/dev/null 2>&1; then echo "$V is already out"; exit 0; fi
-          (cd release && sha256sum EditApp-Setup.exe > EditApp-Setup.exe.sha256)
-          NOTES="docs/releases/$V.md"; [ -f "$NOTES" ] || echo "EditApp $V" > "$NOTES"
-          gh release create "$V" release/EditApp-Setup.exe release/EditApp-Setup.exe.sha256 --title "EditApp $V" --notes-file "$NOTES"
+          git fetch -q --depth 1 origin signed-android || { echo "No signed Android app yet, not publishing"; exit 0; }
+          if [ "$(git show FETCH_HEAD:VERSION | tr -d '\r\n')" != "$N" ] || [ ! -f "docs/releases/$V.md" ]; then echo "$V is not ready to publish"; exit 0; fi
+          git show FETCH_HEAD:EditApp.apk > release/EditApp.apk
+          cd release && sha256sum EditApp-Setup.exe > EditApp-Setup.exe.sha256 && sha256sum EditApp.apk > EditApp.apk.sha256 && cd ..
+          gh release create "$V" release/EditApp-Setup.exe release/EditApp-Setup.exe.sha256 release/EditApp.apk release/EditApp.apk.sha256 --target "$GITHUB_SHA" --title "EditApp $V" --notes-file "docs/releases/$V.md"
