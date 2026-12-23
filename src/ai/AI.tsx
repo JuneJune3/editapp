@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react'
+import { create } from 'zustand'
+import { Check, Film, Key, Scissors, Sparkles, X } from 'lucide-react'
+import { cx } from '../ui/bits'
+import { edit, fail, get, importMedia, openComp, toast, useS } from '../ui/store'
+import type { Asset } from '../core/types'
+import { currentKey, DEFAULT_MODEL, forgetAIKey, hasKey, KEY_PAGE, PROVIDER_NAME, saveAIKey, useAI, type AIProvider } from './key'
+import { extractWav, MAX_AUDIO_SEC } from './wav'
+import { findHighlights, testKey, type Highlight } from './providers'
+import { buildClips } from './clips'
+import './ai.css'
+
+const ui = create<{ open: boolean }>(() => ({ open: false }))
+export const openAIClips = () => ui.setState({ open: true })
+const shut = () => ui.setState({ open: false })
+
+function Sheet({ title, children, foot }: { title: string; children: React.ReactNode; foot?: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [])
+  return <div className="c-veil" onPointerDown={e => { if (e.target === e.currentTarget) shut() }}>
+    <div className="c-sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} onKeyDown={e => e.stopPropagation()}>
+      <header><h2>{title}</h2><button className="x" aria-label="Close" onClick={shut}><X size={18} /></button></header>
+      <div className="c-body">{children}</div>
+      {foot && <footer>{foot}</footer>}
+    </div></div>
+}
+
+function KeySetup({ onDone }: { onDone: () => void }) {
+  const cur = useAI()
+  const [provider, setProvider] = useState<AIProvider>(cur.provider)
+  const [key, setKey] = useState(cur.key)
+  const [model, setModel] = useState(cur.model)
+  const [busy, setBusy] = useState(false)
+  const save = async (test: boolean) => {
+    setBusy(true)
+    try {
+      await saveAIKey(provider, key, model)
+      if (test) { await testKey(currentKey()); toast('Key works.') }
+      onDone()
+    } catch (e) { fail(e) } finally { setBusy(false) }
+  }
+  return <Sheet title="Connect an AI key" foot={<>
+    {hasKey() && <button className="c-b bad" onClick={async () => { await forgetAIKey(); setKey(''); toast('Key removed from this device.') }}>Remove key</button>}
+    <button className="c-b" disabled={busy || !key.trim()} onClick={() => save(true)}>Test</button>
+    <button className="c-b pri" disabled={busy || !key.trim()} onClick={() => save(false)}>Save</button></>}>
+    <p className="c-lead">The AI runs on your own key, so clipping is free on the app's side. <b>Gemini has a free tier</b> that needs no card.</p>
+    <div className="ai-seg" role="tablist">
+      {(['gemini', 'openai'] as AIProvider[]).map(p => <button key={p} role="tab" aria-selected={provider === p} className={cx(provider === p && 'on')} onClick={() => { setProvider(p); if (!key || model === DEFAULT_MODEL[cur.provider]) setModel(DEFAULT_MODEL[p]) }}>{PROVIDER_NAME[p]}</button>)}
+    </div>
+    <div className="ai-field">
+      <label htmlFor="ai-key">{PROVIDER_NAME[provider]} API key</label>
+      <input id="ai-key" className="c-in" type="password" autoComplete="off" spellCheck={false} placeholder="Paste your key" value={key} onChange={e => setKey(e.target.value)} />
+    </div>
+    <div className="ai-field">
+      <label htmlFor="ai-model">Model <span style={{ fontWeight: 400 }}>(change only if you know the name)</span></label>
+      <input id="ai-model" className="c-in" spellCheck={false} value={model} onChange={e => setModel(e.target.value)} />
+    </div>
+    <p className="ai-key-note"><Key size={15} />The key stays on this device. It's never saved in a project, shared with co-editors, or sent anywhere but to {PROVIDER_NAME[provider]}. <a href={KEY_PAGE[provider]} target="_blank" rel="noreferrer">Get a key</a></p>
+    {provider === 'openai' && <p className="c-note">OpenAI charges your account for what you use, and transcription takes videos up to about 13 minutes.</p>}
+  </Sheet>
+}
+
+type Stage = { kind: 'idle' } | { kind: 'run'; text: string } | { kind: 'done'; clips: Highlight[]; pick: boolean[] }
+
+function Finder() {
+  const assets = useS(s => s.project.assets)
+  const vids = Object.values(assets).filter(a => a.kind === 'video') as Asset[]
+  const sel = useS(s => s.sel)
+  const firstFromSel = () => { const l = get().project.comps[get().comp]?.layers.find(x => sel.includes(x.id)); return l?.asset && assets[l.asset]?.kind === 'video' ? l.asset : null }
+  const [src, setSrc] = useState<string | null>(firstFromSel() ?? vids[0]?.id ?? null)
+  const [count, setCount] = useState(5)
+  const [len, setLen] = useState<[number, number]>([15, 45])
+  const [want, setWant] = useState('')
+  const [vertical, setVertical] = useState(true)
+  const [captions, setCaptions] = useState(true)
+  const [stage, setStage] = useState<Stage>({ kind: 'idle' })
+  const [err, setErr] = useState('')
+
+  const a = src ? (assets[src] as Asset) : null
+  const tooLong = a && a.dur > MAX_AUDIO_SEC
+
+  const add = async () => {
+    try { const ids = await importMedia(undefined, false); const v = ids.map(i => get().project.assets[i]).find(x => x?.kind === 'video'); if (v) setSrc(v.id) } catch (e) { fail(e) }
+  }
+  const run = async () => {
+    if (!a) return
+    setErr(''); setStage({ kind: 'run', text: 'Reading the audio…' })
+    try {
+      const audio = await extractWav(a)
+      if (audio.seconds < 1) throw new Error('This video has no sound to work from.')
+      const clips = await findHighlights(currentKey(), audio, a.dur, { count, minSec: len[0], maxSec: len[1], want: want.trim() }, t => setStage({ kind: 'run', text: t }))
+      setStage({ kind: 'done', clips, pick: clips.map(() => true) })
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setStage({ kind: 'idle' }) }
+  }
+  const make = () => {
+    if (stage.kind !== 'done' || !src) return
+    const chosen = stage.clips.filter((_, i) => stage.pick[i])
+    if (!chosen.length) return toast('Pick at least one clip.')
+    try {
+      let ids: string[] = []
+      edit('Add AI clips', p => { ids = buildClips(p, src, chosen, { vertical, captions, fps: a?.fps && a.fps <= 60 ? Math.round(a.fps) : 30 }) })
+      if (ids[0]) openComp(ids[0])
+      toast(`Added ${ids.length} clip${ids.length === 1 ? '' : 's'} as new comps.`)
+      shut()
+    } catch (e) { fail(e) }
+  }
+
+  if (stage.kind === 'run') return <Sheet title="Finding clips"><div className="ai-prog"><div className="ai-spin" /><p>{stage.text}</p><p className="c-note">This can take a minute on a long video.</p></div></Sheet>
+
+  if (stage.kind === 'done') return <Sheet title="Clips found" foot={<><button className="c-b" onClick={() => setStage({ kind: 'idle' })}>Back</button><button className="c-b pri" onClick={make}><Scissors size={15} />Create selected</button></>}>
+    <p className="c-lead">Each becomes its own vertical comp you can tweak and export. Untick any you don't want.</p>
+    <ul className="ai-clips">{stage.clips.map((c, i) => <li key={i} className={cx(!stage.pick[i] && 'off')} onClick={() => setStage(s => s.kind === 'done' ? { ...s, pick: s.pick.map((p, j) => j === i ? !p : p) } : s)}>
+      <input type="checkbox" checked={stage.pick[i]} readOnly aria-label={c.title} />
+      <div><b>{c.title}</b>{c.reason && <span>{c.reason}</span>}</div>
+      <span className="tm">{fmtRange(c.start, c.end)}</span>
+    </li>)}</ul>
+  </Sheet>
+
+  return <Sheet title="Find clips with AI" foot={<button className="c-b pri" disabled={!a || !!tooLong} onClick={run}><Sparkles size={15} />Find clips</button>}>
+    {!vids.length ? <>
+      <p className="c-lead">Pick a long video and the AI will suggest the best short moments to cut.</p>
+      <button className="c-b" onClick={add}><Film size={15} />Add a video</button>
+    </> : <>
+      <div className="ai-field"><label>Video</label>
+        <ul className="ai-src">{vids.map(v => <li key={v.id}><button className={cx(src === v.id && 'on')} onClick={() => setSrc(v.id)}><Film size={15} /><span>{v.name}</span><span className="dur">{fmtDur(v.dur)}</span></button></li>)}</ul>
+        <button className="c-b" style={{ justifySelf: 'start' }} onClick={add}><Film size={14} />Add another</button>
+      </div>
+      {tooLong && <p className="ai-err">That video is over {Math.round(MAX_AUDIO_SEC / 3600)} hours — too long to send at once. Trim it first.</p>}
+      <div className="ai-field"><label>What are you after? <span style={{ fontWeight: 400 }}>(optional)</span></label>
+        <input className="c-in" placeholder="e.g. funny bits, strong advice, big reveals" value={want} onChange={e => setWant(e.target.value)} />
+      </div>
+      <div className="ai-row">
+        <div className="ai-field" style={{ flex: 1 }}><label>How many</label>
+          <select className="c-in" value={count} onChange={e => setCount(+e.target.value)}>{[3, 5, 8, 10].map(n => <option key={n} value={n}>{n} clips</option>)}</select></div>
+        <div className="ai-field" style={{ flex: 1 }}><label>Length</label>
+          <select className="c-in" value={len.join('-')} onChange={e => setLen(e.target.value.split('-').map(Number) as [number, number])}>
+            <option value="10-30">10–30s</option><option value="15-45">15–45s</option><option value="30-60">30–60s</option></select></div>
+      </div>
+      <div className="ai-mini">
+        <label><input type="checkbox" checked={vertical} onChange={e => setVertical(e.target.checked)} />Vertical 9:16</label>
+        <label><input type="checkbox" checked={captions} onChange={e => setCaptions(e.target.checked)} />Auto captions</label>
+      </div>
+    </>}
+    {err && <p className="ai-err">{err}</p>}
+    <p className="c-note">Using {PROVIDER_NAME[useAI.getState().provider]}. <a href="#" style={{ color: 'var(--ac2)' }} onClick={e => { e.preventDefault(); keyGate.setState({ edit: true }) }}>Change key</a></p>
+  </Sheet>
+}
+
+/** Small flag so "Change key" can force the key screen even when a key exists. */
+const keyGate = create<{ edit: boolean }>(() => ({ edit: false }))
+
+export function AIClips() {
+  const open = ui(s => s.open)
+  const ready = useAI(s => s.ready)
+  const editKey = keyGate(s => s.edit)
+  useEffect(() => { if (!open) keyGate.setState({ edit: false }) }, [open])
+  if (!open || !ready) return null
+  if (!hasKey() || editKey) return <KeySetup onDone={() => keyGate.setState({ edit: false })} />
+  return <Finder />
+}
+
+const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
+const clock = (s: number) => `${Math.floor(s / 60)}:${two(s % 60)}`
+const fmtRange = (a: number, b: number) => `${clock(a)}–${clock(b)}`
+const fmtDur = (s: number) => s >= 60 ? `${Math.floor(s / 60)}:${two(s % 60)}` : `${Math.round(s)}s`
+void Check

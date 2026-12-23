@@ -13,8 +13,9 @@ import { preview } from './ui/playback'
 import * as store from './ui/store'
 import { startAccounts } from './cloud/supa'
 import { startRooms } from './cloud/room'
+import { loadAIKey } from './ai/key'
 void boot()
-void startAccounts(); startRooms()
+void startAccounts(); startRooms(); void loadAIKey()
 if (import.meta.env.DEV) Object.assign(window, { ea: { ...store, preview } })
 /** If the screen ever breaks, the work is still saved: offer a way back in. */
 class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {

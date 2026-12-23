@@ -56,7 +56,25 @@ What each app does best, what its users complain about, and what EditApp does wi
 
 Clips are never uploaded. A project carries which files it uses, so a co-editor sees them as missing until they add their own copy. That keeps a free plan free and means nobody's footage leaves their device.
 
+## AI clip finder
+
+| | Where | How |
+| --- | --- | --- |
+| Key, on device | `src/ai/key.ts` | Provider (Gemini or OpenAI), key and model, kept in the same private per-device store as settings. Never written into a project, broadcast to a shared room, or sent anywhere but to the chosen AI service |
+| Audio | `src/ai/wav.ts` | Pulls the sound a second at a time and down-mixes to 16 kHz mono WAV on the way, so a long video never holds more than a second of 48 kHz audio at once |
+| Finding moments | `src/ai/providers.ts` | Gemini takes the audio directly (inline under ~18 MB, else the Files API) and returns start/end/title/captions as JSON against a schema. OpenAI transcribes with Whisper, then a chat model picks the ranges; captions come from the transcript. A sanitizer clamps and drops junk ranges |
+| Making clips | `src/ai/clips.ts` | Pure: each moment becomes its own comp holding the source video, windowed to the moment (`layer.start = -start`) and reframed to cover a 9:16 frame, plus caption text layers. Returns the new comp ids |
+| UI | `src/ai/AI.tsx` | A sheet shared by both layouts: connect-a-key screen, then pick a video, count, length, what you're after, vertical and captions, then a reviewable list of found clips |
+
+The AI runs on the person's own key, so clipping costs the project nothing. Gemini's free tier fits "free on my end".
+
+## Posting
+
+- **YouTube Shorts** — planned next. We already have Google sign-in, and YouTube supports a scheduled `publishAt`. Uploads from an unverified API project are forced private until the project passes Google's audit.
+- **TikTok** — no simple path. An app must pass TikTok's Content Posting API audit before posts can be public; until then every post is forced to private/self-only and only 5 users can post per 24 h. So TikTok stays export-and-post-yourself unless that audit is done.
+- **Scheduling off-platform** would need a server holding people's tokens, which is a security cost a public project shouldn't carry, so it's avoided.
+
 ## Next
 
-1. AI helper with free daily credits
+1. YouTube Shorts upload and scheduling
 2. A shared feed for templates and presets

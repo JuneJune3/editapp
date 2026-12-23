@@ -27,6 +27,14 @@ Sign in with Google or Discord, open a project and pick **Edit together**. You g
 
 Clips are not uploaded. Each person adds their own copy of the footage, and a clip you don't have shows up as missing until you do. Editing on your own needs no account.
 
+## AI clip finder
+
+**File → Find clips with AI** picks the best short moments out of a long video and cuts each one into its own vertical comp with auto captions, ready to tweak and export for Shorts, Reels or TikTok.
+
+It runs on your own AI key, so it's free on the app's side. **Google Gemini** has a free tier that needs no card; **OpenAI** works too (it charges your account, and takes videos up to ~13 minutes). Paste the key once under the dialog's **Connect an AI key** screen. The key is kept only on your device — never saved in a project, shared with co-editors, or sent anywhere but to the AI service itself.
+
+**Posting:** YouTube Shorts upload (with scheduling) is next. TikTok has no simple sign-in-and-post path — an app has to pass TikTok's audit before posts can be public, so for now the clip is exported for you to post. See `docs/DESIGN.md`.
+
 ## Quick start (Pro style)
 
 1. Pick a shape and press **Create**.

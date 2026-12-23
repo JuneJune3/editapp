@@ -5,7 +5,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 /** Accounts and shared projects live here; nothing else is reachable from the app. */
 const CLOUD = 'https://dkvcuzqrjramglugridj.supabase.co wss://dkvcuzqrjramglugridj.supabase.co'
-const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: ${CLOUD}; object-src 'none'; base-uri 'none'`
+/** The AI clip finder talks straight to the person's own AI service with their key. */
+const AI = 'https://generativelanguage.googleapis.com https://api.openai.com'
+const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: ${CLOUD} ${AI}; object-src 'none'; base-uri 'none'`
 /** Web app only: a service worker that keeps the whole editor available offline. */
 const offline = () => ({
   name: 'offline', apply: 'build' as const,

@@ -25,3 +25,34 @@ describe('presets', () => {
 })
 it('matrix inverse', () => { const m = mul(translate(3, -4, 5), mul(rotZ(33), rotX(71))), i = mul(m, invert(m)!); for (let k = 0; k < 16; k++) expect(i[k]).toBeCloseTo(k % 5 ? 0 : 1, 4) })
 it('projects are plain JSON', () => { for (const p of [mkProject(), sampleProject()]) expect(JSON.parse(JSON.stringify(p))).toEqual(p) })
+
+import { buildClips } from '../src/ai/clips'
+import { sanitizeForTest } from '../src/ai/providers'
+describe('AI clip builder', () => {
+  const base = () => { const p = mkProject('src'); const a = { id: 'a1', name: 'long.mp4', kind: 'video' as const, path: 'x', w: 1920, h: 1080, dur: 120, fps: 30, hasAudio: true, bytes: 1 }; p.assets['a1'] = a; return p }
+  it('makes one vertical comp per clip, windowed to the moment', () => {
+    const p = base(), before = p.order.length
+    const ids = buildClips(p, 'a1', [{ start: 10, end: 28, title: 'Hook' }, { start: 60, end: 95, title: 'Reveal' }], { vertical: true, captions: false, fps: 30 })
+    expect(ids).toHaveLength(2); expect(p.order.length).toBe(before + 2)
+    const c = p.comps[ids[0]]
+    expect([c.w, c.h]).toEqual([1080, 1920])
+    expect(c.dur).toBeCloseTo(18)
+    const v = c.layers.find(l => l.asset === 'a1')!
+    expect(v.start).toBeCloseTo(-10); expect(v.in).toBe(0); expect(v.out).toBeCloseTo(18)
+    // cover scale fills a vertical frame from a landscape source
+    expect((v.p.scale.v as number[])[0]).toBeGreaterThan(100)
+  })
+  it('adds caption text layers inside the clip and nowhere past its end', () => {
+    const p = base()
+    const [id] = buildClips(p, 'a1', [{ start: 0, end: 20, title: 'C', captions: [{ t: 0, text: 'hello' }, { t: 5, text: 'world' }, { t: 999, text: 'past end' }] }], { vertical: true, captions: true, fps: 30 })
+    const texts = p.comps[id].layers.filter(l => l.type === 'text')
+    expect(texts.length).toBe(2)
+    for (const t of texts) { expect(t.in).toBeGreaterThanOrEqual(0); expect(t.out).toBeLessThanOrEqual(20) }
+    expect(texts.some(t => t.text!.text === 'hello')).toBe(true)
+  })
+  it('clamps and drops junk ranges from a model response', () => {
+    const clean = sanitizeForTest([{ start: 5, end: 3, title: 'backwards' }, { start: -4, end: 9999, title: 'spill' }, { start: 2, end: 10, title: 'ok' }], 100, { count: 5, minSec: 10, maxSec: 45, want: '' })
+    expect(clean.every(h => h.start >= 0 && h.end <= 100 && h.end > h.start)).toBe(true)
+    expect(clean.some(h => h.title === 'ok')).toBe(true)
+  })
+})

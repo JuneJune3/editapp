@@ -5,6 +5,7 @@ import { Btn, cx, drag, MenuHost, popup, type Item } from './bits'
 import { Dialogs, Home, Mark } from './Dialogs'
 import { Chooser, Mobile, setMode } from '../mobile/Mobile'
 import { AccountBtn, CloudUI, MatesBar, openPanel } from '../cloud/Cloud'
+import { AIClips, openAIClips } from '../ai/AI'
 import { Library, ProjectPanel } from './Panels'
 import { confirmLeave, dirty, openProject, saveProject } from './persist'
 import { desktop, getData, isPhone, setData } from './platform'
@@ -33,7 +34,7 @@ const layerItems = (on = has()): Item[] => { const l = selected()[0]; return [
 setLayerMenu(on => [...layerItems(on), '-', { label: 'New', sub: newItems() }])
 const newItems = (): Item[] => [{ label: 'Text', key: 'Ctrl+T', run: () => { newLayer('text'); setTimeout(() => (document.getElementById('textbox') as HTMLTextAreaElement)?.select(), 60) } }, { label: 'Solid', key: 'Ctrl+Y', run: () => newLayer('solid') }, { label: 'Adjustment layer', key: 'Ctrl+Alt+Y', run: () => newLayer('adjust') }, { label: 'Null', run: () => newLayer('null') }, { label: 'Camera', run: () => newLayer('camera') }, { label: 'Shape', sub: SHAPES.filter(s => s !== 'Path').map(k => ({ label: k, run: () => newLayer('shape', { shape: { kind: k }, name: k }, k === 'Line' ? { strokeW: { v: 10 } } : {}) })) }]
 const MENUS: [string, () => Item[]][] = [
-  ['File', () => [{ label: 'Home', run: goHome }, { label: 'Open project…', key: 'Ctrl+O', run: () => openProject() }, '-', { label: 'Save', key: 'Ctrl+S', run: () => saveProject() }, { label: 'Save as…', key: 'Ctrl+Shift+S', run: () => saveProject(true) }, '-', { label: 'Import media…', key: 'Ctrl+I', run: () => importMedia() }, { label: 'Export video…', key: 'Ctrl+M', run: () => set({ dialog: 'export' }) }, '-', { label: 'Edit together…', run: () => openPanel('share') }, { label: 'Shared projects…', run: () => openPanel('rooms') }, '-', { label: 'Switch to Mobile style', run: () => setMode('mobile') }, desktop && '-', desktop && { label: 'Exit', run: () => desktop!.win('close') }]],
+  ['File', () => [{ label: 'Home', run: goHome }, { label: 'Open project…', key: 'Ctrl+O', run: () => openProject() }, '-', { label: 'Save', key: 'Ctrl+S', run: () => saveProject() }, { label: 'Save as…', key: 'Ctrl+Shift+S', run: () => saveProject(true) }, '-', { label: 'Import media…', key: 'Ctrl+I', run: () => importMedia() }, { label: 'Export video…', key: 'Ctrl+M', run: () => set({ dialog: 'export' }) }, '-', { label: 'Find clips with AI…', run: openAIClips }, '-', { label: 'Edit together…', run: () => openPanel('share') }, { label: 'Shared projects…', run: () => openPanel('rooms') }, '-', { label: 'Switch to Mobile style', run: () => setMode('mobile') }, desktop && '-', desktop && { label: 'Exit', run: () => desktop!.win('close') }]],
   ['Edit', () => [{ label: `Undo ${get().past.at(-1)?.label ?? ''}`, key: 'Ctrl+Z', off: !get().past.length, run: undo }, { label: `Redo ${get().future[0]?.label ?? ''}`, key: 'Ctrl+Shift+Z', off: !get().future.length, run: redo }, '-', { label: 'Copy', key: 'Ctrl+C', off: !has() && !get().keys.length, run: copy }, { label: 'Paste', key: 'Ctrl+V', off: !get().clip, run: paste }, { label: 'Duplicate', key: 'Ctrl+D', off: !has(), run: duplicate }, { label: 'Delete', key: 'Del', off: !has(), run: deleteSel }, '-', { label: 'Select all layers', key: 'Ctrl+A', run: () => set({ sel: comp().layers.map(l => l.id) }) }]],
   ['Comp', () => [{ label: 'New comp…', key: 'Ctrl+N', run: () => set({ dialog: 'newcomp' }) }, { label: 'Comp settings…', key: 'Ctrl+K', run: () => set({ dialog: 'comp' }) }, '-', { label: 'Trim comp to work area', run: () => editComp('Trim comp', c => { const [a, b] = c.work; for (const l of c.layers) { l.start -= a; l.in -= a; l.out -= a } c.markers = c.markers.map(m => ({ ...m, t: m.t - a })).filter(m => m.t >= 0 && m.t < b - a); c.dur = b - a; c.work = [0, c.dur] }) }, { label: 'Fit comp to layers', off: !comp().layers.length, run: () => editComp('Fit comp', c => { const v = c.layers.filter(l => l.type !== 'adjust' && l.type !== 'camera'), e = Math.max(...(v.length ? v : c.layers).map(l => l.out)); c.dur = Math.max(.2, e); c.work = [0, c.dur] }) }]],
   ['Layer', () => [{ label: 'New', sub: newItems() }, '-', ...layerItems()]],
@@ -94,7 +95,7 @@ export function App() {
     {mode ? <Mobile /> : <Chooser />}
     {busy && <div className="busy" role="status"><i />{busy}</div>}
     <div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.text}</div>)}</div>
-    <Dialogs /><MenuHost /><CloudUI /></div>
+    <Dialogs /><MenuHost /><CloudUI /><AIClips /></div>
   const size = (k: 'l' | 'r' | 'b', sg: number) => (e: React.PointerEvent) => { const s = lay[k]; drag(e, (dx, dy) => { const lim = k === 'b' ? innerHeight - 330 : innerWidth / 2.6; setLay(v => ({ ...v, [k]: Math.max(k === 'b' ? 160 : 230, Math.min(lim, s + sg * (k === 'b' ? dy : dx))) })) }, undefined, k === 'b' ? 'ns-resize' : 'ew-resize') }
   return <div className="app" onDragOver={e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files') && view === 'edit') setOver(true) }} onDragLeave={e => { if (!e.relatedTarget) setOver(false) }} onDropCapture={() => setOver(false)} onDrop={e => { e.preventDefault(); if (view === 'edit' && e.dataTransfer.files.length) void importMedia([...e.dataTransfer.files]) }}>
     <MenuBar />
@@ -111,7 +112,7 @@ export function App() {
     {over && <div className="dropveil">Drop to import</div>}
     {busy && <div className="busy" role="status"><i />{busy}</div>}
     <div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.text}{t.act && <button onClick={t.act.run}>{t.act.label}</button>}</div>)}</div>
-    <Dialogs /><MenuHost /><CloudUI />
+    <Dialogs /><MenuHost /><CloudUI /><AIClips />
   </div>
 }
 void placeAssets; void CopyI; void sourceTime
