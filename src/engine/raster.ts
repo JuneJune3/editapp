@@ -21,7 +21,8 @@ function textWidth(x: Ctx, s: string, track: number) { return SPACING || !track 
 function eachRun(x: Ctx, s: string, px: number, track: number, f: (s: string, px: number) => void) { if (SPACING || !track) return f(s, px); let at = px; for (const ch of s) { f(ch, at); at += x.measureText(ch).width + track } }
 
 // ---- text ---------------------------------------------------------------
-export const TEXT_ANIMS = ['None', 'Fade', 'Rise', 'Drop', 'Pop', 'Zoom out', 'Typewriter', 'Slide', 'Spin', 'Blur', 'Flicker', 'Stretch']
+export { TEXT_ANIMS } from '../core/textAnims'
+const bounceOut = (x: number) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) { x -= 1.5 / d; return n * x * x + 0.75 } if (x < 2.5 / d) { x -= 2.25 / d; return n * x * x + 0.9375 } x -= 2.625 / d; return n * x * x + 0.984375 }
 interface Unit { dx: number; dy: number; sc: number; sx: number; rot: number; a: number; blur: number }
 /** u: 0 = hidden, 1 = settled */
 function animUnit(name: string, u: number, size: number, i: number): Unit {
@@ -33,10 +34,14 @@ function animUnit(name: string, u: number, size: number, i: number): Unit {
   if (name === 'Rise') r.dy = (1 - e) * size * 0.9
   else if (name === 'Drop') r.dy = -(1 - e) * size * 0.9
   else if (name === 'Pop') r.sc = Math.max(0.01, back)
+  else if (name === 'Bounce') { r.dy = (1 - bounceOut(u)) * size * 0.95; r.a = Math.min(1, u * 3) }
+  else if (name === 'Wave') { r.dy = (1 - e) * size * 0.7 * Math.sin(i * 0.9 + 0.4); r.a = Math.min(1, u * 2.5) }
+  else if (name === 'Elastic') { const eo = u <= 0 ? 0 : u >= 1 ? 1 : Math.pow(2, -10 * u) * Math.sin((u * 10 - 0.75) * (2 * Math.PI) / 3) + 1; r.sc = Math.max(0.01, eo); r.a = Math.min(1, u * 4) }
   else if (name === 'Zoom out') { r.sc = 1 + (1 - e) * 2; r.blur = (1 - e) * size * 0.08 }
   else if (name === 'Typewriter') r.a = u > 0.5 ? 1 : 0
   else if (name === 'Slide') { r.dx = (1 - e) * size * 1.6; r.blur = (1 - e) * size * 0.05 }
   else if (name === 'Spin') { r.rot = (1 - e) * -120; r.sc = Math.max(0.01, e) }
+  else if (name === 'Roll') { r.rot = (1 - e) * -90; r.dx = (1 - e) * size * 0.45; r.sc = Math.max(0.1, e) }
   else if (name === 'Blur') { r.a = u; r.blur = (1 - e) * size * 0.35 }
   else if (name === 'Flicker') { const k = Math.sin((u * 37 + i * 3.1) * 7.3); r.a = u > 0.85 ? 1 : k > 0.1 ? 0.9 : 0.08 }
   else if (name === 'Stretch') { r.sx = Math.max(0.01, e); r.a = Math.min(1, u * 3) }

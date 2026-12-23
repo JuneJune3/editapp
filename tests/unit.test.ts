@@ -56,3 +56,27 @@ describe('AI clip builder', () => {
     expect(clean.some(h => h.title === 'ok')).toBe(true)
   })
 })
+
+import { TEXT_PRESETS, previewStyle } from '../src/core/textPresets'
+import { TEXT_ANIMS } from '../src/core/textAnims'
+import { FX } from '../src/core/effects'
+describe('text presets', () => {
+  it('each look uses a real animation, font string and known effect', () => {
+    const anims = new Set(TEXT_ANIMS)
+    const ids = new Set<string>()
+    for (const p of TEXT_PRESETS) {
+      expect(ids.has(p.id), p.id).toBe(false); ids.add(p.id)
+      expect(anims.has(p.animIn), `${p.id} animIn ${p.animIn}`).toBe(true)
+      if (p.animOut) expect(anims.has(p.animOut)).toBe(true)
+      expect(typeof p.font === 'string' && p.font.length).toBeTruthy()
+      if (p.fx) expect(FX[p.fx], p.fx).toBeTruthy()
+      expect(['char', 'word', 'line']).toContain(p.animBy)
+    }
+  })
+  it('previewStyle gives a colour and respects caps/stroke/glow', () => {
+    const neon = TEXT_PRESETS.find(p => p.id === 'neon')!, s = previewStyle(neon)
+    expect(s.color).toMatch(/^rgb\(/); expect(s.textShadow).toBeTruthy()
+    const cap = TEXT_PRESETS.find(p => p.caps)!
+    expect(previewStyle(cap).textTransform).toBe('uppercase')
+  })
+})

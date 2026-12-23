@@ -35,6 +35,10 @@ It runs on your own AI key, so it's free on the app's side. **Google Gemini** ha
 
 **Posting:** YouTube Shorts upload (with scheduling) is next. TikTok has no simple sign-in-and-post path — an app has to pass TikTok's audit before posts can be public, so for now the clip is exported for you to post. See `docs/DESIGN.md`.
 
+## Text looks
+
+A CapCut-style menu of ready-made text looks (**Looks** tab on mobile, **Ready-made looks** in the Pro text controls). Each tile shows a live animated preview; tap one to apply the whole thing — font, colour, outline, glow and an in-animation — to your text at once. Looks like Neon, Caption, Punch, Comic, Typewriter and Wave are built from the engine's per-character animations (now including Bounce, Wave, Elastic and Roll), so they render and export the same as hand-made text.
+
 ## Quick start (Pro style)
 
 1. Pick a shape and press **Create**.

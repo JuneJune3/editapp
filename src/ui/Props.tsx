@@ -8,6 +8,7 @@ import { SHAPES, TEXT_ANIMS } from '../engine/raster'
 import { layerSize } from '../engine/renderer'
 import { Btn, Color, cx, Dial, Num, Pick, popup, Slider } from './bits'
 import { addFontFile, FONTS, loadFont } from './persist'
+import { TextPresetGrid } from './textfx'
 import { useTime } from './playback'
 import { addEffect, comp, copyEffects, editFx, editLayers, editMask, fit, freeze, get, jumpKey, layer, moveFx, set, setProp, setSpeed, toggleAnim, toggleKey, toggleRemap, useS } from './store'
 import { mkMask } from '../core/factory'
@@ -47,6 +48,7 @@ function TextBox({ l }: { l: Layer }) {
   const d = l.text!, extra = useS(s => s.fonts), put = (o: Partial<TextDoc>, k = '') => { editLayers('Text', [l.id], x => { Object.assign(x.text!, o); if (o.text !== undefined && /^(Text \d+|.{0,40})$/s.test(x.name)) x.name = o.text.split('\n')[0].slice(0, 40) || 'Text' }, k); if (o.font || o.weight || o.italic !== undefined) void loadFont(o.font ?? d.font, o.weight ?? d.weight, o.italic ?? d.italic) }
   return <div className="tb">
     <textarea id="textbox" value={d.text} rows={3} aria-label="Text" spellCheck={false} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') e.currentTarget.blur() }} onChange={e => put({ text: e.target.value }, 'text' + l.id)} />
+    <details className="looks"><summary>Ready-made looks</summary><TextPresetGrid layerId={l.id} /></details>
     <div className="row"><Pick v={d.font} label="Font" on={font => put({ font })} opts={[...new Set([...extra, ...FONTS, d.font])].map(f => [f, f])} /><Btn title="Add a font file" onClick={addFontFile}><Upload size={13} /></Btn></div>
     <div className="row"><Pick v={d.weight} label="Weight" on={weight => put({ weight })} opts={[[300, 'Light'], [400, 'Regular'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]} />
       <Btn title="Italic" on={d.italic} onClick={() => put({ italic: !d.italic })}><i>I</i></Btn><Btn title="All caps" on={d.caps} onClick={() => put({ caps: !d.caps })}>AA</Btn>

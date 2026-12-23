@@ -68,6 +68,14 @@ Clips are never uploaded. A project carries which files it uses, so a co-editor 
 
 The AI runs on the person's own key, so clipping costs the project nothing. Gemini's free tier fits "free on my end".
 
+## Text looks
+
+| | Where | How |
+| --- | --- | --- |
+| Presets | `src/core/textPresets.ts` | Each look is a style (font, weight, caps, fill, stroke, optional glow/shadow effect) plus an in/out animation. Pure data; `previewStyle` turns one into CSS |
+| Menu | `src/ui/textfx.tsx` + `textfx.css` | A grid of tiles, each a live CSS preview of the look animating per letter (stagger from `animation-delay`). Tapping one applies the whole look to the text layer in a single edit, so it syncs to co-editors and is one undo |
+| Engine animations | `src/engine/raster.ts` | Per-character in/out animations, now with Bounce, Wave, Elastic and Roll alongside the originals. Previews approximate them in CSS; the real render uses these |
+
 ## Posting
 
 - **YouTube Shorts** — planned next. We already have Google sign-in, and YouTube supports a scheduled `publishAt`. Uploads from an unverified API project are forced private until the project passes Google's audit.

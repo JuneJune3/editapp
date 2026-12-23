@@ -72,3 +72,12 @@ input[type=range]{appearance:none;height:14px;background:none;flex:1;min-width:3
 @media(max-width:940px){.home{grid-template-columns:1fr}.new{border-left:0}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:3s!important;transition:none!important}}
 .crash{height:100%;display:grid;place-content:center;justify-items:center;gap:8px;color:var(--mut);font-size:14px;padding:20px;text-align:center}.crash b{color:var(--tx);font-size:18px}.crash .b2{height:40px;margin-top:10px}
+
+/* Ready-made text looks inside the pro text controls */
+.tb .looks{margin:2px 0}
+.tb .looks summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--ac2);list-style:none;padding:4px 0}
+.tb .looks summary::-webkit-details-marker{display:none}
+.tb .looks summary::before{content:'▸ ';color:var(--mut)}
+.tb .looks[open] summary::before{content:'▾ '}
+.tb .looks .tp-wrap{margin-top:6px}
+.tb .looks .tp-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}

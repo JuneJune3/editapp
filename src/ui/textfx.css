@@ -1,0 +1,47 @@
+/* CapCut-style text preset menu: animated preview tiles. */
+.tp-wrap{display:grid;gap:10px}
+.tp-cats{display:flex;gap:6px;overflow:auto;padding-bottom:2px;scrollbar-width:none}
+.tp-cats::-webkit-scrollbar{display:none}
+.tp-cats button{flex:none;height:28px;padding:0 12px;border-radius:999px;background:var(--p3);color:var(--mut);font-weight:600;font-size:12px}
+.tp-cats button[aria-selected=true]{background:var(--ac);color:#22110b}
+.tp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.tp-tile{aspect-ratio:1;border-radius:12px;background:#0d0f14;border:1px solid var(--ln2);display:grid;grid-template-rows:1fr auto;overflow:hidden;cursor:pointer;padding:0}
+.tp-tile:hover,.tp-tile:focus-visible{border-color:var(--ac);outline:none}
+.tp-tile.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
+.tp-prev{display:grid;place-items:center;overflow:hidden;background:radial-gradient(120% 120% at 50% 20%,#1a1d25,#0a0b0f);min-height:0}
+.tp-prev b{font-size:26px;line-height:1;white-space:nowrap;display:inline-flex}
+.tp-prev b span{display:inline-block;animation:2.2s ease-out infinite both}
+.tp-name{font-size:11px;font-weight:600;color:var(--tx);padding:5px 4px;background:var(--p2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* each letter runs the keyframe for the preset's in-animation; stagger gives the per-letter feel */
+.a-None span,.a-Fade span{animation-name:tpFade}
+.a-Rise span,.a-Wave span{animation-name:tpRise}
+.a-Drop span{animation-name:tpDrop}
+.a-Pop span{animation-name:tpPop}
+.a-Bounce span{animation-name:tpBounce}
+.a-Elastic span{animation-name:tpElastic}
+.a-Zoom.out span,.a-Zoom span{animation-name:tpZoom}
+.a-Typewriter span{animation-name:tpType;animation-timing-function:steps(1)}
+.a-Slide span{animation-name:tpSlide}
+.a-Spin span{animation-name:tpSpin}
+.a-Roll span{animation-name:tpRoll}
+.a-Blur span{animation-name:tpBlur}
+.a-Flicker span{animation-name:tpFlicker;animation-timing-function:linear}
+.a-Stretch span{animation-name:tpStretch}
+
+@keyframes tpFade{0%{opacity:0}40%,100%{opacity:1}}
+@keyframes tpRise{0%{opacity:0;transform:translateY(.9em)}45%,100%{opacity:1;transform:none}}
+@keyframes tpDrop{0%{opacity:0;transform:translateY(-.9em)}45%,100%{opacity:1;transform:none}}
+@keyframes tpPop{0%{opacity:0;transform:scale(0)}28%{opacity:1;transform:scale(1.18)}45%,100%{opacity:1;transform:scale(1)}}
+@keyframes tpBounce{0%{opacity:0;transform:translateY(1em)}20%{opacity:1}32%{transform:translateY(-.2em)}42%{transform:translateY(.07em)}50%,100%{opacity:1;transform:none}}
+@keyframes tpElastic{0%{opacity:0;transform:scale(0)}25%{opacity:1;transform:scale(1.3)}38%{transform:scale(.88)}50%{transform:scale(1.07)}62%,100%{opacity:1;transform:scale(1)}}
+@keyframes tpZoom{0%{opacity:0;transform:scale(3);filter:blur(5px)}45%,100%{opacity:1;transform:none;filter:none}}
+@keyframes tpType{0%,49%{opacity:0}50%,100%{opacity:1}}
+@keyframes tpSlide{0%{opacity:0;transform:translateX(1.3em);filter:blur(3px)}45%,100%{opacity:1;transform:none;filter:none}}
+@keyframes tpSpin{0%{opacity:0;transform:rotate(-120deg) scale(0)}45%,100%{opacity:1;transform:none}}
+@keyframes tpRoll{0%{opacity:0;transform:rotate(-90deg) translateX(.4em)}45%,100%{opacity:1;transform:none}}
+@keyframes tpBlur{0%{opacity:0;filter:blur(.35em)}45%,100%{opacity:1;filter:none}}
+@keyframes tpFlicker{0%,10%{opacity:0}13%{opacity:.9}16%{opacity:.1}22%{opacity:.9}30%{opacity:.2}40%,100%{opacity:1}}
+@keyframes tpStretch{0%{opacity:0;transform:scaleX(.02)}45%,100%{opacity:1;transform:none}}
+
+@media (prefers-reduced-motion:reduce){.tp-prev b span{animation:none}}
