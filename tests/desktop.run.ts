@@ -6,7 +6,7 @@ const T = resolve('test-out/desk'); rmSync(T, { recursive: true, force: true });
 let bad = 0; const ok = (n: string, v: unknown, i: unknown = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, i) }
 const launch = async (extra: string[] = []) => { const app = await _electron.launch({ executablePath: process.env.EA_EXE, args: [...(process.env.EA_EXE ? [] : ['.']), '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', `--user-data-dir=${T}/user`, ...extra], env: { ...process.env, EDITAPP_TEST: '1' } as any }); const page = await app.firstWindow(); page.on('pageerror', e => console.log('[pageerror]', e.message)); page.on('console', m => { if (m.type() === 'error') console.log('[page]', m.text().slice(0, 300)) }); return { app, page } }
 const dlg = (app: any, open: string[], save: string) => app.evaluate(({ dialog }: any, a: any) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: a.open }); dialog.showSaveDialog = async () => ({ canceled: false, filePath: a.save }) }, { open, save })
-const M = (n: string) => resolve('test-media', n)
+const M = (n: string) => resolve('tests/media', n)
 let { app, page } = await launch(); await page.waitForSelector('.home')
 ok('page has no Node access', await page.evaluate(() => typeof (globalThis as any).require === 'undefined' && typeof (globalThis as any).process === 'undefined'))
 ok('reading an unchosen file is refused', await page.evaluate(() => (window as any).desktop.read('/etc/passwd', 0, 10).then(() => false, () => true)))
