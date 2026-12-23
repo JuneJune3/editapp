@@ -27,12 +27,14 @@ interface S {
   tool: Tool; shape: string; graph: boolean; snap: boolean; guides: boolean; follow: boolean
   tab: 'project' | 'fx'; dialog: Dialog; toasts: Toast[]; busy: string | null; missing: string[]
   cached: number; userPresets: Preset[]; fonts: string[]; clip: any
+  /** Whether the web app managed to keep a copy of itself for offline use. */
+  offline: 'ready' | 'no' | null
 }
 const first = mkProject()
 export const useS = create<S>(() => ({
   view: 'home', mode: null, booted: false, lib: null, project: first, path: null, saved: first, past: [], future: [], comp: first.order[0], open: [first.order[0]], sel: [], keys: [], fx: null, mask: null, active: null,
   time: 0, playing: false, quality: 0.5, blur: true, loop: true, pps: 60, scroll: 0, twirl: {}, tool: 'select', shape: 'Rectangle', graph: false, snap: true, guides: false, follow: true,
-  tab: 'project', dialog: null, toasts: [], busy: null, missing: [], cached: 0, userPresets: [], fonts: [], clip: null,
+  tab: 'project', dialog: null, toasts: [], busy: null, missing: [], cached: 0, userPresets: [], fonts: [], clip: null, offline: null,
 }))
 export const get = useS.getState
 export const set = useS.setState

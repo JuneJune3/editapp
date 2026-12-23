@@ -92,14 +92,14 @@ export const KEYS: [string, [string, string][]][] = [
   ['Project', [['Ctrl+I', 'Import'], ['Ctrl+S', 'Save'], ['Ctrl+Z / Ctrl+Shift+Z', 'Undo or redo'], ['Ctrl+N', 'New comp'], ['Ctrl+K', 'Comp settings'], ['Ctrl+M', 'Export']]],
 ]
 export function Dialogs() {
-  const d = useS(s => s.dialog), [, tick] = useState(0), close = () => set({ dialog: null })
+  const d = useS(s => s.dialog), off = useS(s => s.offline), [, tick] = useState(0), close = () => set({ dialog: null })
   useEffect(() => { const f = () => tick(x => x + 1); leave.listeners.add(f); return () => { leave.listeners.delete(f) } }, [])
   if (leave.open) return <Modal title="Save your changes?" close={() => leave.answer('stay')} foot={<><button className="b2" onClick={() => leave.answer('drop')}>Don’t save</button><span className="sp" /><button className="b2" onClick={() => leave.answer('stay')}>Cancel</button><button className="b2 pri" onClick={() => leave.answer('save')}>Save</button></>}><p>“{get().project.name}” has changes that aren’t saved yet.</p></Modal>
   if (d === 'comp' || d === 'newcomp') return <CompDialog key={d} fresh={d === 'newcomp'} />
   if (d === 'export') return <ExportDialog />
   if (d === 'savepreset') return <SavePreset />
   if (d === 'keys') return <Modal wide title="Keyboard shortcuts" close={close}><div className="keys">{KEYS.map(([n, l]) => <section key={n}><h3>{n}</h3>{l.map(([k, t]) => <p key={k}><kbd>{k}</kbd><span>{t}</span></p>)}</section>)}</div></Modal>
-  if (d === 'about') return <Modal title="About EditApp" close={close} foot={<><button className="b2" onClick={() => desktop?.link('repo')}>Source code</button><button className="b2 pri" onClick={close}>Close</button></>}><div className="about"><Mark s={48} /><p><b>EditApp {desktop?.version ?? 'web build'}</b><br />A free layer-based video editor. No watermark and no account needed.</p></div></Modal>
+  if (d === 'about') return <Modal title="About EditApp" close={close} foot={<><button className="b2" onClick={() => desktop?.link('repo')}>Source code</button><button className="b2 pri" onClick={close}>Close</button></>}><div className="about"><Mark s={48} /><p><b>EditApp {desktop?.version ?? 'web build'}</b><br />A free layer-based video editor. No watermark, and no account unless you edit with other people.{off && <><br /><span id="offstate">{off === 'ready' ? 'Kept on this device, so it opens without a connection.' : 'This browser won’t keep a copy, so it needs a connection to open.'}</span></>}</p></div></Modal>
   return null
 }
 function SavePreset() {

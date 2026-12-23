@@ -24,4 +24,8 @@ class Guard extends Component<{ children: ReactNode }, { bad: boolean }> {
 }
 createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>)
 
-if (import.meta.env.MODE === 'web' && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js').catch(() => {})
+// The web app keeps a copy of itself so it opens without a connection.
+if (import.meta.env.MODE === 'web' && 'serviceWorker' in navigator)
+  navigator.serviceWorker.register('./sw.js').then(
+    () => store.set({ offline: 'ready' }),
+    (e: unknown) => { store.set({ offline: 'no' }); console.warn('offline copy not kept:', e) })
