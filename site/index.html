@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EditApp: free video editor for Windows</title>
-<meta name="description" content="EditApp is a free video editor for Windows with layers, keyframes, velocity, shakes and 3D on one timeline. No watermark, no account.">
+<title>EditApp: free video editor for Windows, Android and iPhone</title>
+<meta name="description" content="EditApp is a free video editor for Windows, Android and iPhone with layers, keyframes, velocity, shakes and 3D on one timeline. No watermark, no account.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="EditApp: free video editor for Windows">
+<meta property="og:title" content="EditApp: free video editor for Windows, Android and iPhone">
 <meta property="og:description" content="Layers, keyframes, velocity, shakes and 3D on one timeline. No watermark, no account.">
 <meta property="og:image" content="img/editor.jpg">
 <meta name="theme-color" content="#121316">
@@ -26,8 +26,12 @@
     <div>
       <h1 id="headline">Edit like the big apps. For free.</h1>
       <p class="sub">Layers, keyframes, velocity, shakes and 3D on one timeline. No watermark, no account.</p>
-      <a class="button" href="https://github.com/JuneJune3/editapp/releases/latest/download/EditApp-Setup.exe">Download for Windows</a>
-      <p class="note">Windows 10 or 11, 64-bit</p>
+      <div class="gets">
+        <a class="button" href="https://github.com/JuneJune3/editapp/releases/latest/download/EditApp-Setup.exe">Download for Windows</a>
+        <a class="button alt" href="https://github.com/JuneJune3/editapp/releases/latest/download/EditApp.apk">Download for Android</a>
+        <a class="button alt" href="app/">Open on iPhone</a>
+      </div>
+      <p class="note">Windows 10 or 11 (64-bit), Android 10 or newer, or a recent iPhone. <a href="#install-title">How to install</a></p>
     </div>
     <figure class="demo">
       <video class="moving" src="img/demo.mp4" poster="img/demo.jpg" width="720" height="900" autoplay muted loop playsinline aria-label="An animated title reading Make it move, with a glowing ring and colored cards moving around it"></video>
@@ -36,9 +40,27 @@
     </figure>
   </section>
 
-  <div class="wrap">
-    <img class="shot" src="img/editor.jpg" width="1600" height="940" alt="The EditApp window: layer controls on the left, the preview in the middle, the effects list on the right and a layered timeline along the bottom">
-  </div>
+  <section class="wrap styles" aria-labelledby="styles-title">
+    <h2 id="styles-title">Two ways to edit. Pick one, or swap any time.</h2>
+    <div class="style-row">
+      <div class="phones">
+        <img src="img/phone-ed.jpg" width="585" height="1200" alt="Mobile style on a phone: a large preview, a timeline with the playhead in the middle, and a row of tools along the bottom" loading="lazy">
+        <img src="img/phone-fx.jpg" width="585" height="1200" alt="Mobile style with the effects panel open, showing picture tiles for shakes, bass hits and other presets" loading="lazy">
+      </div>
+      <div>
+        <h3>Mobile style</h3>
+        <p>For phones and quick edits, in the spirit of CapCut, Blurrr and Alight Motion. Clips snap together on one main track, and effects, text and sound sit below. Drag and pinch right on the picture, and tap between two clips for a transition.</p>
+      </div>
+    </div>
+    <div class="style-row pro">
+      <img class="shot" src="img/editor.jpg" width="1600" height="940" alt="Pro style: layer controls on the left, the preview in the middle, the effects list on the right and a layered timeline along the bottom" loading="lazy">
+      <div>
+        <h3>Pro style</h3>
+        <p>For computers, laid out like After Effects: layers, panels, a graph editor and keyboard shortcuts.</p>
+      </div>
+    </div>
+    <p class="same">The app asks which one you want the first time you open it. Both open the same projects.</p>
+  </section>
 
   <section class="wrap features" aria-labelledby="features-title">
     <h2 id="features-title">What's in it</h2>
@@ -74,20 +96,41 @@
 
   <section class="wrap install" aria-labelledby="install-title">
     <h2 id="install-title">Installing it</h2>
-    <ol>
-      <li>Download EditApp-Setup.exe and open it.</li>
-      <li>Windows may say it doesn't recognize the publisher, because the installer isn't signed with a paid certificate. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. The full <a href="https://github.com/JuneJune3/editapp">source code is on GitHub</a> if you want to check it first.</li>
-      <li>Pick a folder and press <strong>Install</strong>.</li>
-    </ol>
+    <div class="ways">
+      <div>
+        <h3>Windows</h3>
+        <ol>
+          <li>Download <a href="https://github.com/JuneJune3/editapp/releases/latest/download/EditApp-Setup.exe">EditApp-Setup.exe</a> and open it.</li>
+          <li>Windows may warn you, because the installer isn't signed with a paid certificate. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+          <li>Pick a folder and press <strong>Install</strong>.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>Android</h3>
+        <ol>
+          <li>On your phone, download <a href="https://github.com/JuneJune3/editapp/releases/latest/download/EditApp.apk">EditApp.apk</a> and open it.</li>
+          <li>If Android asks, allow your browser to install apps, then go back and press <strong>Install</strong>.</li>
+          <li>Android may warn you, because the app isn't from the Play Store. In some countries, such as Brazil, Indonesia, Singapore and Thailand, it can block apps like this until you change a setting. If so, use <a href="app/">the web app</a>.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>iPhone</h3>
+        <ol>
+          <li>Open <a href="app/">editapp.pages.dev/app</a> in Safari.</li>
+          <li>Tap the Share button, then <strong>Add to Home Screen</strong>. Share may be behind the <strong>•••</strong> button.</li>
+          <li>Open EditApp from your Home Screen. It works offline after the first time.</li>
+        </ol>
+      </div>
+    </div>
+    <p class="same">Projects stay on the device you made them on. The full <a href="https://github.com/JuneJune3/editapp">source code is on GitHub</a> if you want to check it first.</p>
   </section>
 
   <section class="wrap coming" aria-labelledby="coming-title">
     <h2 id="coming-title">What's coming</h2>
     <p>These aren't in the app yet.</p>
     <ul>
-      <li>Editing together with up to 5 people</li>
+      <li>Accounts, and editing together with up to 5 people</li>
       <li>An AI helper</li>
-      <li>An Android app and an iPhone web app</li>
     </ul>
   </section>
 </main>

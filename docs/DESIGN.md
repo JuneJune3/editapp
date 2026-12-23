@@ -36,7 +36,10 @@ What each app does best, what its users complain about, and what EditApp does wi
 | --- | --- | --- |
 | Project model, animation, presets | `src/core` | Plain JSON with stable ids. No screen or graphics code, so mobile and live co-editing can share it |
 | Renderer, effects, slow motion, sound, export | `src/engine` | WebGL 2 and WebCodecs |
-| Interface | `src/ui` | React |
+| Pro style interface | `src/ui` | React. Also holds the project store and saving, which both styles use |
+| Mobile style interface | `src/mobile` | React. CapCut's main track, Alight Motion's keyframes and easing panels, Blurrr's beat and speed tools |
+| Android app | `android` | Capacitor, with a small plugin for saving to the gallery, sharing and keeping the screen on |
+| Web app | `site/app` when built | Works offline once opened. Clips are stored in the browser |
 | Windows shell | `electron` | The page has no direct file access; it can only read files the person picked |
 
 **Smooth slow motion** estimates how the picture moves between two frames, from coarse to fine, directly on the grid of the in-between frame. On a test pattern the made-up frame scores 46 dB against the true one; plain blending scores 17 dB. Around scene cuts it switches off so two shots never melt together.
@@ -45,5 +48,4 @@ What each app does best, what its users complain about, and what EditApp does wi
 
 1. Accounts and editing together, up to 5 people
 2. AI helper with free daily credits
-3. Android app and iPhone web app, combining CapCut's track layout, Alight Motion's property panels and Blurrr's beat and speed tools
-4. A shared feed for templates and presets
+3. A shared feed for templates and presets

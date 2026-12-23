@@ -6,11 +6,22 @@ A free layer-based video editor for velocity edits, shakes, 3D and motion graphi
 
 ## Download
 
-**[Download for Windows](https://github.com/JuneJune3/editapp/releases/latest/download/EditApp-Setup.exe)** (Windows 10 or 11, 64-bit)
+| | |
+| --- | --- |
+| **Windows** 10 or 11, 64-bit | [EditApp-Setup.exe](https://github.com/JuneJune3/editapp/releases/latest/download/EditApp-Setup.exe) |
+| **Android** 10 or newer | [EditApp.apk](https://github.com/JuneJune3/editapp/releases/latest/download/EditApp.apk) |
+| **iPhone** | Open [editapp.pages.dev/app](https://editapp.pages.dev/app/) in Safari, tap Share, then **Add to Home Screen** |
 
-The installer isn't signed with a paid certificate, so Windows may say it doesn't recognize the publisher. Choose **More info**, then **Run anyway**.
+The Windows installer isn't signed with a paid certificate, so Windows may warn you. Choose **More info**, then **Run anyway**. Android asks before installing apps from outside the Play Store.
 
-## Quick start
+## Two styles
+
+The app asks which one you want on first start. Switch any time from the menu; both open the same projects.
+
+- **Mobile style**: a main track, big tools and touch controls, in the spirit of CapCut, Blurrr and Alight Motion
+- **Pro style**: layers, panels, a graph editor and shortcuts, laid out like After Effects
+
+## Quick start (Pro style)
 
 1. Pick a shape and press **Create**.
 2. Drop in your clips and a song.
@@ -29,6 +40,8 @@ npm install
 npm start          # run the app
 npm test           # quick tests
 npm run dist       # build the Windows installer into release/
+npm run build:web      # build the web app into site/app/
+npm run build:android  # prepare android/, then build it with Gradle or Android Studio
 ```
 
 `npm run test:engine`, `npm run test:ui` and the other files in `tests/` drive a real browser and need Google Chrome and ffmpeg.

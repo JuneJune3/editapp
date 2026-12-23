@@ -70,6 +70,10 @@ h1 { font-size: clamp(2.5rem, 6.4vw, 4.75rem); font-weight: 800; letter-spacing:
 .button:hover { color: var(--on-accent); background: #ff7f5e; }
 .button:focus-visible { outline-color: var(--text); }
 
+.gets { display: flex; flex-wrap: wrap; gap: .75rem; }
+.button.alt { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px #555b66; }
+.button.alt:hover { background: var(--panel); color: var(--text); }
+
 .note, figcaption { color: var(--muted); font-size: .9375rem; margin-top: .75rem; }
 
 .demo video { width: 100%; aspect-ratio: 4 / 5; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
@@ -93,21 +97,34 @@ h1 { font-size: clamp(2.5rem, 6.4vw, 4.75rem); font-weight: 800; letter-spacing:
 .feature-list p { color: var(--muted); }
 .graph { position: sticky; top: 1.5rem; }
 
-.install ol { list-style: none; counter-reset: step; margin: 0; padding: 0; max-width: 46rem; display: grid; gap: .75rem; }
+.styles { padding-top: clamp(2rem, 5vw, 3.5rem); }
+.style-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+.style-row + .style-row { margin-top: clamp(2.5rem, 6vw, 4rem); }
+.style-row p, .same { color: var(--muted); }
+.style-row h3 { font-size: 1.5rem; }
+.phones { display: grid; grid-template-columns: repeat(2, minmax(0, 17rem)); gap: 1.25rem; }
+.phones img { border: 1px solid var(--line); border-radius: 22px; }
+.same { margin-top: 2rem; max-width: 46rem; }
+
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.ways > div { min-width: 0; }
+.ways h3 { margin-bottom: .75rem; }
+.install ol { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: .75rem; }
 .install li {
   counter-increment: step;
   position: relative;
   background: var(--panel);
   border-radius: 10px;
-  padding: 1.1rem 1.25rem 1.1rem 4.25rem;
+  padding: 1rem 1.1rem 1rem 3.6rem;
+  overflow-wrap: anywhere;
 }
 .install li::before {
   content: counter(step);
   position: absolute;
-  left: 1.25rem;
-  top: .9rem;
-  width: 2rem;
-  height: 2rem;
+  left: 1rem;
+  top: 1rem;
+  width: 1.75rem;
+  height: 1.75rem;
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
@@ -125,7 +142,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; margin-bottom: 
 footer p { color: var(--muted); font-size: .9375rem; }
 
 @media (max-width: 52rem) {
-  .hero, .feature-layout { grid-template-columns: minmax(0, 1fr); }
+  .hero, .feature-layout, .style-row, .ways { grid-template-columns: minmax(0, 1fr); }
   .demo { width: 100%; max-width: 24rem; }
   .graph { position: static; }
 }
