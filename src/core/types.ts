@@ -65,6 +65,8 @@ export interface Comp {
   shutter: number
   /** length follows the content (projects started in the mobile layout) */
   auto?: boolean
+  /** a photo project: exports a still picture instead of a video */
+  photo?: boolean
 }
 export interface Asset {
   id: string; name: string; kind: 'video' | 'image' | 'audio'

@@ -56,8 +56,8 @@ on('saveProject', async (text, p, name) => {
   const f = r.filePath.toLowerCase().endsWith('.editapp') ? r.filePath : r.filePath + '.editapp'
   await atomic(f, text); projects.add(key(f)); return key(f)
 })
-const KINDS = { png: ['Picture', 'png'], preset: ['EditApp preset', 'eapreset'] }
-on('saveFile', async (name, kind, data) => { const k = KINDS[kind]; if (!k) return null; const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath(kind === 'png' ? 'pictures' : 'documents'), name), filters: [{ name: k[0], extensions: [k[1]] }] }); if (r.canceled || !r.filePath) return null; await atomic(r.filePath, Buffer.from(data)); return r.filePath })
+const KINDS = { png: ['Picture', 'png'], jpg: ['Picture', 'jpg'], preset: ['EditApp preset', 'eapreset'] }
+on('saveFile', async (name, kind, data) => { const k = KINDS[kind]; if (!k) return null; const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath(kind === 'png' || kind === 'jpg' ? 'pictures' : 'documents'), name), filters: [{ name: k[0], extensions: [k[1]] }] }); if (r.canceled || !r.filePath) return null; await atomic(r.filePath, Buffer.from(data)); return r.filePath })
 on('openText', async kind => { const k = KINDS[kind]; if (!k) return null; const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: k[0], extensions: [k[1]] }] }); const p = r.filePaths[0]; if (!p) return null; if ((await fsp.stat(p)).size > 8 << 20) throw new Error('That file is too big to be a preset.'); return fsp.readFile(p, 'utf8') })
 on('writer', async name => {
   const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('videos'), name), filters: [{ name: 'MP4 video', extensions: ['mp4'] }] }); if (r.canceled || !r.filePath) return null

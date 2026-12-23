@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, ArrowDown, ArrowUp, Box, Check, ChevronLeft, Copy, Diamond, Download, Film, FlipHorizontal2, FlipVertical2, Music2, Move3d, Plus, RotateCcw, RotateCw, Scale3d, Scissors, Share2, Sun, Trash2, Zap, Maximize, Shrink, Move } from 'lucide-react'
+import { Activity, ArrowDown, ArrowUp, Box, Check, ImageDown, ChevronLeft, Copy, Diamond, Download, Film, FlipHorizontal2, FlipVertical2, Music2, Move3d, Plus, RotateCcw, RotateCw, Scale3d, Scissors, Share2, Sun, Trash2, Zap, Maximize, Shrink, Move } from 'lucide-react'
 import { animated, bezier, EASES, evalProp, LINEAR, num, setKey, vec } from '../core/anim'
 import { CATS, EFFECTS, FX, LOOKS, type Param } from '../core/effects'
 import { fitScale, meta, PROP_NAMES, shownProps } from '../core/factory'
@@ -8,9 +8,10 @@ import type { BlendMode, Ease, Layer, Prop, PropRef, Val } from '../core/types'
 import { exportMp4, type ExportJob } from '../engine/exporter'
 import { SHAPES, TEXT_ANIMS } from '../engine/raster'
 import { TextPresetGrid } from '../ui/textfx'
+import { exportStill, type StillKind } from '../ui/photo'
 import { four, layerSize } from '../engine/renderer'
 import { Color, cx, drag, Num, Slider } from '../ui/bits'
-import { SIZES } from '../ui/Dialogs'
+import { clipShape, SIZES } from '../ui/Dialogs'
 import { addFontFile, FONTS, loadFont, usedFonts } from '../ui/persist'
 import { desktop, download, native, safeName } from '../ui/platform'
 import { preview, useTime } from '../ui/playback'
@@ -157,7 +158,9 @@ function OrderSheet() {
 }
 export function FormatForm({ v, on }: { v: { w: number; h: number; fps: number; bg: number[] }; on: (o: Partial<{ w: number; h: number; fps: number; bg: [number, number, number] }>) => void }) {
   const short = Math.min(v.w, v.h), even = (x: number) => Math.round(x / 2) * 2, dim = (a: number, b: number, s: number) => a >= b ? { h: s, w: even(s * a / b) } : { w: s, h: even(s * b / a) }
-  return <><div className="m-ratios">{SIZES.map(([n, d, a, b]) => <button key={n} aria-pressed={Math.abs(a / b - v.w / v.h) < .01} onClick={() => on(dim(a, b, short))}><i style={{ aspectRatio: `${a}/${b}`, [a > b ? 'width' : 'height']: 30 }} /><b>{n}</b><small>{d}</small></button>)}</div>
+  const orig = clipShape(get().project), match = !!orig && !SIZES.some(([, , a, b]) => Math.abs(a / b - orig[0] / orig[1]) < .01)
+  return <><div className="m-ratios">{SIZES.map(([n, d, a, b]) => <button key={n} aria-pressed={Math.abs(a / b - v.w / v.h) < .01} onClick={() => on(dim(a, b, short))}><i style={{ aspectRatio: `${a}/${b}`, [a > b ? 'width' : 'height']: 30 }} /><b>{n}</b><small>{d}</small></button>)}
+    {match && <button aria-pressed={Math.abs(orig[0] / orig[1] - v.w / v.h) < .01} onClick={() => on(dim(orig[0], orig[1], short))}><i style={{ aspectRatio: `${orig[0]}/${orig[1]}`, [orig[0] > orig[1] ? 'width' : 'height']: 30 }} /><b>Clip</b><small>Match your video</small></button>}</div>
     <div className="m-row2"><span>Resolution</span><div className="c"><div className="m-seg">{[720, 1080].map(s => <button key={s} aria-pressed={short === s} onClick={() => on(dim(v.w, v.h, s))}>{s}p</button>)}</div></div></div>
     <div className="m-row2"><span>Frame rate</span><div className="c"><div className="m-seg">{[24, 30, 60].map(f => <button key={f} aria-pressed={v.fps === f} onClick={() => on({ fps: f })}>{f}</button>)}</div></div></div>
     <div className="m-row2 color"><span>Background</span><div className="c">{[[0, 0, 0], [1, 1, 1]].map(b => <button key={b[0]} className="m-bg" aria-label={b[0] ? 'White' : 'Black'} aria-pressed={v.bg.join() === b.join()} style={{ background: b[0] ? '#fff' : '#000' }} onClick={() => on({ bg: b as [number, number, number] })} />)}<Color v={v.bg} label="Other color" on={b => on({ bg: b as [number, number, number] })} /></div></div></>
@@ -167,7 +170,15 @@ function SoundSheet() { const all = useS(s => s.project.assets), snd = Object.va
 function MissingSheet() { const a = useS(s => s.project.assets), list = Object.values(a).filter(a => !available(a)); return <Panel title="Missing clips">{list.length ? list.map(a => <button key={a.id} className="m-item" onClick={() => relink(a.id)}><span className="n">{a.name}</span>Find</button>) : <p className="m-note">Everything is here.</p>}</Panel> }
 
 // ---- export -------------------------------------------------------------
-function ExportSheet() {
+/** Photo projects save a picture; everything else exports a video. */
+function ExportSheet() { return comp().photo ? <PhotoExportSheet /> : <VideoExportSheet /> }
+function PhotoExportSheet() {
+  const c = comp(), [kind, setKind] = useState<StillKind>('jpeg')
+  return <Panel title="Save photo"><div className="m-row2"><span>Format</span><div className="c"><div className="m-seg">{(['jpeg', 'png'] as StillKind[]).map(k => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'jpeg' ? 'JPG' : 'PNG'}</button>)}</div></div></div>
+    <p className="m-note">{c.w} × {c.h}. {kind === 'jpeg' ? 'JPG is smaller and works everywhere.' : 'PNG keeps every detail and see-through areas.'} No watermark.</p>
+    <div className="m-btns lg"><button className="pri" onClick={() => { void exportStill(kind).then(close) }}><ImageDown size={16} />Save photo</button></div></Panel>
+}
+function VideoExportSheet() {
   const c = comp(), [h, setH] = useState(Math.min(1080, Math.min(c.w, c.h))), [fps, setFps] = useState(c.fps), [q, setQ] = useState(1), [st, setSt] = useState<{ d: number; n: number; f: number } | null>(null), [res, setRes] = useState<{ blob?: Blob; uri?: string; path?: string; name: string } | null>(null), job = useRef<ExportJob | null>(null), cv = useRef<HTMLCanvasElement>(null)
   const k = h / Math.min(c.w, c.h), W = four(c.w * k), H = four(c.h * k), mbps = Math.max(1, Math.round(W * H * fps * [.07, .13, .24][q] / 1e5) / 10), left = st && st.f ? Math.ceil((st.n - st.d) / st.f) : 0
   const go = async () => {
@@ -185,7 +196,7 @@ function ExportSheet() {
   const share = async () => { try { if (res?.uri) await native!.share({ uri: res.uri, mime: 'video/mp4' }); else if (file) await navigator.share({ files: [file] }) } catch (e) { if ((e as Error).name !== 'AbortError') fail(e) } }
   if (st) return <section className="m-sheet m-exp" aria-label="Export"><canvas ref={cv} /><h2>{res ? 'Your video is ready' : 'Exporting'}</h2><div className="pbar"><i style={{ width: `${st.d / st.n * 100}%` }} /></div>
     {res ? <><p>{res.uri ? 'Saved to your gallery, in the EditApp album.' : res.path ? `Saved to ${res.path}` : can ? 'Tap Save or share, then Save Video to put it in your photos.' : 'Tap Download to keep it.'}</p><div className="m-btns lg">{(can || res.uri) && <button className="pri" onClick={share}><Share2 size={16} />{res.uri ? 'Share' : 'Save or share'}</button>}{res.blob && <button className={cx(!can && 'pri')} onClick={() => download(res.name, res.blob!)}><Download size={16} />Download</button>}{res.path && <button onClick={() => desktop!.reveal(res.path!)}>Show in folder</button>}<button onClick={close}>Done</button></div></> : <><p>{Math.round(st.d / st.n * 100)}%{st.d > 8 && left > 1 ? `, about ${left > 90 ? Math.round(left / 60) + ' min' : left + ' s'} left` : ''}</p><p className="m-note">Keep the app open and the screen on until it finishes.</p><div className="m-btns lg"><button onClick={() => job.current?.cancel()}>Cancel</button></div></>}</section>
-  return <Panel title="Export"><div className="m-row2"><span>Resolution</span><div className="c"><div className="m-seg">{[480, 720, 1080].map(s => <button key={s} aria-pressed={h === s} onClick={() => setH(s)}>{s}p</button>)}</div></div></div><div className="m-row2"><span>Frame rate</span><div className="c"><div className="m-seg">{[24, 30, 60].map(s => <button key={s} aria-pressed={fps === s} onClick={() => setFps(s)}>{s}</button>)}</div></div></div><div className="m-row2"><span>Quality</span><div className="c"><div className="m-seg">{['Small', 'High', 'Best'].map((s, i) => <button key={s} aria-pressed={q === i} onClick={() => setQ(i)}>{s}</button>)}</div></div></div><p className="m-note">{W} × {H}, {c.dur.toFixed(1)} s, about {Math.max(1, Math.round((mbps + .25) * c.dur / 8))} MB. No watermark.</p><div className="m-btns lg"><button className="pri" disabled={!c.layers.length} onClick={go}><Download size={16} />Export video</button></div></Panel>
+  return <Panel title="Export"><div className="m-row2"><span>Resolution</span><div className="c"><div className="m-seg">{[480, 720, 1080].map(s => <button key={s} aria-pressed={h === s} onClick={() => setH(s)}>{s}p</button>)}</div></div></div><div className="m-row2"><span>Frame rate</span><div className="c"><div className="m-seg">{[24, 30, 60].map(s => <button key={s} aria-pressed={fps === s} onClick={() => setFps(s)}>{s}</button>)}</div></div></div><div className="m-row2"><span>Quality</span><div className="c"><div className="m-seg">{['Small', 'High', 'Best'].map((s, i) => <button key={s} aria-pressed={q === i} onClick={() => setQ(i)}>{s}</button>)}</div></div></div><p className="m-note">{W} × {H}, {c.dur.toFixed(1)} s, about {Math.max(1, Math.round((mbps + .25) * c.dur / 8))} MB. No watermark.</p><div className="m-btns lg"><button className="pri" disabled={!c.layers.length} onClick={go}><Download size={16} />Export video</button><button disabled={!c.layers.length} onClick={() => void exportStill('jpeg')}><ImageDown size={16} />Save this frame</button></div></Panel>
 }
 
 export function Sheets() {
