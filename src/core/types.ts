@@ -21,6 +21,10 @@ export interface TextDoc {
   text: string; font: string; weight: number; italic: boolean; caps: boolean
   align: 'left' | 'center' | 'right'
   animIn: string; animInDur: number; animOut: string; animOutDur: number; animBy: 'char' | 'word' | 'line'
+  /** optional vertical gradient fill: the layer's fill colour on top, fillB at the bottom */
+  fillB?: number[] | null
+  /** add a bright specular band across the gradient, for chrome / gloss looks */
+  gloss?: boolean
 }
 export interface ShapeDoc { kind: string; pts?: MaskPoint[]; closed?: boolean }
 

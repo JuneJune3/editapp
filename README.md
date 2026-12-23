@@ -37,7 +37,7 @@ It runs on your own AI key, so it's free on the app's side. **Google Gemini** ha
 
 ## Text looks
 
-A CapCut-style menu of ready-made text looks (**Looks** tab on mobile, **Ready-made looks** in the Pro text controls). Each tile shows a live animated preview; tap one to apply the whole thing — font, colour, outline, glow and an in-animation — to your text at once. Looks like Neon, Caption, Punch, Comic, Typewriter and Wave are built from the engine's per-character animations (now including Bounce, Wave, Elastic and Roll), so they render and export the same as hand-made text.
+A CapCut-style menu of ready-made text looks (**Looks** tab on mobile, **Ready-made looks** in the Pro text controls). Each tile shows a live animated preview; tap one to apply the whole thing — font, colour, outline, glow and an in-animation — to your text at once. Looks like Neon, Caption, Punch, Comic, Typewriter and Wave are built from the engine's per-character animations (now including Bounce, Wave, Elastic and Roll), so they render and export the same as hand-made text. The typography-edit looks — **Chrome, Holo, Gold, Big Title, Kinetic** — use a new gradient/gloss text fill (icy chrome, holographic, metallic gold) for the big-bold-caps style popular in TikTok typography edits.
 
 ## Quick start (Pro style)
 

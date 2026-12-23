@@ -15,7 +15,9 @@ export function applyTextPreset(p: TextPreset, id: string) {
       font: p.font, weight: p.weight, caps: !!p.caps, italic: !!p.italic,
       animIn: p.animIn, animInDur: p.animInDur,
       animOut: p.animOut ?? 'None', animOutDur: p.animOutDur ?? 0.4, animBy: p.animBy,
+      fillB: p.fillB ? [...p.fillB] : null, gloss: !!p.gloss,
     })
+    x.motionBlur = !!p.motionBlur
     x.p.fill = { v: [...p.fill] }
     x.p.stroke = { v: [...(p.stroke ?? [0, 0, 0])] }
     x.p.strokeW = { v: p.strokeW ?? 0 }

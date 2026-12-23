@@ -47,8 +47,9 @@ class Preview {
     if (hit) { if (this.shown !== f) this.paint(hit); this.shown = f; return }
     const r = this.renderer(), sig = this.sig
     r.fp.setMaxDim(isPhone ? 960 : s.quality >= 1 ? 1920 : s.quality >= 0.5 ? 1280 : 960)
-    // keep huge comps responsive while previewing
-    const scale = Math.min(s.quality, 2048 / Math.max(c.w, c.h))
+    // keep huge comps responsive while previewing; render a touch lighter while playing (especially on phones and full screen) so playback stays smooth, then sharpen when paused
+    const play = s.playing ? (isPhone ? 0.78 : 0.9) : 1
+    const scale = Math.min(s.quality * play, 2048 / Math.max(c.w, c.h))
     await r.render(s.project, s.comp, f / c.fps + 1e-6, { scale, samples: s.blur ? (s.playing ? 6 : 10) : 1 })
     if (r.g.gl.isContextLost()) { this.r = null; this.dirty = true; return }
     const miss = [...r.missing]; if (miss.join() !== s.missing.join()) set({ missing: miss })

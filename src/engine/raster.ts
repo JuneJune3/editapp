@@ -62,11 +62,21 @@ export function layoutText(l: Layer, comp: { w: number; h: number }, lt: number)
 export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: number, k: number) {
   const lt = t - l.start, d = l.text!, L = layoutText(l, comp, lt)
   const fill = css(vec(l.p.fill, lt, [1, 1, 1])), sw = num(l.p.strokeW, lt), stroke = css(vec(l.p.stroke, lt, [0, 0, 0]))
+  const fillB = d.fillB ? css(d.fillB) : null, gloss = !!d.gloss
   x.setTransform(k, 0, 0, k, 0, 0)
   x.font = L.font; (x as any).letterSpacing = L.track + 'px'; x.lineJoin = 'round'; x.textBaseline = 'alphabetic'
   const inOn = d.animIn !== 'None' && d.animInDur > 0, outOn = d.animOut !== 'None' && d.animOutDur > 0
   const tin = t - l.in, tout = l.out - t
-  const put = (s: string, px: number, py: number) => { if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; eachRun(x, s, px, L.track, (c, at) => x.strokeText(c, at, py)) } x.fillStyle = fill; eachRun(x, s, px, L.track, (c, at) => x.fillText(c, at, py)) }
+  // a vertical gradient (and optional gloss band) in the glyph's own space, for chrome / holo / gold looks
+  const paint = (py: number): string | CanvasGradient => {
+    if (!fillB) return fill
+    const g = x.createLinearGradient(0, py - L.size * 0.95, 0, py + L.size * 0.12)
+    g.addColorStop(0, fill)
+    if (gloss) { g.addColorStop(0.4, 'rgba(255,255,255,0.95)'); g.addColorStop(0.47, fill) }
+    g.addColorStop(1, fillB)
+    return g
+  }
+  const put = (s: string, px: number, py: number) => { if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; eachRun(x, s, px, L.track, (c, at) => x.strokeText(c, at, py)) } x.fillStyle = paint(py); eachRun(x, s, px, L.track, (c, at) => x.fillText(c, at, py)) }
   if (!(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) { for (const n of L.lines) put(n.s, n.x, n.y); return }
   const units: { s: string; x: number; y: number; w: number }[] = []
   for (const n of L.lines) {

@@ -12,11 +12,17 @@ export interface TextPreset {
   italic?: boolean
   /** 0–1 rgb */
   fill: number[]
+  /** bottom colour of a vertical gradient fill (top is `fill`) */
+  fillB?: number[]
+  /** bright specular band across the gradient, for chrome / gloss looks */
+  gloss?: boolean
   stroke?: number[]
   strokeW?: number
   fx?: 'dglow' | 'shadow'
   /** glow/tint colour when fx is a glow; defaults to the fill */
   glow?: number[]
+  /** turn on the layer's motion blur (for fast kinetic looks) */
+  motionBlur?: boolean
   animIn: string
   animInDur: number
   animOut?: string
@@ -29,7 +35,12 @@ export const TEXT_PRESETS: TextPreset[] = [
   { id: 'clean', name: 'Clean', cat: 'Clean', font: 'Montserrat', weight: 800, fill: [1, 1, 1], animIn: 'Fade', animInDur: 0.5, animBy: 'word' },
   { id: 'bebas', name: 'Headline', cat: 'Clean', font: 'Bebas Neue', weight: 400, caps: true, fill: [1, 1, 1], animIn: 'Rise', animInDur: 0.6, animBy: 'line' },
   { id: 'elegant', name: 'Elegant', cat: 'Cinematic', font: 'Playfair Display', weight: 700, fill: [1, 1, 1], animIn: 'Fade', animInDur: 0.8, animBy: 'word' },
-  { id: 'gold', name: 'Gold Serif', cat: 'Cinematic', font: 'Cinzel', weight: 700, caps: true, fill: [1, 0.82, 0.42], fx: 'shadow', animIn: 'Rise', animInDur: 0.7, animBy: 'line' },
+  { id: 'gold', name: 'Gold', cat: 'Cinematic', font: 'Cinzel', weight: 700, caps: true, fill: [1, 0.95, 0.72], fillB: [0.76, 0.52, 0.13], gloss: true, stroke: [0.22, 0.13, 0], strokeW: 3, animIn: 'Rise', animInDur: 0.7, animBy: 'line' },
+  // Typography-edit looks (big bold caps, chrome / holo / kinetic — TikTok "typography edit" style)
+  { id: 'title', name: 'Big Title', cat: 'Bold', font: 'Anton', weight: 400, caps: true, fill: [1, 1, 1], fx: 'shadow', animIn: 'Bounce', animInDur: 0.6, animBy: 'word' },
+  { id: 'chrome', name: 'Chrome', cat: 'Bold', font: 'Anton', weight: 400, caps: true, fill: [0.93, 0.97, 1], fillB: [0.47, 0.66, 0.84], gloss: true, stroke: [0.05, 0.11, 0.24], strokeW: 4, animIn: 'Bounce', animInDur: 0.6, animBy: 'word' },
+  { id: 'holo', name: 'Holo', cat: 'Neon', font: 'Bebas Neue', weight: 400, caps: true, fill: [0.6, 0.95, 1], fillB: [1, 0.55, 0.95], gloss: true, fx: 'dglow', glow: [0.7, 0.8, 1], animIn: 'Elastic', animInDur: 0.7, animBy: 'char' },
+  { id: 'kinetic', name: 'Kinetic', cat: 'Social', font: 'Anton', weight: 400, caps: true, fill: [1, 1, 1], stroke: [0, 0, 0], strokeW: 4, motionBlur: true, animIn: 'Zoom out', animInDur: 0.45, animBy: 'word' },
   // Bold
   { id: 'impact', name: 'Impact', cat: 'Bold', font: 'Anton', weight: 400, caps: true, fill: [1, 1, 1], stroke: [0, 0, 0], strokeW: 5, animIn: 'Bounce', animInDur: 0.7, animBy: 'word' },
   { id: 'pop', name: 'Pop', cat: 'Bold', font: 'Archivo Black', weight: 400, fill: [1, 0.85, 0.2], stroke: [0, 0, 0], strokeW: 8, animIn: 'Pop', animInDur: 0.5, animBy: 'char' },
@@ -60,6 +71,10 @@ export const rgb = (c: number[]) => `rgb(${c.slice(0, 3).map(x => Math.round(Mat
 /** CSS to make a preview tile resemble a preset. */
 export function previewStyle(p: TextPreset): Record<string, string> {
   const s: Record<string, string> = { color: rgb(p.fill), fontFamily: `"${p.font}", sans-serif`, fontWeight: String(p.weight), fontStyle: p.italic ? 'italic' : 'normal', textTransform: p.caps ? 'uppercase' : 'none' }
+  if (p.fillB) {
+    const stops = p.gloss ? `${rgb(p.fill)}, #fff 42%, ${rgb(p.fill)} 48%, ${rgb(p.fillB)}` : `${rgb(p.fill)}, ${rgb(p.fillB)}`
+    s.background = `linear-gradient(180deg, ${stops})`; s.WebkitBackgroundClip = 'text'; s.backgroundClip = 'text'; s.color = 'transparent'; s.WebkitTextFillColor = 'transparent'
+  }
   const shadows: string[] = []
   if (p.strokeW) s.WebkitTextStroke = `${Math.max(1, p.strokeW / 4)}px ${rgb(p.stroke ?? [0, 0, 0])}`
   if (p.fx === 'dglow') { const g = rgb(p.glow ?? p.fill); shadows.push(`0 0 6px ${g}`, `0 0 14px ${g}`) }
