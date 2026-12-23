@@ -76,7 +76,12 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
     g.addColorStop(1, fillB)
     return g
   }
-  const put = (s: string, px: number, py: number) => { if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; eachRun(x, s, px, L.track, (c, at) => x.strokeText(c, at, py)) } x.fillStyle = paint(py); eachRun(x, s, px, L.track, (c, at) => x.fillText(c, at, py)) }
+  const draw = (s: string, px: number, py: number) => { if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; eachRun(x, s, px, L.track, (c, at) => x.strokeText(c, at, py)) } x.fillStyle = paint(py); eachRun(x, s, px, L.track, (c, at) => x.fillText(c, at, py)) }
+  // a mirrored copy flipped about a line just under the baseline, faded, like a reflection on a glossy floor
+  const put = (s: string, px: number, py: number) => {
+    if (d.mirror) { const a = x.globalAlpha, axis = py + L.size * 0.1; x.save(); x.globalAlpha = a * 0.28; x.translate(0, axis * 2); x.scale(1, -1); draw(s, px, py); x.restore() }
+    draw(s, px, py)
+  }
   if (!(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) { for (const n of L.lines) put(n.s, n.x, n.y); return }
   const units: { s: string; x: number; y: number; w: number }[] = []
   for (const n of L.lines) {

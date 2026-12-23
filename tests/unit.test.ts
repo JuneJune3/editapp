@@ -107,3 +107,19 @@ describe('posting schedule', () => {
     expect(typeof whenLabel('2026-12-25T09:30')).toBe('string')
   })
 })
+
+describe('trending text looks', () => {
+  it('negative, slide mirror and 3D floor carry their special settings', () => {
+    const by = (id: string) => TEXT_PRESETS.find(p => p.id === id)!
+    expect(by('negative').blend).toBe('difference')
+    expect(by('mirror').mirror).toBe(true)
+    expect(by('floor').tilt).toBeGreaterThan(30)
+    expect(TEXT_PRESETS.filter(p => p.cat === 'Trending').length).toBeGreaterThanOrEqual(7)
+  })
+  it('the preview shows blend, reflection and tilt', () => {
+    const by = (id: string) => previewStyle(TEXT_PRESETS.find(p => p.id === id)!)
+    expect(by('negative').mixBlendMode).toBe('difference')
+    expect(by('mirror').WebkitBoxReflect).toContain('below')
+    expect(by('floor').transform).toContain('rotateX')
+  })
+})

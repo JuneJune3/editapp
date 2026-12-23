@@ -25,6 +25,8 @@ export interface TextDoc {
   fillB?: number[] | null
   /** add a bright specular band across the gradient, for chrome / gloss looks */
   gloss?: boolean
+  /** draw a faded upside-down reflection under each line, for slide-mirror looks */
+  mirror?: boolean
 }
 export interface ShapeDoc { kind: string; pts?: MaskPoint[]; closed?: boolean }
 
