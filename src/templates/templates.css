@@ -37,3 +37,7 @@
 .tp-slots .done .n{background:var(--ac);color:#fff}
 .tp-slots .nm{flex:1;font-weight:600}.tp-slots .dur{color:var(--mut);font-size:12px}.tp-slots .go{color:var(--ac2);font-weight:700;font-size:12.5px}
 .ctas .tplcta,.m-ctas .m-tpl{display:flex;align-items:center;gap:8px}
+.tp-remix{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--mut);font-size:12.5px}.tp-remix svg{color:var(--ac2)}
+.tp-meta em svg{vertical-align:-1px}
+.tp-tabs button:disabled{opacity:.4}
+.tp-sheet footer .sq{padding:0;width:36px;margin-right:auto}

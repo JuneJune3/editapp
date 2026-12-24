@@ -67,7 +67,13 @@ export interface Comp {
   auto?: boolean
   /** a photo project: exports a still picture instead of a video */
   photo?: boolean
+  /** notes pinned to a moment, for whoever is editing */
+  talk?: Talk[]
+  /** stretches of the timeline someone has taken on */
+  parts?: Part[]
 }
+export interface Talk { id: string; t: number; who: string; name: string; text: string; at: number; done?: boolean }
+export interface Part { id: string; from: number; to: number; who: string; name: string; what: string }
 export interface Asset {
   id: string; name: string; kind: 'video' | 'image' | 'audio'
   path?: string; w: number; h: number; dur: number; fps: number; hasAudio: boolean; bytes: number
@@ -77,6 +83,8 @@ export interface Project {
   assets: Record<string, Asset>
   comps: Record<string, Comp>
   order: string[]
+  /** made from someone's template: credited when it's shared as a template again */
+  from?: { id: string; name: string; by: string }
 }
 /** Address of a property inside a layer. */
 export type PropRef = { layer: string; group: 'p' | 'fx' | 'mask'; item?: string; name: string }

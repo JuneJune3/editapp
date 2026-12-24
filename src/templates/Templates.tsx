@@ -1,18 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { BadgeCheck, Check, ChevronLeft, Film, Image as ImageIcon, LayoutTemplate, Music2, Search, Share2, ShieldCheck, Trash2, Upload, Users, X } from 'lucide-react'
-import { cx } from '../ui/bits'
+import { BadgeCheck, Bookmark, BookmarkCheck, Check, ChevronLeft, CloudOff, Ellipsis, Film, Image as ImageIcon, LayoutTemplate, Link2, Music2, Search, Share2, Shuffle, Trash2, Upload, Users, X } from 'lucide-react'
+import { cx, popup } from '../ui/bits'
 import { fail, get, toast, useS } from '../ui/store'
 import { pickFiles } from '../ui/platform'
-import { me, useAcc } from '../cloud/supa'
-import { openPanel } from '../cloud/Cloud'
+import { useAcc } from '../cloud/supa'
+import { Face, openPanel, shareLink } from '../cloud/Cloud'
+import { report } from '../cloud/friends'
+import { linkTo } from '../cloud/linkparse'
+import { doors } from '../cloud/links'
+import { useNet } from '../cloud/net'
+import { creatorPage, type CreatorPage } from '../community/api'
 import { CreditsLine } from '../ai/AI'
-import { applyCreator, feed, fillSlot, isAdmin, myCreator, pending, publish, removeTemplate, review, useFill, useTemplate, type Creator, type Sort, type Template } from './api'
+import { applyCreator, feed, fillSlot, myCreator, oneTemplate, publish, removeTemplate, saveForLater, useFill, useTemplate, type Creator, type Sort, type Template } from './api'
+import { forgetTemplate, savedTemplates } from './saved'
 import './templates.css'
 
-type View = 'feed' | 'one' | 'creator' | 'publish' | 'admin'
-const ui = create<{ open: boolean; view: View; t: Template | null }>(() => ({ open: false, view: 'feed', t: null }))
+type View = 'feed' | 'one' | 'creator' | 'publish' | 'page'
+const ui = create<{ open: boolean; view: View; t: Template | null; who: string }>(() => ({ open: false, view: 'feed', t: null, who: '' }))
 export const openTemplates = (view: View = 'feed') => ui.setState({ open: true, view, t: null })
+export const openCreator = (who: string) => ui.setState({ open: true, view: 'page', who })
+doors.template = id => void oneTemplate(id).then(t => t ? ui.setState({ open: true, view: 'one', t }) : toast('That template isn’t there any more.', true)).catch(fail)
+doors.creator = openCreator
 export const shareAsTemplate = () => openTemplates('publish')
 const shut = () => ui.setState({ open: false })
 const go = (view: View, t: Template | null = ui.getState().t) => ui.setState({ view, t })
@@ -43,46 +52,68 @@ function Clip({ t, big }: { t: Template; big?: boolean }) {
   </div>
 }
 
+const Card = ({ t }: { t: Template }) => <button className="tp-card" onClick={() => go('one', t)}>
+  <Clip t={t} />
+  <span className="tp-meta"><b>{t.name}</b><small>{t.creator_name} · <Users size={11} />{n(t.uses)}</small><em>{t.remix_name ? <><Shuffle size={10} /> Remix of {t.remix_name}</> : <>{t.slots} {t.slots === 1 ? 'clip' : 'clips'} · {secs(t.dur)}</>}</em></span>
+</button>
+
 function Feed() {
-  const who = useAcc(s => s.me)
-  const [sort, setSort] = useState<Sort | 'mine'>('trending'), [q, setQ] = useState(''), [list, setList] = useState<Template[] | null>(null), [err, setErr] = useState('')
-  const [cr, setCr] = useState<Creator | null>(null), [admin, setAdmin] = useState(false)
-  useEffect(() => { if (who) { void myCreator().then(setCr).catch(() => {}); void isAdmin().then(setAdmin) } }, [who?.id])
+  const who = useAcc(s => s.me), on = useNet(s => s.on)
+  const [sort, setSort] = useState<Sort | 'mine' | 'saved'>(on ? 'trending' : 'saved'), [q, setQ] = useState(''), [list, setList] = useState<Template[] | null>(null), [err, setErr] = useState('')
+  const [cr, setCr] = useState<Creator | null>(null)
+  useEffect(() => { if (who && on) void myCreator().then(setCr).catch(() => {}) }, [who?.id, on])
   useEffect(() => {
     let live = true; setErr('')
-    const h = setTimeout(() => { feed(sort === 'mine' ? 'new' : sort, q, sort === 'mine').then(r => { if (live) setList(r) }).catch(e => { if (live) { setErr(e.message); setList([]) } }) }, q ? 250 : 0)
+    const h = setTimeout(() => {
+      const w = q.trim().toLowerCase()
+      const r = sort === 'saved' ? savedTemplates().then(l => l.map(s => s.t).filter(t => !w || `${t.name} ${t.creator_name}`.toLowerCase().includes(w))) : feed(sort === 'mine' ? 'new' : sort, q, sort === 'mine')
+      r.then(r => { if (live) setList(r) }).catch(e => { if (live) { setErr(e.message); setList([]) } })
+    }, q ? 250 : 0)
     return () => { live = false; clearTimeout(h) }
   }, [sort, q])
   const creator = cr?.status === 'approved'
-  return <Shell title="Templates" wide foot={<>
-    {admin && <button className="c-b" onClick={() => go('admin')}><ShieldCheck size={15} />Review creators</button>}
+  return <Shell title="Templates" wide foot={!on ? undefined : <>
     {creator ? <button className="c-b pri" onClick={() => go('publish')}><Share2 size={15} />Share this edit</button> : <button className="c-b pri" onClick={() => go('creator')}><BadgeCheck size={15} />{cr?.status === 'pending' ? 'Application sent' : 'Become a creator'}</button>}</>}>
     <div className="tp-top">
-      <div className="tp-tabs" role="tablist">{([['trending', 'Trending'], ['new', 'New'], ...(creator ? [['mine', 'Mine']] : [])] as [Sort | 'mine', string][]).map(([k, t]) => <button key={k} role="tab" aria-selected={sort === k} className={cx(sort === k && 'on')} onClick={() => setSort(k)}>{t}</button>)}</div>
+      <div className="tp-tabs" role="tablist">{([['trending', 'Trending'], ['new', 'New'], ['saved', 'Saved'], ...(creator ? [['mine', 'Mine']] : [])] as [Sort | 'mine' | 'saved', string][]).map(([k, t]) => <button key={k} role="tab" disabled={!on && k !== 'saved'} aria-selected={sort === k} className={cx(sort === k && 'on')} onClick={() => { setList(null); setSort(k) }}>{t}</button>)}</div>
       <label className="tp-q"><Search size={14} /><input placeholder="Search templates" value={q} onChange={e => setQ(e.target.value)} /></label>
     </div>
+    {!on && <p className="c-off"><CloudOff size={15} />You're offline, so only the ones you saved are here.</p>}
     {err && <p className="ai-err">{err}</p>}
     {list === null ? <div className="tp-grid">{Array.from({ length: 6 }, (_, i) => <div key={i} className="tp-card ghost" />)}</div>
-      : !list.length ? <div className="tp-empty"><LayoutTemplate size={30} /><p>{q ? 'No templates match.' : sort === 'mine' ? 'You haven’t shared any templates yet.' : 'No templates yet. Creators are just getting started.'}</p></div>
-      : <div className="tp-grid">{list.map(t => <button key={t.id} className="tp-card" onClick={() => go('one', t)}>
-        <Clip t={t} />
-        <span className="tp-meta"><b>{t.name}</b><small>{t.creator_name} · <Users size={11} />{n(t.uses)}</small><em>{t.slots} {t.slots === 1 ? 'clip' : 'clips'} · {secs(t.dur)}</em></span>
-      </button>)}</div>}
+      : !list.length ? <div className="tp-empty"><LayoutTemplate size={30} /><p>{q ? 'No templates match.' : sort === 'mine' ? 'You haven’t shared any templates yet.' : sort === 'saved' ? 'Nothing saved yet. Open a template and press Save to use it without a connection.' : 'No templates yet. Creators are just getting started.'}</p></div>
+      : <div className="tp-grid">{list.map(t => <Card key={t.id} t={t} />)}</div>}
   </Shell>
 }
 
 function One() {
-  const t = ui(s => s.t)!, who = useAcc(s => s.me), [busy, setBusy] = useState(false)
-  const run = async () => { setBusy(true); try { await useTemplate(t); shut() } catch (e) { fail(e) } finally { setBusy(false) } }
-  const mine = who?.id === t.creator
+  const t = ui(s => s.t)!, who = useAcc(s => s.me), on = useNet(s => s.on), [busy, setBusy] = useState(false), [kept, setKept] = useState(false)
+  useEffect(() => { void savedTemplates().then(l => setKept(l.some(s => s.t.id === t.id))) }, [t.id])
+  const run = (f: () => Promise<unknown>) => async () => { setBusy(true); try { await f() } catch (e) { fail(e) } finally { setBusy(false) } }
+  const mine = who?.id === t.creator, can = who || kept
+  const more = (e: React.MouseEvent) => { const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Send a link', run: () => void shareLink(t.name, linkTo('template', t.id)) }, mine ? { label: 'Remove template', run: () => void removeTemplate(t).then(() => { toast('Template removed.'); go('feed', null) }).catch(fail) } : { label: 'Report', off: !who, run: () => void report('template', t.id, 'Reported from the feed').then(() => toast('Thanks. It’ll be looked at.')).catch(fail) }], b.left, b.top - 80, 170) }
   return <Shell title={t.name} back="feed" foot={<>
-    {mine && <button className="c-b bad" onClick={async () => { try { await removeTemplate(t); toast('Template removed.'); go('feed', null) } catch (e) { fail(e) } }}><Trash2 size={15} />Remove</button>}
-    {who ? <button className="c-b pri" disabled={busy} onClick={run}><LayoutTemplate size={15} />{busy ? 'Opening…' : 'Use template'}</button> : <button className="c-b pri" onClick={() => openPanel('signin')}>Sign in to use it</button>}</>}>
+    {on && <button className="c-b sq" aria-label="More" onClick={more}><Ellipsis size={17} /></button>}
+    {can && <button className="c-b" disabled={busy} aria-pressed={kept} onClick={run(async () => { if (kept) { await forgetTemplate(t.id); setKept(false) } else { await saveForLater(t); setKept(true); toast('Saved. It works without a connection now.') } })}>{kept ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}{kept ? 'Saved' : 'Save'}</button>}
+    {can && <button className="c-b" disabled={busy} title="Open it in the editor and make it your own" onClick={run(async () => { await useTemplate(t, true); shut(); toast(`Change anything you like. If you share it, it says it’s a remix of “${t.name}”.`) })}><Shuffle size={15} />Remix</button>}
+    {can ? <button className="c-b pri" disabled={busy} onClick={run(async () => { await useTemplate(t); shut() })}><LayoutTemplate size={15} />{busy ? 'Opening…' : 'Use template'}</button> : <button className="c-b pri" onClick={() => openPanel('signin')}>Sign in to use it</button>}</>}>
     <Clip t={t} big />
-    <p className="tp-by">by <b>{t.creator_name}</b> · {n(t.uses)} {t.uses === 1 ? 'use' : 'uses'} · {t.slots} {t.slots === 1 ? 'clip' : 'clips'} to add</p>
+    <p className="tp-by">by <button className="c-link" disabled={!on} onClick={() => openCreator(t.creator)}>{t.creator_name}</button> · {n(t.uses)} {t.uses === 1 ? 'use' : 'uses'} · {t.slots} {t.slots === 1 ? 'clip' : 'clips'} to add</p>
+    {t.remix_name && <p className="tp-remix"><Shuffle size={14} />Remix of <button className="c-link" disabled={!t.remix_of || !on} onClick={() => doors.template?.(t.remix_of!)}>{t.remix_name}</button> by {t.remix_by}</p>}
     {t.about && <p className="c-lead">{t.about}</p>}
     {!!t.tags?.length && <div className="ai-chips">{t.tags.map(x => <span key={x} className="tp-tag">#{x}</span>)}</div>}
     <p className="c-note">You'll get the edit with empty spots. Fill them with your own clips and photos, then change anything you like. It's free, and the creator gets a thank-you in AI credits.</p>
+  </Shell>
+}
+
+function Page() {
+  const who = ui(s => s.who), [p, setP] = useState<CreatorPage | null | undefined>(undefined)
+  useEffect(() => { setP(undefined); void creatorPage(who).then(setP).catch(e => { fail(e); setP(null) }) }, [who])
+  return <Shell title={p?.name ?? 'Creator'} back="feed" wide foot={p ? <button className="c-b pri" onClick={() => void shareLink(`${p.name} on EditApp`, linkTo('creator', p.username))}><Link2 size={15} />Send this page</button> : undefined}>
+    {p === undefined ? <div className="ai-prog"><div className="ai-spin" /></div> : !p ? <div className="tp-empty"><BadgeCheck size={30} /><p>There’s no creator page here.</p></div> : <>
+      <div className="cr-head"><Face id={p.person} name={p.name} size={56} /><div><h3>{p.name}<BadgeCheck size={17} /></h3><span>@{p.username} · {n(p.uses)} {p.uses === 1 ? 'person has' : 'people have'} used their templates</span></div></div>
+      {p.about && <p className="c-lead">{p.about}</p>}{p.links && <p className="c-note">{p.links}</p>}
+      {p.templates.length ? <div className="tp-grid">{p.templates.map(t => <Card key={t.id} t={t} />)}</div> : <div className="tp-empty"><LayoutTemplate size={30} /><p>No templates yet.</p></div>}</>}
   </Shell>
 }
 
@@ -92,7 +123,7 @@ function CreatorForm() {
   useEffect(() => { if (who) void myCreator().then(c => { setCr(c); if (c) { setName(c.name); setAbout(c.about); setLinks(c.links) } else setName(who.name) }).catch(e => fail(e)) }, [who?.id])
   if (!who) return <Shell title="Become a creator" back="feed" foot={<button className="c-b pri" onClick={() => openPanel('signin')}>Sign in</button>}><p className="c-lead">Sign in first, then apply to share your edits as templates.</p></Shell>
   const send = async () => { setBusy(true); try { await applyCreator(name, about, links); toast('Application sent. You’ll be able to share once it’s approved.'); setCr(await myCreator()) } catch (e) { fail(e) } finally { setBusy(false) } }
-  if (cr?.status === 'approved') return <Shell title="You're a creator" back="feed" foot={<button className="c-b pri" onClick={() => go('publish')}><Share2 size={15} />Share this edit</button>}><p className="c-lead">You can share any edit as a template. Every person who uses one of yours earns you 2 AI credits, and earned credits never run out.</p><CreditsLine /></Shell>
+  if (cr?.status === 'approved') return <Shell title="You're a creator" back="feed" foot={<button className="c-b pri" onClick={() => go('publish')}><Share2 size={15} />Share this edit</button>}><p className="c-lead">You can share any edit as a template. Every person who uses one of yours earns you 2 AI credits, and earned credits never run out.</p><CreditsLine /><button className="c-b" onClick={() => openCreator(who.id)}><BadgeCheck size={15} />See my creator page</button></Shell>
   return <Shell title="Become a creator" back="feed" foot={<button className="c-b pri" disabled={busy || !name.trim() || about.trim().length < 10} onClick={send}>{cr?.status === 'pending' ? 'Update application' : 'Apply'}</button>}>
     <ul className="tp-perks"><li><Share2 size={15} />Share your edits as templates anyone can use</li><li><Users size={15} />Get 2 AI credits each time someone new uses one</li><li><BadgeCheck size={15} />Earned credits never run out</li></ul>
     {cr?.status === 'pending' && <p className="tp-status">Your application is waiting for review.</p>}
@@ -123,19 +154,9 @@ function Publish() {
       <div className="ai-field"><label htmlFor="tp-name">Name</label><input id="tp-name" className="c-in" maxLength={60} value={name} onChange={e => setName(e.target.value)} /></div>
       <div className="ai-field"><label htmlFor="tp-about">Description <span style={{ fontWeight: 400 }}>(optional)</span></label><textarea id="tp-about" className="c-in" rows={2} maxLength={300} value={about} onChange={e => setAbout(e.target.value)} /></div>
       <div className="ai-field"><label htmlFor="tp-tags">Tags <span style={{ fontWeight: 400 }}>(up to 6)</span></label><input id="tp-tags" className="c-in" value={tags} onChange={e => setTags(e.target.value)} placeholder="velocity anime slowmo" /></div>
+      {get().project.from && <p className="tp-remix"><Shuffle size={14} />It will say it’s a remix of “{get().project.from!.name}” by {get().project.from!.by}.</p>}
       <p className="c-note">Only share edits that use your own work. Songs become a spot too, so people add their own.</p>
     </>}
-  </Shell>
-}
-
-function Admin() {
-  const [list, setList] = useState<Creator[] | null>(null)
-  const load = () => pending().then(setList).catch(e => { fail(e); setList([]) })
-  useEffect(() => { void load() }, [])
-  const act = async (p: string, ok: boolean) => { try { await review(p, ok); toast(ok ? 'Approved.' : 'Turned down.'); void load() } catch (e) { fail(e) } }
-  return <Shell title="Creator applications" back="feed">
-    {list === null ? <div className="ai-prog"><div className="ai-spin" /></div> : !list.length ? <p className="c-lead">Nothing waiting.</p> :
-      <ul className="tp-apps">{list.map(c => <li key={c.person}><b>{c.name}</b><p>{c.about}</p>{c.links && <small>{c.links}</small>}<div><button className="c-b" onClick={() => act(c.person, false)}>Turn down</button><button className="c-b pri" onClick={() => act(c.person, true)}><Check size={15} />Approve</button></div></li>)}</ul>}
   </Shell>
 }
 
@@ -169,6 +190,6 @@ export function Templates() {
   if (view === 'one' && t) return <One />
   if (view === 'creator') return <CreatorForm />
   if (view === 'publish') return <Publish />
-  if (view === 'admin' && me()) return <Admin />
+  if (view === 'page') return <Page />
   return <Feed />
 }

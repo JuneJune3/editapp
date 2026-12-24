@@ -4,7 +4,14 @@ import { SHAPES } from '../engine/raster'
 import { Btn, cx, drag, MenuHost, popup, type Item } from './bits'
 import { Dialogs, Home, Mark } from './Dialogs'
 import { Chooser, Mobile, setMode } from '../mobile/Mobile'
-import { AccountBtn, CloudUI, MatesBar, openPanel } from '../cloud/Cloud'
+import { AccountBtn, CloudUI, MatesBar, NetBadge, openPanel } from '../cloud/Cloud'
+import { openTeam, Team } from '../cloud/Team'
+import { useNet } from '../cloud/net'
+import { Account, openAccount } from '../account/Account'
+import { CallUI } from '../account/CallUI'
+import { Challenge, openChallenge } from '../community/Challenge'
+import { Inbox } from '../community/Inbox'
+import { openVersions, Versions } from './Versions'
 import { AIClips, openAIClips } from '../ai/AI'
 import { openTools, Tools as AITools } from '../ai/Tools'
 import { FillSlots, openTemplates, shareAsTemplate, Templates } from '../templates/Templates'
@@ -37,12 +44,13 @@ const layerItems = (on = has()): Item[] => { const l = selected()[0]; return [
 setLayerMenu(on => [...layerItems(on), '-', { label: 'New', sub: newItems() }])
 const newItems = (): Item[] => [{ label: 'Text', key: 'Ctrl+T', run: () => { newLayer('text'); setTimeout(() => (document.getElementById('textbox') as HTMLTextAreaElement)?.select(), 60) } }, { label: 'Solid', key: 'Ctrl+Y', run: () => newLayer('solid') }, { label: 'Adjustment layer', key: 'Ctrl+Alt+Y', run: () => newLayer('adjust') }, { label: 'Null', run: () => newLayer('null') }, { label: 'Camera', run: () => newLayer('camera') }, { label: 'Shape', sub: SHAPES.filter(s => s !== 'Path').map(k => ({ label: k, run: () => newLayer('shape', { shape: { kind: k }, name: k }, k === 'Line' ? { strokeW: { v: 10 } } : {}) })) }]
 const MENUS: [string, () => Item[]][] = [
-  ['File', () => [{ label: 'Home', run: goHome }, { label: 'Open project…', key: 'Ctrl+O', run: () => openProject() }, '-', { label: 'Save', key: 'Ctrl+S', run: () => saveProject() }, { label: 'Save as…', key: 'Ctrl+Shift+S', run: () => saveProject(true) }, '-', { label: 'Import media…', key: 'Ctrl+I', run: () => importMedia() }, { label: 'Export video…', key: 'Ctrl+M', run: () => set({ dialog: 'export' }) }, '-', { label: 'Templates…', run: () => openTemplates() }, { label: 'Share as template…', run: shareAsTemplate }, '-', { label: 'Edit together…', run: () => openPanel('share') }, { label: 'Shared projects…', run: () => openPanel('rooms') }, '-', { label: 'Switch to Mobile style', run: () => setMode('mobile') }, desktop && '-', desktop && { label: 'Exit', run: () => desktop!.win('close') }]],
+  ['File', () => [{ label: 'Home', run: goHome }, { label: 'Open project…', key: 'Ctrl+O', run: () => openProject() }, '-', { label: 'Save', key: 'Ctrl+S', run: () => saveProject() }, { label: 'Save as…', key: 'Ctrl+Shift+S', run: () => saveProject(true) }, '-', { label: 'Import media…', key: 'Ctrl+I', run: () => importMedia() }, { label: 'Export video…', key: 'Ctrl+M', run: () => set({ dialog: 'export' }) }, '-', { label: 'Templates…', run: () => openTemplates() }, { label: 'Share as template…', off: !useNet.getState().on, run: shareAsTemplate }, { label: 'Weekly challenge…', off: !useNet.getState().on, run: openChallenge }, '-', { label: 'Version history…', run: openVersions }, { label: 'Settings…', key: 'Ctrl+,', run: () => openAccount('settings') }, { label: 'Switch to Mobile style', run: () => setMode('mobile') }, desktop && '-', desktop && { label: 'Exit', run: () => desktop!.win('close') }]],
   ['Edit', () => [{ label: `Undo ${get().past.at(-1)?.label ?? ''}`, key: 'Ctrl+Z', off: !get().past.length, run: undo }, { label: `Redo ${get().future[0]?.label ?? ''}`, key: 'Ctrl+Shift+Z', off: !get().future.length, run: redo }, '-', { label: 'Copy', key: 'Ctrl+C', off: !has() && !get().keys.length, run: copy }, { label: 'Paste', key: 'Ctrl+V', off: !get().clip, run: paste }, { label: 'Duplicate', key: 'Ctrl+D', off: !has(), run: duplicate }, { label: 'Delete', key: 'Del', off: !has(), run: deleteSel }, '-', { label: 'Select all layers', key: 'Ctrl+A', run: () => set({ sel: comp().layers.map(l => l.id) }) }]],
   ['Comp', () => [{ label: 'New comp…', key: 'Ctrl+N', run: () => set({ dialog: 'newcomp' }) }, { label: 'Comp settings…', key: 'Ctrl+K', run: () => set({ dialog: 'comp' }) }, '-', { label: 'Trim comp to work area', run: () => editComp('Trim comp', c => { const [a, b] = c.work; for (const l of c.layers) { l.start -= a; l.in -= a; l.out -= a } c.markers = c.markers.map(m => ({ ...m, t: m.t - a })).filter(m => m.t >= 0 && m.t < b - a); c.dur = b - a; c.work = [0, c.dur] }) }, { label: 'Fit comp to layers', off: !comp().layers.length, run: () => editComp('Fit comp', c => { const v = c.layers.filter(l => l.type !== 'adjust' && l.type !== 'camera'), e = Math.max(...(v.length ? v : c.layers).map(l => l.out)); c.dur = Math.max(.2, e); c.work = [0, c.dur] }) }]],
   ['Layer', () => [{ label: 'New', sub: newItems() }, '-', ...layerItems()]],
   ['Animate', () => [{ label: 'Easy ease', key: 'F9', off: !get().keys.length, run: () => easeKeys([.33, 0, .67, 1]) }, { label: 'Show animated properties', key: 'U', run: () => twirlTo('anim') }, { label: 'Graph editor', key: 'Shift+F3', check: get().graph, run: () => set(s => ({ graph: !s.graph })) }, '-', { label: 'Find beats in song', run: () => findBeats('beats') }, { label: 'Find hits in song', run: () => findBeats('hits') }, { label: 'Add marker', key: 'M', run: () => addMarker() }]],
   ['AI', () => [{ label: 'AI tools…', run: () => openTools() }, '-', { label: 'Find clips…', run: openAIClips }, { label: 'Auto captions…', run: () => openTools('captions') }, { label: 'Cut to the beat…', run: () => openTools('beat') }, { label: 'Remove background…', run: () => openTools('cutout') }, { label: 'Text behind subject…', run: () => openTools('cutout') }, '-', { label: 'Posting schedule…', run: openSchedule }, { label: 'Choose your AI…', run: () => openTools('settings') }]],
+  ['Together', () => [{ label: 'Share this project…', off: !useNet.getState().on, run: () => openPanel('share') }, { label: 'Join a project…', off: !useNet.getState().on, run: () => openPanel('join') }, { label: 'My lobbies…', off: !useNet.getState().on, run: () => openPanel('rooms') }, '-', { label: 'Chat', run: () => openTeam('chat') }, { label: 'Notes on the timeline', key: 'Shift+N', run: () => openTeam('notes') }, { label: 'Split the edit into parts', run: () => openTeam('parts') }, '-', { label: 'Friends…', run: () => openAccount('friends') }]],
   ['Help', () => [{ label: 'Keyboard shortcuts', key: 'F1', run: () => set({ dialog: 'keys' }) }, { label: 'About EditApp', run: () => set({ dialog: 'about' }) }]],
 ]
 function MenuBar() {
@@ -51,7 +59,7 @@ function MenuBar() {
   return <header className="top"><button className="logo" title="Home" onClick={() => !home && goHome()}><Mark s={18} /></button>
     {!home && <nav>{MENUS.map(([n, f]) => <button key={n} onClick={e => open(e, f)} onPointerEnter={e => { if (document.querySelector('.menu')) open(e as any, f) }}>{n}</button>)}</nav>}
     <span className="drag">{home ? 'EditApp' : `${name}${changed ? ' (not saved)' : ''}`}</span>
-    {!home && <MatesBar />}
+    {home ? <NetBadge /> : <MatesBar />}
     {!home && <><Btn title="Undo (Ctrl+Z)" disabled={!past} onClick={undo}><Undo2 size={15} /></Btn><Btn title="Redo (Ctrl+Shift+Z)" disabled={!fut} onClick={redo}><Redo2 size={15} /></Btn><button className="b2 pri" onClick={() => set({ dialog: 'export' })}>Export</button></>}
     <AccountBtn />
     {desktop && <span className="wc"><Btn title="Minimize" onClick={() => desktop!.win('min')}><Minus size={14} /></Btn><Btn title="Maximize" onClick={() => desktop!.win('max')}><Square size={11} /></Btn><Btn className="cls" title="Close" onClick={() => desktop!.win('close')}><X size={15} /></Btn></span>}</header>
@@ -62,13 +70,13 @@ function Tools() {
 }
 function keydown(e: KeyboardEvent) {
   const s = get(), el = e.target as HTMLElement, mob = s.mode === 'mobile'
-  if (s.view !== 'edit' || s.dialog || document.querySelector('.veil') || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && (el as HTMLInputElement).type !== 'range' && (el as HTMLInputElement).type !== 'checkbox') return
+  if (s.view !== 'edit' || s.dialog || document.querySelector('.veil,.c-veil') || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && (el as HTMLInputElement).type !== 'range' && (el as HTMLInputElement).type !== 'checkbox') return
   if (mob && !/^(Space|KeyZ|KeyS|KeyC|KeyV|KeyD|Delete|Backspace|Home|End|Page.*|Escape|KeyM)$/.test(e.code)) return
   const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey, sh = e.shiftKey, a = e.altKey, code = e.code
   const run = (f: () => unknown) => { e.preventDefault(); f() }
   if (code === 'Space') { e.preventDefault(); if (!e.repeat) { document.body.dataset.space = '1'; spaceUsed = false } return }
   if (c && k === 'z') return run(sh ? redo : undo); if (c && k === 'y' && !a) return run(() => newLayer('solid')); if (c && a && k === 'y') return run(() => newLayer('adjust'))
-  if (c && k === 's') return run(() => saveProject(sh)); if (c && k === 'o') return run(() => openProject()); if (c && k === 'i') return run(() => importMedia()); if (c && k === 'm') return run(() => mob ? useM.setState({ sheet: { n: 'export' } }) : set({ dialog: 'export' })); if (c && k === 'n') return run(() => set({ dialog: 'newcomp' })); if (c && k === 'k') return run(() => set({ dialog: 'comp' }))
+  if (c && k === ',') return run(() => openAccount('settings')); if (c && k === 's') return run(() => saveProject(sh)); if (c && k === 'o') return run(() => openProject()); if (c && k === 'i') return run(() => importMedia()); if (c && k === 'm') return run(() => mob ? useM.setState({ sheet: { n: 'export' } }) : set({ dialog: 'export' })); if (c && k === 'n') return run(() => set({ dialog: 'newcomp' })); if (c && k === 'k') return run(() => set({ dialog: 'comp' }))
   if (c && sh && k === 'd') return run(() => split()); if (c && k === 'd') return run(duplicate); if (c && sh && k === 'c') return run(precompose); if (c && k === 'c') return run(copy); if (c && k === 'x') return run(() => { copy(); deleteSel() }); if (c && k === 'v') return run(paste); if (c && k === 'a') return run(() => set({ sel: comp().layers.map(l => l.id) }))
   if (c && a && k === 'f') return run(() => fit(true)); if (c && k === 'f') return run(() => (document.getElementById('fxsearch') as HTMLInputElement)?.focus()); if (c && a && k === 't') return run(() => { const l = selected()[0]; if (l?.p.speed) toggleRemap(l.id) }); if (c && k === 't') return run(() => set({ tool: 'text' }))
   if (c && code === 'BracketRight') return run(() => nudgeOrder(-1)); if (c && code === 'BracketLeft') return run(() => nudgeOrder(1))
@@ -78,6 +86,7 @@ function keydown(e: KeyboardEvent) {
   if (k === 'escape') return run(() => set({ tool: 'select', keys: [], fx: null, mask: null }))
   if (k.startsWith('arrow')) { const d = (sh ? 10 : 1), x = k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0, y = k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0, t = s.time; return run(() => { for (const l of selected()) if (l.p.pos) { const v = l.p.pos, now = animated(v) ? null : v.v as number[]; if (now) editLayers('Nudge', [l.id], q => { q.p.pos = { v: [now[0] + x, now[1] + y, now[2] ?? 0] } }, 'nudge' + l.id); else void t } }) }
   if (c || a || mob) return
+  if (sh && k === 'n') return run(() => openTeam('notes'))
   const tool = ({ v: 'select', h: 'hand', z: 'zoom', w: 'rotate', y: 'anchor', q: 'shape', g: 'pen', c: 'camera' } as Record<string, Tool>)[k]; if (tool) return run(() => set({ tool }))
   const pr = ({ p: 'pos', s: 'scale', r: 'rot,rotX,rotY', t: 'opacity', a: 'anchor', l: 'volume' } as Record<string, string>)[k]; if (pr) return run(() => twirlTo('p:' + pr)); if (k === 'u') return run(() => twirlTo('anim'))
   if (k === 'j') return run(() => jump(-1)); if (k === 'k') return run(() => jump(1)); if (k === 'm') return run(() => addMarker())
@@ -86,8 +95,15 @@ function keydown(e: KeyboardEvent) {
 let spaceUsed = false
 function keyup(e: KeyboardEvent) { if (e.code === 'Space' && document.body.dataset.space) { delete document.body.dataset.space; if (!spaceUsed) preview.toggle() } }
 
+/** Everything that floats over the editor, the same in both layouts. */
+function Over() {
+  const toasts = useS(s => s.toasts)
+  return <><div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.text}{t.act && <button onClick={() => { set(s => ({ toasts: s.toasts.filter(x => x.id !== t.id) })); t.act!.run() }}>{t.act.label}</button>}</div>)}</div>
+    <Dialogs /><MenuHost /><Team /><AIClips /><Schedule /><AITools /><Challenge /><Inbox /><Versions /><Account /><Templates /><FillSlots /><CloudUI /><CallUI /></>
+}
+
 export function App() {
-  const mode = useS(s => s.mode), ready = useS(s => s.booted), view = useS(s => s.view), tab = useS(s => s.tab), busy = useS(s => s.busy), toasts = useS(s => s.toasts), [lay, setLay] = useState({ l: 330, r: 290, b: 330 }), first = useRef(true), [over, setOver] = useState(false)
+  const mode = useS(s => s.mode), ready = useS(s => s.booted), view = useS(s => s.view), tab = useS(s => s.tab), busy = useS(s => s.busy), [lay, setLay] = useState({ l: 330, r: 290, b: 330 }), first = useRef(true), [over, setOver] = useState(false)
   useEffect(() => { addEventListener('keydown', keydown); addEventListener('keyup', keyup); const pd = () => { if (document.body.dataset.space) spaceUsed = true }; addEventListener('pointerdown', pd, true); return () => { removeEventListener('keydown', keydown); removeEventListener('keyup', keyup); removeEventListener('pointerdown', pd, true) } }, [])
   useEffect(() => { void getData('layout', lay).then(v => setLay({ ...lay, ...v })); desktop?.onClose(async () => { if (await confirmLeave()) desktop!.reallyClose() }); desktop?.onOpen(p => void openProject(p)); const bu = (e: BeforeUnloadEvent) => { if (!desktop && dirty()) e.preventDefault() }; addEventListener('beforeunload', bu); return () => removeEventListener('beforeunload', bu) }, [])
   useEffect(() => { if (first.current) { first.current = false; return } void setData('layout', lay) }, [lay])
@@ -98,8 +114,7 @@ export function App() {
     {desktop && <header className="top"><Mark s={18} /><span className="drag">EditApp</span><span className="wc"><Btn title="Minimize" onClick={() => desktop!.win('min')}><Minus size={14} /></Btn><Btn title="Maximize" onClick={() => desktop!.win('max')}><Square size={11} /></Btn><Btn className="cls" title="Close" onClick={() => desktop!.win('close')}><X size={15} /></Btn></span></header>}
     {mode ? <Mobile /> : <Chooser />}
     {busy && <div className="busy" role="status"><i />{busy}</div>}
-    <div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.text}</div>)}</div>
-    <Dialogs /><MenuHost /><CloudUI /><AIClips /><Schedule /><AITools /><Templates /><FillSlots /></div>
+    <Over /></div>
   const size = (k: 'l' | 'r' | 'b', sg: number) => (e: React.PointerEvent) => { const s = lay[k]; drag(e, (dx, dy) => { const lim = k === 'b' ? innerHeight - 330 : innerWidth / 2.6; setLay(v => ({ ...v, [k]: Math.max(k === 'b' ? 160 : 230, Math.min(lim, s + sg * (k === 'b' ? dy : dx))) })) }, undefined, k === 'b' ? 'ns-resize' : 'ew-resize') }
   return <div className="app" onDragOver={e => { e.preventDefault(); if (e.dataTransfer.types.includes('Files') && view === 'edit') setOver(true) }} onDragLeave={e => { if (!e.relatedTarget) setOver(false) }} onDropCapture={() => setOver(false)} onDrop={e => { e.preventDefault(); if (view === 'edit' && e.dataTransfer.files.length) void importMedia([...e.dataTransfer.files]) }}>
     <MenuBar />
@@ -115,8 +130,7 @@ export function App() {
     </div>}
     {over && <div className="dropveil">Drop to import</div>}
     {busy && <div className="busy" role="status"><i />{busy}</div>}
-    <div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.text}{t.act && <button onClick={t.act.run}>{t.act.label}</button>}</div>)}</div>
-    <Dialogs /><MenuHost /><CloudUI /><AIClips /><Schedule /><AITools /><Templates /><FillSlots />
+    <Over />
   </div>
 }
 void placeAssets; void CopyI; void sourceTime

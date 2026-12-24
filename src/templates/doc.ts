@@ -4,7 +4,9 @@ import type { Asset, Layer, Project } from '../core/types'
 export function toTemplateDoc(p: Project, compId: string): { doc: Project; slots: number } {
   const need = new Set<string>(), walk = (id: string) => { if (need.has(id)) return; need.add(id); for (const l of p.comps[id].layers) if (l.comp && p.comps[l.comp]) walk(l.comp) }
   walk(compId)
-  const comps = Object.fromEntries([...need].map(id => [id, JSON.parse(JSON.stringify(p.comps[id]))]))
+  const comps: Project['comps'] = Object.fromEntries([...need].map(id => [id, JSON.parse(JSON.stringify(p.comps[id]))]))
+  // notes and parts are between the people who made it
+  for (const c of Object.values(comps)) { delete c.talk; delete c.parts }
   const used = new Set<string>(); for (const c of Object.values(comps)) for (const l of c.layers as Layer[]) if (l.asset) used.add(l.asset)
   // media goes in the order it first appears on the main comp's timeline, so slots read like the edit
   const order = [...used].sort((a, b) => first(p, compId, a) - first(p, compId, b))

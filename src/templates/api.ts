@@ -4,7 +4,10 @@ import { refit, toTemplateDoc } from './doc'
 export { refit, toTemplateDoc }
 import { exportMp4 } from '../engine/exporter'
 import { Renderer } from '../engine/renderer'
+import { online, plain } from '../cloud/net'
 import { me, supa } from '../cloud/supa'
+import { uid } from '../core/anim'
+import { keepTemplate, savedDoc } from './saved'
 import { refreshCredits } from '../ai/builtin'
 import { openNew } from '../ui/library'
 import { check, confirmLeave, usedFonts } from '../ui/persist'
@@ -19,13 +22,15 @@ import { comp, edit, get, importMedia, loadProject, set } from '../ui/store'
 export interface Template {
   id: string; creator: string; creator_name: string; name: string; about: string; tags: string[]
   thumb: string | null; preview: string | null; slots: number; w: number; h: number; dur: number; uses: number; created_at: string
+  /** set when it was made from someone else's template */
+  remix_of?: string | null; remix_name?: string | null; remix_by?: string | null; remixes?: number
 }
 export interface Creator { person: string; name: string; about: string; links: string; status: 'pending' | 'approved' | 'rejected'; created_at: string }
 export type Sort = 'trending' | 'new'
-const COLS = 'id,creator,creator_name,name,about,tags,thumb,preview,slots,w,h,dur,uses,created_at'
+const COLS = 'id,creator,creator_name,name,about,tags,thumb,preview,slots,w,h,dur,uses,created_at,remix_of,remix_name,remix_by,remixes'
 const BUCKET = 'templates'
 
-const err = (e: { message: string } | null) => { if (e) throw new Error(e.message) }
+const err = (e: { message: string } | null) => { if (e) throw plain(e) }
 
 export async function feed(sort: Sort, q = '', mine = false): Promise<Template[]> {
   let r = supa().from('templates').select(COLS).limit(60)
@@ -37,6 +42,8 @@ export async function feed(sort: Sort, q = '', mine = false): Promise<Template[]
   const { data, error } = await Promise.race([r, slow]); if (error) throw new Error(/fetch/i.test(error.message) ? 'Templates couldn’t load. Check your connection and try again.' : error.message)
   return (data ?? []) as Template[]
 }
+
+export async function oneTemplate(id: string): Promise<Template | null> { const { data, error } = await supa().from('templates').select(COLS).eq('id', id).maybeSingle(); err(error); return data as Template | null }
 
 /** Your own creator application, if you sent one. */
 export async function myCreator(): Promise<Creator | null> {
@@ -51,8 +58,6 @@ export async function applyCreator(name: string, about: string, links: string) {
   if (old?.status === 'rejected') { const { error } = await supa().from('creators').delete().eq('person', u.id); err(error) }
   const { error } = old?.status === 'pending' ? await supa().from('creators').update(row).eq('person', u.id) : await supa().from('creators').insert(row); err(error)
 }
-export async function isAdmin(): Promise<boolean> { if (!me()) return false; const { data } = await supa().rpc('is_admin'); return !!data }
-export async function pending(): Promise<Creator[]> { const { data, error } = await supa().rpc('pending_creators'); err(error); return (data ?? []) as Creator[] }
 export async function review(person: string, approve: boolean) { const { error } = await supa().rpc('review_creator', { p: person, approve }); err(error) }
 
 export async function removeTemplate(t: Template) {
@@ -75,15 +80,15 @@ export async function publish(name: string, about: string, tags: string[], on: (
   const cover = await still(s.project, c.id, Math.min(end / 2, 1.5))
   on('Uploading…')
   const st = supa().storage.from(BUCKET)
-  { const { error } = await st.upload(`${u.id}/${id}.mp4`, r.blob, { contentType: 'video/mp4', upsert: true }); err(error) }
-  { const { error } = await st.upload(`${u.id}/${id}.jpg`, cover, { contentType: 'image/jpeg', upsert: true }); err(error) }
+  { const { error } = await st.upload(`${u.id}/${id}.mp4`, r.blob, { contentType: 'video/mp4', upsert: false }); err(error) }
+  { const { error } = await st.upload(`${u.id}/${id}.jpg`, cover, { contentType: 'image/jpeg', upsert: false }); err(error) }
   const url = (p: string) => st.getPublicUrl(p).data.publicUrl
-  const { error } = await supa().from('templates').insert({ id, creator: u.id, creator_name: (await myCreator())?.name || u.name, name: name.trim().slice(0, 60) || c.name, about: about.trim().slice(0, 300), tags: tags.slice(0, 6), doc, thumb: url(`${u.id}/${id}.jpg`), preview: url(`${u.id}/${id}.mp4`), slots, w: c.w, h: c.h, dur: c.dur, uses: 0 })
+  const { error } = await supa().from('templates').insert({ id, creator: u.id, creator_name: (await myCreator())?.name || u.name, name: name.trim().slice(0, 60) || c.name, about: about.trim().slice(0, 300), tags: tags.slice(0, 6), doc, thumb: url(`${u.id}/${id}.jpg`), preview: url(`${u.id}/${id}.mp4`), slots, w: c.w, h: c.h, dur: c.dur, uses: 0, remix_of: s.project.from?.id ?? null })
   if (error) { await st.remove([`${u.id}/${id}.mp4`, `${u.id}/${id}.jpg`]).catch(() => {}); err(error) }
   return id
 }
 
-async function still(p: Project, compId: string, t: number): Promise<Blob> {
+export async function still(p: Project, compId: string, t: number): Promise<Blob> {
   const c = p.comps[compId], cv = new OffscreenCanvas(16, 16), r = new Renderer(cv, 1080)
   try {
     const k = Math.min(1, 540 / Math.max(c.w, c.h))
@@ -98,17 +103,24 @@ async function still(p: Project, compId: string, t: number): Promise<Blob> {
 export const useFill = create<{ open: boolean; slots: string[] }>(() => ({ open: false, slots: [] }))
 export const emptySlots = (p: Project) => Object.values(p.assets).filter(a => !a.path && a.bytes === 0).map(a => a.id)
 
-/** Use a template: counts the use (pays the creator), opens a copy, then asks for your media. */
-export async function useTemplate(t: Template) {
+/** The edit inside a template. Getting it counts as a use, which pays the creator (once per person). */
+async function docOf(t: Template): Promise<Project> {
+  const kept = await savedDoc(t.id); if (kept) return check(kept)
+  if (!online()) throw new Error('You’re offline. Save templates while you have a connection to use them any time.')
   if (!me()) throw new Error('Sign in to use templates. It’s free.')
-  if (!(await confirmLeave())) return
-  const { data, error } = await supa().rpc('use_template', { t: t.id }); err(error)
-  const p = check(JSON.parse(JSON.stringify(data)))
-  p.id = 'p' + Date.now().toString(36); p.name = t.name
-  desktop && get().mode !== 'mobile' ? loadProject(p, null) : openNew(p)
-  set({ time: 0 }); void usedFonts(); void refreshCredits().catch(() => {})
-  useFill.setState({ open: true, slots: Object.keys(p.assets) })
+  const { data, error } = await supa().rpc('use_template', { t: t.id }); err(error); void refreshCredits().catch(() => {})
+  return check(JSON.parse(JSON.stringify(data)))
 }
+/** Open a copy, then ask for your media. A remix skips that step and goes straight to the editor. */
+export async function useTemplate(t: Template, remix = false) {
+  if (!(await confirmLeave())) return
+  const p = await docOf(t)
+  p.id = uid('p'); p.name = remix ? `${t.name} remix` : t.name; p.from = { id: t.id, name: t.name, by: t.creator_name }
+  openNew(p); set({ time: 0 }); void usedFonts()
+  useFill.setState({ open: !remix, slots: Object.keys(p.assets) })
+}
+/** Keep a template on this device for when there's no connection. */
+export const saveForLater = async (t: Template) => keepTemplate(t, await docOf(t))
 
 /** Put your file into a slot: the new media takes the slot's place, size and timing. */
 export async function fillSlot(slot: string, f: File): Promise<void> {

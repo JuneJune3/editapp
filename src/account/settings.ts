@@ -1,0 +1,23 @@
+import { create } from 'zustand'
+import { getData, setData } from '../ui/platform'
+
+/** Choices that apply to the whole app on this device. */
+export interface Settings {
+  /** keep projects in the account, so they show up on every device */
+  sync: boolean
+  /** add the short "Made with EditApp" ending to exports */
+  ending: boolean
+  /** short sounds for messages and calls */
+  sounds: boolean
+  /** microphone for calls; empty means the usual one */
+  mic: string
+  /** what the export window starts on: short side in pixels, 0 for the project's own size */
+  res: number
+  /** Android: install new versions in the background */
+  updates: boolean
+}
+export const DEFAULTS: Settings = { sync: true, ending: false, sounds: true, mic: '', res: 1080, updates: true }
+export const useSettings = create<Settings & { ready: boolean }>(() => ({ ...DEFAULTS, ready: false }))
+export const setting = <K extends keyof Settings>(k: K) => useSettings.getState()[k]
+export async function loadSettings() { useSettings.setState({ ...DEFAULTS, ...(await getData<Partial<Settings>>('settings', {})), ready: true }) }
+export function change(v: Partial<Settings>) { useSettings.setState(v); const { ready, ...s } = useSettings.getState(); void ready; void setData('settings', s) }

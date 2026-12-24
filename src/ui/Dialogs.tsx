@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import { canEncodeVideo } from 'mediabunny'
-import { ArrowRight, Download, FolderOpen, History, Image as ImageIcon, LayoutTemplate, Scissors, Smartphone, Sparkles } from 'lucide-react'
+import { ArrowRight, Download, Ellipsis, FolderOpen, History, Image as ImageIcon, LayoutTemplate, Scissors, Smartphone, Sparkles, Trophy } from 'lucide-react'
 import { mkProject, mkComp } from '../core/factory'
 import type { Comp } from '../core/types'
 import { four } from '../engine/renderer'
 import { exportMp4, type ExportJob } from '../engine/exporter'
 import { presetFrom } from '../core/presets'
-import { Color, cx, Modal, Num, Pick } from './bits'
+import { Color, cx, Modal, Num, Pick, popup } from './bits'
 import { confirmLeave, leave, openProject, recover, recovery, savePresets, usedFonts, type Recent } from './persist'
 import { desktop, download, getData, safeName, setData } from './platform'
 import { preview } from './playback'
-import { list, openLib, openNew, type Item } from './library'
+import { openNew } from './library'
+import { copyShown, openShown, removeShown, renameShown, Thumb, useProjects, Where } from './Projects'
+import { installUpdate, useUpdate, VERSION } from './update'
 import { setMode } from '../mobile/Mobile'
 import { sampleProject } from './sample'
-import { comp, edit, editComp, fail, resizeComp, get, loadProject, openComp, selected, set, toast, useS } from './store'
+import { comp, edit, editComp, fail, resizeComp, get, openComp, selected, set, toast, useS } from './store'
 import { SharedHome } from '../cloud/Cloud'
+import type { Shown } from '../cloud/sync'
 import { startClipping } from '../ai/AI'
 import { openTemplates } from '../templates/Templates'
+import { useNet } from '../cloud/net'
+import { openChallenge } from '../community/Challenge'
 import { exportStill, startPhoto, type StillKind } from './photo'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', 'Portrait photo', 3, 4], ['2:3', 'Pinterest', 2, 3], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['3:2', 'Photo', 3, 2], ['21:9', 'Cinema', 21, 9]]
@@ -39,20 +44,24 @@ function CompForm({ v, on, noDur }: { v: Cfg; on: (c: Cfg) => void; noDur?: bool
 const DEF: Cfg = { name: '', w: 1080, h: 1920, fps: 30, dur: 15, bg: [0, 0, 0], shutter: 180 }
 
 export function Home() {
-  const [v, setV] = useState<Cfg>(DEF), [recent, setRecent] = useState<Recent[]>([]), [lib, setLib] = useState<Item[]>([]), [rec, setRec] = useState<Awaited<ReturnType<typeof recovery>>>(null), [upd, setUpd] = useState<string | null>(null)
-  useEffect(() => { void list().then(setLib); void getData<Recent[]>('recent', []).then(setRecent); void recovery().then(setRec); void desktop?.update().then(setUpd); void getData<Cfg>('lastcomp', DEF).then(c => setV({ ...DEF, ...c, name: '' })) }, [])
-  const go = () => { const { name, ...c } = v; void setData('lastcomp', v); const p = mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }); desktop ? loadProject(p, null) : openNew(p) }
+  const [v, setV] = useState<Cfg>(DEF), [recent, setRecent] = useState<Recent[]>([]), [rec, setRec] = useState<Awaited<ReturnType<typeof recovery>>>(null), upd = useUpdate(), on = useNet(s => s.on), lib = useProjects() ?? [], [all, setAll] = useState(false), [gone, setGone] = useState<Shown | null>(null), [name, setName] = useState<{ id: string; v: string } | null>(null)
+  useEffect(() => { void getData<Recent[]>('recent', []).then(setRecent); void recovery().then(setRec); void getData<Cfg>('lastcomp', DEF).then(c => setV({ ...DEF, ...c, name: '' })) }, [])
+  const go = () => { const { name, ...c } = v; void setData('lastcomp', v); const p = mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }); openNew(p) }
   return <main className="home">
     <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
-      <div className="ctas"><button className="clipcta" onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={() => void startPhoto()}><ImageIcon size={18} />Edit a photo</button></div>
-      <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { loadProject(sampleProject(), null); void usedFonts() }}><Sparkles size={16} />Explore the example</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
+      <div className="ctas"><button className="clipcta" disabled={!on} onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={() => void startPhoto()}><ImageIcon size={18} />Edit a photo</button><button className="photocta" disabled={!on} onClick={openChallenge}><Trophy size={18} />Weekly challenge</button></div>
+      <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { openNew(sampleProject()); void usedFonts() }}><Sparkles size={16} />Explore the example</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
       <SharedHome />
-      {upd && <div className="rec upd"><Download size={16} /><div><b>Version {upd} is out</b><span>You have {desktop?.version}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => desktop?.link('releases')}>Get it</button></div>}
+      {desktop && upd.state === 'new' && <div className="rec upd"><Download size={16} /><div><b>Version {upd.version} is out</b><span>You have {VERSION}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => void installUpdate()}>Get it</button></div>}
       {rec && <div className="rec"><History size={16} /><div><b>Unsaved work from {new Date(rec.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</b><span>“{rec.project.name}” wasn’t saved before the app closed.</span></div><button className="b2 pri" onClick={() => { try { recover(rec) } catch (e) { fail(e) } }}>Restore</button><button className="b2" onClick={() => { void setData('recovery', null); setRec(null) }}>Discard</button></div>}
-      {lib.length > 0 && <div className="recent"><h2>On this device</h2>{lib.slice(0, 8).map(i => <button key={i.id} onClick={() => openLib(i.id).then(() => usedFonts()).catch(fail)}><b>{i.name}</b><span>{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></button>)}</div>}
-      {recent.length > 0 && <div className="recent"><h2>Recent</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
+      {lib.length > 0 && <div className="recent"><h2>Your projects</h2><ul className="pj">{(all ? lib : lib.slice(0, 7)).map(i => <li key={i.id}>{name?.id === i.id ? <form className="pj-n" onSubmit={e => { e.preventDefault(); const n = name.v.trim().slice(0, 80); setName(null); if (n) void renameShown(i, n) }}><input autoFocus value={name.v} aria-label="Project name" onFocus={e => e.target.select()} onChange={e => setName({ id: i.id, v: e.target.value })} onBlur={() => setName(null)} onKeyDown={e => { if (e.key === 'Escape') setName(null) }} /></form>
+        : <><button className="o" onClick={() => void openShown(i)}><i><Thumb i={i} size={20} /></i><div><b>{i.name}</b><span>{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></div><Where i={i} /></button>
+          <button className="m" aria-label={`Options for ${i.name}`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => setName({ id: i.id, v: i.name }) }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, '-', { label: 'Delete', run: () => setGone(i) }], r.right - 160, r.bottom + 2, 160) }}><Ellipsis size={17} /></button></>}</li>)}</ul>
+        {lib.length > 7 && <button className="more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lib.length}`}</button>}</div>}
+      {recent.length > 0 && <div className="recent"><h2>Project files</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
     </div>
     <form className="new" onSubmit={e => { e.preventDefault(); go() }}><h2>New project</h2><CompForm v={v} on={setV} noDur /><button className="big" type="submit">Create<ArrowRight size={16} /></button></form>
+    {gone && <Modal title={`Delete “${gone.name}”?`} close={() => setGone(null)} foot={<><button className="b2" onClick={() => setGone(null)}>Cancel</button><button className="b2 pri" onClick={() => { void removeShown(gone); setGone(null) }}>Delete</button></>}><p>{gone.where === 'here' ? 'This can’t be undone.' : 'It goes from all your devices. You can bring the edit back for 30 days from Settings.'}</p></Modal>}
   </main>
 }
 export const Mark = ({ s = 20 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff6b45" /><path d="M7 21.5C12 21.5 12.5 10.5 17 10.5S21 21.5 25 21.5" fill="none" stroke="#17110f" strokeWidth="3" strokeLinecap="round" /><rect x="14.4" y="7.9" width="5.2" height="5.2" rx="1" transform="rotate(45 17 10.5)" fill="#fff" /></svg>
@@ -111,7 +120,7 @@ export function Dialogs() {
   if (d === 'export') return comp().photo ? <PhotoExportDialog /> : <ExportDialog />
   if (d === 'savepreset') return <SavePreset />
   if (d === 'keys') return <Modal wide title="Keyboard shortcuts" close={close}><div className="keys">{KEYS.map(([n, l]) => <section key={n}><h3>{n}</h3>{l.map(([k, t]) => <p key={k}><kbd>{k}</kbd><span>{t}</span></p>)}</section>)}</div></Modal>
-  if (d === 'about') return <Modal title="About EditApp" close={close} foot={<><button className="b2" onClick={() => desktop?.link('repo')}>Source code</button><button className="b2 pri" onClick={close}>Close</button></>}><div className="about"><Mark s={48} /><p><b>EditApp {desktop?.version ?? 'web build'}</b><br />A free layer-based video editor. No watermark, and no account unless you edit with other people.{off && <><br /><span id="offstate">{off === 'ready' ? 'Kept on this device, so it opens without a connection.' : 'This browser won’t keep a copy, so it needs a connection to open.'}</span></>}</p></div></Modal>
+  if (d === 'about') return <Modal title="About EditApp" close={close} foot={<><button className="b2" onClick={() => desktop?.link('repo')}>Source code</button><button className="b2 pri" onClick={close}>Close</button></>}><div className="about"><Mark s={48} /><p><b>EditApp {VERSION}{desktop ? '' : ', web'}</b><br />A free video editor. No watermark, and no account needed to edit.{off && <><br /><span id="offstate">{off === 'ready' ? 'Kept on this device, so it opens without a connection.' : 'This browser won’t keep a copy, so it needs a connection to open.'}</span></>}</p></div></Modal>
   return null
 }
 function SavePreset() {

@@ -9,6 +9,8 @@ import { cx, drag } from '../ui/bits'
 import { preview } from '../ui/playback'
 import { clampIn, clampOut, comp, editComp, editLayers, get, set, snapT, useS } from '../ui/store'
 import { BarArt } from '../ui/Timeline'
+import { MateHeads } from '../cloud/Cloud'
+import { TeamMarks } from '../cloud/Team'
 import { keyHere, kindOf, label, lanes, mains, open, orderMain, pick, poseKeys, useM, type Kind } from './ops'
 
 const ICON: Record<Kind, any> = { main: ImageIcon, overlay: ImageIcon, text: Type, fx: Sparkles, audio: Music2 }, H = { main: 54, lane: 30 }
@@ -73,7 +75,8 @@ export function Track({ solo }: { solo?: boolean }) {
   const allOff = ms.length > 0 && ms.every(l => !l.audio)
   return <div className={cx('m-tlw', solo && 'solo')}><div className={cx('m-tl', playing && 'rolling')} ref={box} onScroll={onScroll} onClick={tap}>
     <div className="m-in" style={{ width: len + pad * 2, paddingLeft: pad }}>
-      <div className="m-ruler" style={{ marginLeft: -pad, width: len + pad * 2 }}>{ticks.map(t => <span key={t} style={{ left: pad + t * pps }}>{fmt(t)}</span>)}{c.markers.map((m, i) => m.t * pps > vis[0] && m.t * pps < vis[1] && <i key={i} className={m.kind} style={{ left: pad + m.t * pps }} />)}</div>
+      <div className="m-ruler" style={{ marginLeft: -pad, width: len + pad * 2 }}>{ticks.map(t => <span key={t} style={{ left: pad + t * pps }}>{fmt(t)}</span>)}{c.markers.map((m, i) => m.t * pps > vis[0] && m.t * pps < vis[1] && <i key={i} className={m.kind} style={{ left: pad + m.t * pps }} />)}<TeamMarks c={c} x={t => pad + t * pps} w={len + pad * 2} /></div>
+      <MateHeads xOf={t => pad + t * pps} />
       {solo ? one && <div className="m-row" style={{ height: one.main ? H.main : H.lane + 6 }}>{clip(one, one.main ? H.main : H.lane + 6)}</div> : <>
         <div className="m-row main" style={{ height: H.main }}>
           {ms.length > 0 && <button className="m-mute" style={{ left: -74 }} onClick={e => { e.stopPropagation(); editComp('Mute clips', k => { for (const l of k.layers) if (l.main) l.audio = allOff && !!get().project.assets[l.asset ?? '']?.hasAudio }) }}>{allOff ? <VolumeX size={16} /> : <Volume2 size={16} />}<small>{allOff ? 'Unmute clips' : 'Mute clips'}</small></button>}

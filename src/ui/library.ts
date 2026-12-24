@@ -4,9 +4,16 @@ import { io } from '../engine/media'
 import { preview } from './playback'
 import { desktop, getData, idb, setData } from './platform'
 import { fail, get, loadProject, set, toast, useS } from './store'
+import { forgetVersions } from './versions'
 
 /** Projects kept inside the app and saved as you work. Both layouts share them. */
-export interface Item { id: string; name: string; at: number; dur: number; w: number; h: number; thumb?: string }
+export interface Item {
+  id: string; name: string; at: number; dur: number; w: number; h: number; thumb?: string
+  /** set while the project is shared: the lobby it belongs to */
+  room?: { id: string; name: string; code: string; owner: string }
+  /** the copy in the person's account this one matches: which version, and what it looked like */
+  sync?: { who: string; rev: number; mark: string }
+}
 let changed = new Set<() => void>()
 export const onLibrary = (f: () => void) => { changed.add(f); return () => { changed.delete(f) } }
 const ping = () => changed.forEach(f => f())
@@ -16,30 +23,46 @@ let chain: Promise<unknown> = Promise.resolve()
 const index = (f: (l: Item[]) => Item[]) => { const r = chain.then(async () => { await setData('library', f(await getData<Item[]>('library', []))); ping() }); chain = r.catch(() => {}); return r }
 
 export async function putMedia(id: string, b: Blob) { if (!desktop) await idb('media', 'readwrite', s => s.put(b, id)) }
-async function pullMedia(p: Project) { if (desktop) return; for (const id of Object.keys(p.assets)) if (!io.blobs.has(id)) { const b = await idb<Blob | undefined>('media', 'readonly', s => s.get(id)).catch(() => undefined); if (b) io.blobs.set(id, b) } }
+/** Load the clips this device keeps for a project (web and phone; the desktop reads files where they are). */
+export async function getMedia(p: Project) { if (desktop) return; for (const id of Object.keys(p.assets)) if (!io.blobs.has(id)) { const b = await idb<Blob | undefined>('media', 'readonly', s => s.get(id)).catch(() => undefined); if (b) io.blobs.set(id, b) } }
 
-async function shot(): Promise<string | undefined> {
+export async function shot(size = 240): Promise<string | undefined> {
   const v = preview.view; if (!v || v.width < 2) return
-  const k = 240 / Math.max(v.width, v.height), c = document.createElement('canvas'); c.width = Math.max(1, v.width * k); c.height = Math.max(1, v.height * k)
+  const k = size / Math.max(v.width, v.height), c = document.createElement('canvas'); c.width = Math.max(1, v.width * k); c.height = Math.max(1, v.height * k)
   const x = c.getContext('2d')!; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .7)
 }
 export async function saveLib(p = get().project) {
   const id = get().lib; if (!id) return
   const c = p.comps[p.order[0]], thumb = await shot().catch(() => undefined)
   await setData('proj-' + id, p)
-  await index(l => { const old = l.find(x => x.id === id); return [{ id, name: p.name, at: Date.now(), dur: c.dur, w: c.w, h: c.h, thumb: thumb ?? old?.thumb }, ...l.filter(x => x.id !== id)] })
+  await index(l => { const old = l.find(x => x.id === id); return [{ ...old, id, name: p.name, at: Date.now(), dur: c.dur, w: c.w, h: c.h, thumb: thumb ?? old?.thumb }, ...l.filter(x => x.id !== id)] })
   if (get().lib === id && get().project === p) set({ saved: p })
+  hooks.saved?.(id)
 }
+export const patchItem = (id: string, v: Partial<Item>) => index(l => l.map(x => x.id === id ? { ...x, ...v } : x))
+/** Store a project that came from somewhere else, without opening it. */
+export async function putItem(p: Project, v: Partial<Item>) {
+  await setData('proj-' + p.id, p); const c = p.comps[p.order[0]]
+  await index(l => [{ id: p.id, name: p.name, at: Date.now(), dur: c.dur, w: c.w, h: c.h, ...l.find(x => x.id === p.id), ...v }, ...l.filter(x => x.id !== p.id)])
+}
+/** Told about every save and delete, so the account copy can follow. */
+export const hooks: { saved: ((id: string) => void) | null; gone: ((i: Item) => void) | null } = { saved: null, gone: null }
+/** Remember (or forget) that a project is shared. */
+export const linkLib = (id: string, room: Item['room'] | null) => index(l => l.map(x => x.id === id ? { ...x, room: room ?? undefined } : x))
 /** Start keeping a project in the library. */
 export function openNew(p: Project) { loadProject(p, null); set({ lib: p.id }); void saveLib(p); if (!desktop) void navigator.storage?.persist?.().catch(() => {}) }
 export async function openLib(id: string) {
   const p = await getData<Project | null>('proj-' + id, null); if (!p?.comps) return toast('That project can’t be opened', true)
-  await pullMedia(p); loadProject(p, null); set({ lib: id }); return true
+  await getMedia(p); loadProject(p, null); set({ lib: id })
+  const it = (await list()).find(x => x.id === id); if (it?.room) void import('../cloud/room').then(r => r.resume(it.room!)).catch(console.warn)
+  return true
 }
-export const rename = async (id: string, name: string) => { const p = await getData<Project | null>('proj-' + id, null); if (p) { p.name = name; await setData('proj-' + id, p); await index(l => l.map(x => x.id === id ? { ...x, name } : x)) } }
-export async function duplicate(id: string) { const p = await getData<Project | null>('proj-' + id, null); if (!p) return; const n = uid('p'); p.id = n; p.name += ' copy'; await setData('proj-' + n, p); await index(l => { const o = l.find(x => x.id === id)!; return [{ ...o, id: n, name: p.name, at: Date.now() }, ...l] }) }
-export async function remove(id: string) {
-  await setData('proj-' + id, null); await index(l => l.filter(x => x.id !== id))
+export const rename = async (id: string, name: string) => { const p = await getData<Project | null>('proj-' + id, null); if (p) { p.name = name; await setData('proj-' + id, p); await index(l => l.map(x => x.id === id ? { ...x, name } : x)); hooks.saved?.(id) } }
+export async function duplicate(id: string) { const p = await getData<Project | null>('proj-' + id, null); if (!p) return; const n = uid('p'); p.id = n; p.name += ' copy'; await setData('proj-' + n, p); await index(l => { const o = l.find(x => x.id === id)!; return [{ ...o, id: n, name: p.name, at: Date.now(), room: undefined, sync: undefined }, ...l] }); hooks.saved?.(n) }
+export async function remove(id: string, everywhere = true) {
+  const it = (await list()).find(x => x.id === id)
+  await setData('proj-' + id, null); await index(l => l.filter(x => x.id !== id)); void forgetVersions(id)
+  if (it && everywhere) hooks.gone?.(it)
   if (desktop) return
   const used = new Set<string>(); for (const i of await list()) { const p = await getData<Project | null>('proj-' + i.id, null); for (const a of Object.keys(p?.assets ?? {})) used.add(a) }
   const rec = await getData<{ project: Project } | null>('recovery', null); for (const a of Object.keys(rec?.project?.assets ?? {})) used.add(a)

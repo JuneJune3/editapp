@@ -1,20 +1,32 @@
 import { create } from 'zustand'
-import type { Patch } from 'immer'
+import { produce } from 'immer'
+import { produceWithPatches, type Patch } from 'immer'
 import type { Project } from '../core/types'
-import { fail, get, loadProject, set as setS, takeEdit, toast, useS, watchEdits } from '../ui/store'
+import { uid } from '../core/anim'
+import { desktop, getData, isIOS, isNative, setData } from '../ui/platform'
+import { get, loadProject, set as setS, takeEdit, takeOps, toast, useS, watchEdits, fail } from '../ui/store'
+import { getMedia, linkLib, saveLib, type Item } from '../ui/library'
+import { bare, bareOps, dress } from './bare'
+import { keepVersion } from '../ui/versions'
+import { applyOps, Clock, diff, pathKey, pieces, print, squash, type Op } from './ops'
+import { plain, useNet, whenBack } from './net'
 import { me, MAX_PEOPLE, supa, useAcc } from './supa'
 
-export interface Mate { id: string; name: string; avatar?: string | null; color: string; t?: number; comp?: string; x?: number; y?: number; at: number }
+/** Someone else in the project. The same person on a phone and a computer counts as two. */
+export interface Mate { id: string; person: string; name: string; device: string; color: string; v: number; voice?: boolean; t?: number; comp?: string; x?: number; y?: number; at: number }
 export interface Note { id: number; person: string; body: string; at: string }
 export interface Shared { id: string; name: string; code: string; owner: string; saved_at: string; people: number }
+export interface Link { id: string; name: string; code: string; owner: string }
 
 interface R {
   id: string | null; name: string; code: string; owner: string
-  state: 'off' | 'joining' | 'on' | 'lost'
-  mates: Mate[]; notes: Note[]; unread: number; chatOpen: boolean
-  names: Record<string, { name: string; avatar?: string | null }>
+  /** offline: the project is open and your changes are being kept, but nobody else is getting them yet */
+  state: 'off' | 'joining' | 'on' | 'offline'
+  mates: Mate[]; notes: Note[]; unread: number; chatOpen: boolean; kept: number
+  names: Record<string, { name: string }>
 }
-export const useRoom = create<R>(() => ({ id: null, name: '', code: '', owner: '', state: 'off', mates: [], notes: [], unread: 0, chatOpen: false, names: {} }))
+const EMPTY = { id: null, name: '', code: '', owner: '', state: 'off' as const, mates: [], notes: [], unread: 0, chatOpen: false, kept: 0, names: {} }
+export const useRoom = create<R>(() => ({ ...EMPTY }))
 
 /** A steady colour per person, so the same editor is the same colour for everyone. */
 export function colorOf(id: string) {
@@ -22,159 +34,325 @@ export function colorOf(id: string) {
   return `hsl(${h % 360} 80% 62%)`
 }
 export const inRoom = () => useRoom.getState().state === 'on'
+export const hasRoom = () => useRoom.getState().state !== 'off'
+/** This window. Being signed in on two devices at once is normal, so people aren't told apart by account. */
+export const here = uid('d')
+export const DEVICE = desktop ? 'Windows' : isNative ? 'Android' : isIOS ? 'iPhone' : /Android/i.test(navigator.userAgent) ? 'Android' : /Mac/i.test(navigator.userAgent) ? 'Mac' : /Windows/i.test(navigator.userAgent) ? 'Windows' : 'Linux'
+const V = 2   // how changes are written; version 0.2 apps don't send this
 
 type Chan = ReturnType<ReturnType<typeof supa>['channel']>
-let chan: Chan | null = null, saveTimer: ReturnType<typeof setTimeout> | undefined, sending = false, dirty = false
+let link: Link | null = null, chan: Chan | null = null, ready = false
+let clock = new Clock(here)
+let pend: Op[] = [], flushTimer: ReturnType<typeof setTimeout> | undefined   // changes from the last few moments
+let out: Op[] = []                       // changes the saved copy doesn't have yet
+let rev = 0                              // the saved copy we last saw
+let away: { base: Project; from: number; at: number } | null = null   // set while disconnected
+let hold: { ops: Op[]; n: number; from: string }[] | null = null       // others' changes that arrive while we're catching up
+let saveTimer: ReturnType<typeof setTimeout> | undefined, saving: Promise<void> | null = null
+let tries = 0, retry: ReturnType<typeof setTimeout> | undefined, lastEdit = 0
 
-// ---- the project itself -------------------------------------------------
-/** Changes go out as they happen; the copy on the server is written a moment later. */
-function wire() {
-  watchEdits((patches, label) => {
-    if (!chan || !inRoom()) return
-    void chan.send({ type: 'broadcast', event: 'edit', payload: { from: me()?.id, patches, label } })
+const cast = (event: string, payload: Record<string, unknown>) => { if (chan && ready) void chan.send({ type: 'broadcast', event, payload: { from: here, by: me()?.id, ...payload } }) }
+
+// ---- sending ----------------------------------------------------------------------------------
+/** Every change made here: kept until it's safely saved, and sent on right away if we're connected. */
+function made(raw: Op[], was: Project) {
+  const ops = bareOps(raw), before = bare(was)
+  if (!link || !ops.length) return
+  lastEdit = Date.now(); out.push(...ops); if (out.length > 400) out = squash(out)
+  const s = useRoom.getState().state
+  if (s === 'on') {
+    // someone on version 0.2 needs each change spelled out the old way, one at a time
+    if (useRoom.getState().mates.some(m => m.v < 2)) { flush(); const [, patches] = produceWithPatches(before, d => { applyOps(d as Project, ops) }) as unknown as [Project, Patch[]]; const n = clock.mine(ops); cast('edit', { n, ops, patches, label: '' }) }
+    else { pend.push(...ops); flushTimer ??= setTimeout(flush, 70) }
     queueSave()
-  })
+  } else { useRoom.setState({ kept: squash(out).length }); keepOnDevice() }
 }
-function queueSave() {
-  dirty = true
+function flush() {
+  clearTimeout(flushTimer); flushTimer = undefined
+  if (!pend.length) return
+  const ops = squash(pend); pend = []
+  if (!ready) return
+  for (const p of pieces(ops)) {
+    const n = clock.mine(p)
+    if (JSON.stringify(p).length > 200_000) void saveNow().then(() => cast('saved', { rev, pull: true }))   // too big for one message: they fetch it instead
+    else cast('edit', { n, ops: p })
+  }
+}
+function queueSave(ms = 1500) { clearTimeout(saveTimer); saveTimer = setTimeout(() => void saveNow().catch(() => {}), ms) }
+/** Write the whole project to the shared copy. */
+function saveNow(): Promise<void> {
+  if (saving) return saving.then(() => out.length ? saveNow() : undefined)
+  const l = link; if (!l || !ready || !out.length) return Promise.resolve()
   clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => void saveDoc(), 1500)
-}
-async function saveDoc() {
-  const r = useRoom.getState(); if (!r.id || !dirty || sending) return
-  sending = true; dirty = false
-  try {
-    const p = get().project
-    const { error } = await supa().from('rooms').update({ doc: p as unknown as object, name: p.name, saved_at: new Date().toISOString() }).eq('id', r.id)
+  const n = out.length, p = bare(get().project)
+  saving = (async () => {
+    const { data, error } = await supa().from('rooms').update({ doc: p as unknown as object, name: p.name.slice(0, 200), saved_at: new Date().toISOString() }).eq('id', l.id).select('rev').maybeSingle()
     if (error) throw error
-  } catch (e) { dirty = true; console.warn(e) } finally { sending = false }
+    if (link !== l) return
+    if (!data) return closed()
+    out = out.slice(n); rev = Number(data.rev)
+  })().catch(e => { console.warn(e); queueSave(4000) }).finally(() => { saving = null })
+  return saving
 }
 
-// ---- joining and leaving ------------------------------------------------
-async function connect(id: string, row: { name: string; code: string; owner: string }) {
-  await leaveRoom(false)
-  useRoom.setState({ id, name: row.name, code: row.code, owner: row.owner, state: 'joining', mates: [], notes: [], unread: 0 })
-  const s = supa(), who = me()
-  if (!who) throw new Error('Sign in first.')
-  const c = s.channel('room:' + id, { config: { presence: { key: who.id }, broadcast: { self: false } } })
-  chan = c
-  c.on('broadcast', { event: 'edit' }, ({ payload }) => { if (payload?.from !== who.id) takeEdit(payload.patches as Patch[]) })
+// ---- receiving --------------------------------------------------------------------------------
+function got(ops: Op[], n: number, from: string) {
+  if (hold) { hold.push({ ops, n, from }); return }
+  const ok = clock.theirs(ops, n, from)
+  // someone clearing out a lot is worth being able to go back on
+  if (ok.filter(q => q.o === 'del' && String(q.p[q.p.length - 1])[0] === '#').length >= 3) void keepVersion(`Before ${nameOf(useRoom.getState().mates.find(m => m.id === from)?.person ?? '')} deleted things`)
+  takeOps(ok); lastEdit = Date.now()
+}
+async function fetchRoom(id: string) {
+  const { data, error } = await supa().from('rooms').select('id, name, code, owner, doc, rev, saved_at').eq('id', id).maybeSingle()
+  if (error) throw plain(error)
+  return data as { id: string; name: string; code: string; owner: string; doc: Project; rev: number; saved_at: string } | null
+}
+const inside = (a: string, b: string) => a === b || a.startsWith(b + '/') || b.startsWith(a + '/')
+
+/**
+ * Bring this copy and the shared one together. Whatever was changed here while disconnected is put on
+ * top of what the others did. When both changed the very same thing, the newer one is used and the
+ * other is kept in version history, so nobody's work disappears.
+ */
+async function catchUp() {
+  const l = link; if (!l) return
+  const row = await fetchRoom(l.id)
+  if (link !== l) return
+  if (!row) return closed()
+  let mine = squash(out), lost = false
+  if (away) {
+    const early = new Set(out.slice(0, away.from).map(pathKey)), theirs = diff(away.base, row.doc).filter(q => q.o !== 'sort' && !early.has(pathKey(q))), keys = theirs.map(pathKey)
+    const clash = squash(out.slice(away.from)).filter(q => q.o !== 'sort' && keys.some(k => inside(pathKey(q), k)))
+    if (clash.length) {
+      lost = true
+      const theirsNewer = +new Date(row.saved_at) > away.at, bad = new Set(clash.map(pathKey))
+      await keepVersion(theirsNewer ? 'Your version from while you were offline' : 'What the others had while you were offline', theirsNewer ? get().project : dress(row.doc, get().project))
+      if (theirsNewer) mine = mine.filter(q => !bad.has(pathKey(q)))
+      toast(theirsNewer ? 'You’re back. Someone changed the same things more recently, so theirs is showing. Yours is in Version history.' : 'You’re back. Someone changed the same things, but yours is newer. Theirs is in Version history.')
+    }
+  }
+  const whole = mine.length ? produce(row.doc, d => { applyOps(d, mine) }) : row.doc
+  takeOps(diff(bare(get().project), bare(whole)))
+  rev = Number(row.rev); out = mine
+  useRoom.setState({ name: row.name, code: row.code, owner: row.owner }); link = { ...l, name: row.name, code: row.code, owner: row.owner }
+  if (away && mine.length && !lost) toast('You’re back online. Your changes were sent.')
+  away = null; useRoom.setState({ kept: 0 }); void setData('room-' + l.id, null)
+}
+/** Two copies drifted apart (a message got lost): fetch the saved one and line up with it. */
+async function pull() { try { hold ??= []; await catchUp() } catch (e) { console.warn(e) } finally { letGo() } }
+function letGo() { const h = hold; hold = null; for (const x of h ?? []) got(x.ops, x.n, x.from) }
+
+// ---- the connection ---------------------------------------------------------------------------
+let greeted: (() => void) | null = null
+function card() { const w = me(); return { person: w?.id, name: w?.name, avatar: null, device: DEVICE, v: V, voice: voice || undefined, t: get().time, comp: get().comp } }
+let voice = false
+/** Show the others who is in the voice call. */
+export function showVoice(on: boolean) { voice = on; if (chan && ready) void chan.track(card()) }
+
+function connect() {
+  const l = link, who = me(); clearTimeout(retry)
+  if (!l || !who || chan) return
+  if (!useNet.getState().on) return lost()
+  const c = supa().channel('room:' + l.id, { config: { presence: { key: here }, broadcast: { self: false } } }); chan = c; ready = false
+  const mine = (f: (p: any) => void) => ({ payload }: any) => { if (chan === c && payload?.from !== here) f(payload) }
+  c.on('broadcast', { event: 'edit' }, mine(p => { if (p.ops) got(p.ops, p.n, p.from); else if (p.patches && !hold) takeEdit(p.patches as Patch[]) }))
+  // someone arrived: make sure the saved copy has everything before they read it
+  c.on('broadcast', { event: 'hello' }, mine(() => { flush(); void saveNow().then(() => cast('saved', { rev })) }))
+  c.on('broadcast', { event: 'saved' }, mine(p => { greeted?.(); if (p.pull && !hold) void pull() }))
+  c.on('broadcast', { event: 'check' }, mine(p => { if (!hold && !out.length && !pend.length && Date.now() - lastEdit > 2500 && p.print !== print(bare(get().project))) { console.warn('copies drifted apart, lining up again'); cast('hello', {}); setTimeout(() => void pull(), 700) } }))
+  c.on('broadcast', { event: 'at' }, mine(p => useRoom.setState(s => ({ mates: s.mates.map(m => m.id === p.from ? { ...m, t: p.t, comp: p.comp, x: p.x, y: p.y, at: Date.now() } : m) }))))
+  c.on('broadcast', { event: 'closed' }, mine(() => closed()))
   c.on('presence', { event: 'sync' }, () => {
-    const st = c.presenceState() as Record<string, any[]>
-    const mates: Mate[] = []
-    for (const k of Object.keys(st)) { const v = st[k][0]; if (v && k !== who.id) mates.push({ id: k, name: v.name, avatar: v.avatar, color: colorOf(k), t: v.t, comp: v.comp, x: v.x, y: v.y, at: Date.now() }) }
-    useRoom.setState({ mates })
+    if (chan !== c) return
+    const st = c.presenceState() as Record<string, any[]>, old = new Map(useRoom.getState().mates.map(m => [m.id, m])), mates: Mate[] = []
+    for (const k of Object.keys(st)) { const v = st[k][st[k].length - 1]; if (!v || k === here) continue; const p = v.person ?? k, o = old.get(k), legacy = !v.v; mates.push({ id: k, person: p, name: v.name ?? 'Editor', device: v.device ?? '', color: colorOf(p), v: v.v ?? 1, voice: !!v.voice, t: legacy ? v.t : o?.t ?? v.t, comp: legacy ? v.comp : o?.comp ?? v.comp, x: legacy ? v.x : o?.x, y: legacy ? v.y : o?.y, at: Date.now() }) }
+    const names = { ...useRoom.getState().names }; for (const m of mates) names[m.person] = { name: m.name }
+    useRoom.setState({ mates, names })
   })
-  c.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notes', filter: 'room=eq.' + id }, ({ new: n }: any) => {
-    useRoom.setState(st => st.notes.some(x => x.id === n.id) ? st : { notes: [...st.notes, n as Note].slice(-300), unread: st.chatOpen || n.person === who.id ? st.unread : st.unread + 1 })
+  c.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notes', filter: 'room=eq.' + l.id }, ({ new: n }: any) => {
+    useRoom.setState(s => s.notes.some(x => x.id === n.id) ? s : { notes: [...s.notes, n as Note].slice(-300), unread: s.chatOpen || n.person === who.id ? s.unread : s.unread + 1 })
   })
-  await new Promise<void>((ok, no) => {
-    c.subscribe(status => {
-      if (status === 'SUBSCRIBED') { useRoom.setState({ state: 'on' }); void c.track({ name: who.name, avatar: who.avatar, t: get().time, comp: get().comp }); ok() }
-      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') { useRoom.setState({ state: 'lost' }); no(new Error('Couldn’t reach the shared project.')) }
-    })
+  c.subscribe(status => {
+    if (chan !== c) return
+    if (status === 'SUBSCRIBED') void up(c); else lost()
   })
-  await Promise.all([loadNames(id), loadNotes(id)])
 }
+async function up(c: Chan) {
+  try {
+    ready = true; hold = []
+    void c.track(card())
+    const back = new Promise<void>(r => { greeted = r }); cast('hello', {})
+    await Promise.race([back, new Promise(r => setTimeout(r, 700))]); greeted = null
+    if (chan !== c) return
+    const late = !!away, before = out.length
+    await catchUp()
+    if (chan !== c || !link) return
+    tries = 0; useRoom.setState({ state: 'on' }); letGo()
+    if (out.length && (late || before)) { pend = [...out, ...pend]; flush(); queueSave(200) }
+    void loadNames(link.id); void loadNotes(link.id)
+    note()
+  } catch (e) { console.warn(e); if (chan === c) lost() }
+}
+/** The connection went away. Editing carries on, and we keep trying. */
+function lost() {
+  const c = chan; chan = null; ready = false; hold = null; greeted = null
+  if (c) void supa().removeChannel(c).catch(() => {})
+  if (!link) return
+  if (!away) { out.push(...pend.filter(q => !out.includes(q))); pend = []; away = { base: bare(get().project), from: out.length, at: Date.now() } }
+  useRoom.setState({ state: 'offline', mates: [], kept: squash(out).length }); keepOnDevice()
+  clearTimeout(retry); retry = setTimeout(connect, Math.min(20_000, 1500 * 2 ** tries++))
+}
+/** The owner stopped sharing, or removed us. */
+function closed() { toast('This shared project was closed. Your copy stays on this device.'); void leaveRoom(false) }
 
-async function loadNames(id: string) {
-  const { data } = await supa().from('members').select('person, people(name, avatar)').eq('room', id)
-  const names: R['names'] = {}
-  for (const m of data ?? []) { const p: any = (m as any).people; if (p) names[(m as any).person] = { name: p.name, avatar: p.avatar } }
-  useRoom.setState({ names })
+let keepTimer: ReturnType<typeof setTimeout> | undefined
+/** While disconnected, unsent changes also survive the app being closed. */
+function keepOnDevice() {
+  clearTimeout(keepTimer); const l = link
+  if (l) keepTimer = setTimeout(() => { if (link === l && away) { away.at = lastEdit || away.at; void setData('room-' + l.id, { out: squash(out), from: 0, base: away.base, at: away.at, rev }) } }, 400)
 }
-async function loadNotes(id: string) {
-  const { data } = await supa().from('notes').select('*').eq('room', id).order('id', { ascending: false }).limit(60)
-  useRoom.setState({ notes: (data ?? []).reverse() as Note[] })
+function note() { if (link) void linkLib(get().project.id, { id: link.id, name: link.name, code: link.code, owner: link.owner }) }
+
+// ---- joining and leaving ----------------------------------------------------------------------
+function begin(l: Link) {
+  link = l; clock = new Clock(here); pend = []; out = []; rev = 0; away = null; hold = null; tries = 0; lastEdit = 0
+  useRoom.setState({ ...EMPTY, id: l.id, name: l.name, code: l.code, owner: l.owner, state: 'joining' })
+  watchEdits(made)
 }
+/** Wait until we're in, or say why not. */
+const settle = () => new Promise<void>((ok, no) => {
+  const h = setTimeout(() => { off(); no(new Error('Couldn’t reach the shared project. Check your connection.')) }, 15_000)
+  const off = useRoom.subscribe(s => { if (s.state === 'on') { clearTimeout(h); off(); ok() } else if (s.state === 'off') { clearTimeout(h); off(); no(new Error('That shared project isn’t there any more.')) } })
+})
 
 /** Share the project that is open now. Everyone invited gets the same code. */
 export async function shareThis(): Promise<string> {
   const who = me(); if (!who) throw new Error('Sign in first.')
+  await leaveRoom(false)
   const p = get().project
-  const { data, error } = await supa().from('rooms').insert({ name: p.name, owner: who.id, doc: p as unknown as object }).select('id, name, code, owner').single()
-  if (error) throw error
-  await connect(data.id, data)
-  wire()
+  const { data, error } = await supa().from('rooms').insert({ name: p.name.slice(0, 200), owner: who.id, doc: bare(p) as unknown as object }).select('id, name, code, owner').single()
+  if (error) throw plain(error)
+  if (!get().lib) { setS({ lib: p.id }); await saveLib(p) }
+  begin(data as Link); connect(); await settle()
   return data.code as string
 }
+/** The code in whatever was typed or pasted: ABC123, abc-123, or a whole invite link. */
+export const codeIn = (s: string) => (s.match(/join[/=]([a-z0-9]{4,8})/i)?.[1] ?? s).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
 
 /** Open a project someone shared with you, by its code. */
 export async function joinByCode(code: string) {
   const who = me(); if (!who) throw new Error('Sign in first.')
-  const { data, error } = await supa().rpc('join_room', { invite: code })
-  if (error) throw error
+  const { data, error } = await supa().rpc('join_room', { invite: codeIn(code) })
+  if (error) throw plain(error)
   const hit = (data as any[])?.[0]; if (!hit) throw new Error('No project has that code.')
   await openRoom(hit.id)
 }
-
 /** Open one of your shared projects again. */
 export async function openRoom(id: string) {
-  const { data, error } = await supa().from('rooms').select('id, name, code, owner, doc').eq('id', id).single()
-  if (error) throw error
-  const p = data.doc as unknown as Project
-  if (!p?.comps) throw new Error('That shared project can’t be opened.')
-  loadProject(p, null)
-  setS({ lib: p.id })
-  await connect(data.id, data)
-  wire()
+  if (link?.id === id && get().view === 'edit') return
+  const row = await fetchRoom(id)
+  if (!row?.doc?.comps) throw new Error('That shared project can’t be opened.')
+  await leaveRoom(false)
+  // if this device has had the project before, its clips are still here
+  const p = dress(row.doc, await getData<Project | null>('proj-' + row.doc.id, null)); await getMedia(p)
+  loadProject(p, null); setS({ lib: p.id }); await saveLib(p)
+  begin(row); await unsent(row.id); connect(); await settle()
+}
+/** A project from this device that is also shared: pick up where we left off, with or without a connection. */
+export async function resume(l: Link) {
+  if (link?.id === l.id) return
+  await leaveRoom(false); begin(l); await unsent(l.id)
+  if (!me()) { lost(); return }
+  connect()
+}
+async function unsent(id: string) {
+  const k = await getData<{ out: Op[]; from: number; base: Project; at: number; rev: number } | null>('room-' + id, null)
+  if (!k?.out?.length || link?.id !== id) return
+  out = k.out; away = { base: k.base, from: k.from, at: k.at }; rev = k.rev; useRoom.setState({ kept: k.out.length })
 }
 
 export async function leaveRoom(say = true) {
-  clearTimeout(saveTimer)
-  if (dirty) await saveDoc().catch(() => {})
-  watchEdits(null)
-  const c = chan; chan = null
-  if (c) { try { await c.untrack() } catch {} try { await supa().removeChannel(c) } catch {} }
-  const had = useRoom.getState().id
-  useRoom.setState({ id: null, name: '', code: '', owner: '', state: 'off', mates: [], notes: [], unread: 0, chatOpen: false, names: {} })
-  if (say && had) toast('You left the shared project. Your copy stays on this device.')
+  const l = link; if (!l) return
+  flush(); if (out.length && ready) await saveNow().catch(() => {})
+  link = null; watchEdits(null); clearTimeout(saveTimer); clearTimeout(retry); clearTimeout(flushTimer); clearTimeout(keepTimer); flushTimer = undefined
+  const c = chan; chan = null; ready = false; hold = null
+  if (c) { try { await c.untrack() } catch { /* gone already */ } try { await supa().removeChannel(c) } catch { /* same */ } }
+  useRoom.setState({ ...EMPTY })
+  if (say) { void linkLib(get().project.id, null); toast('You left the shared project. Your copy stays on this device.') }
 }
 
 /** Stop sharing for everyone. Only the owner can. */
 export async function dropRoom(id: string) {
+  if (link?.id === id) cast('closed', {})
   const { error } = await supa().from('rooms').delete().eq('id', id)
-  if (error) throw error
-  if (useRoom.getState().id === id) await leaveRoom(false)
+  if (error) throw plain(error)
+  if (link?.id === id) { await leaveRoom(false); void linkLib(get().project.id, null) }
+}
+/** Take yourself off a project someone shared with you. */
+export async function quitRoom(id: string) {
+  const who = me(); if (!who) return
+  if (link?.id === id) await leaveRoom()
+  const { error } = await supa().from('members').delete().eq('room', id).eq('person', who.id); if (error) throw plain(error)
 }
 
 export async function listRooms(): Promise<Shared[]> {
   const { data, error } = await supa().from('rooms').select('id, name, code, owner, saved_at, members(count)').order('saved_at', { ascending: false })
-  if (error) throw error
+  if (error) throw plain(error)
   return (data ?? []).map((r: any) => ({ id: r.id, name: r.name, code: r.code, owner: r.owner, saved_at: r.saved_at, people: r.members?.[0]?.count ?? 1 }))
 }
 export const roomFull = (n: number) => n >= MAX_PEOPLE
 
-// ---- who is where -------------------------------------------------------
-let beat: ReturnType<typeof setInterval> | undefined, last = 0, spot: { x?: number; y?: number } = {}
+async function loadNames(id: string) {
+  const { data } = await supa().from('members').select('person').eq('room', id), ids = (data ?? []).map(m => m.person)
+  if (!ids.length) return
+  const { data: ps } = await supa().from('people').select('id, name').in('id', ids), names = { ...useRoom.getState().names }
+  for (const p of ps ?? []) names[p.id] ??= { name: p.name }
+  if (link?.id === id) useRoom.setState({ names })
+}
+async function loadNotes(id: string) {
+  const { data } = await supa().from('notes').select('*').eq('room', id).order('id', { ascending: false }).limit(60)
+  if (link?.id === id) useRoom.setState({ notes: (data ?? []).reverse() as Note[] })
+}
+
+// ---- who is where -----------------------------------------------------------------------------
+let beat: ReturnType<typeof setInterval> | undefined, last = 0, spot: { x?: number; y?: number } = {}, told = '', slow = 0
 /** Where this person's pointer is, in comp pixels. */
 export const point = (x?: number, y?: number) => { spot = { x, y } }
 function tick() {
-  if (!chan || !inRoom()) return
+  if (!inRoom() || !useRoom.getState().mates.length) return
   const now = performance.now(); if (now - last < 90) return; last = now
-  const s = get(), who = me(); if (!who) return
-  void chan.track({ name: who.name, avatar: who.avatar, t: s.time, comp: s.comp, ...spot })
+  const s = get(), at = { t: Math.round(s.time * 1000) / 1000, comp: s.comp, x: spot.x === undefined ? undefined : Math.round(spot.x), y: spot.y === undefined ? undefined : Math.round(spot.y) }, k = JSON.stringify(at)
+  if (k === told) return
+  told = k; cast('at', at)
+  if (useRoom.getState().mates.some(m => m.v < 2) && now - slow > 400) { slow = now; void chan?.track({ ...card(), ...at }) }
 }
+let checks: ReturnType<typeof setInterval> | undefined
 /** Start the co-editing side of the app. Does nothing until a project is shared. */
 export function startRooms() {
   clearInterval(beat); beat = setInterval(tick, 120)
-  useS.subscribe((a, b) => { if (a.time !== b.time || a.comp !== b.comp) tick() })
-  // Signing out ends the sharing.
-  useAcc.subscribe((a, b) => { if (b.me && !a.me) void leaveRoom(false) })
-  addEventListener('pagehide', () => { if (dirty) void saveDoc() })
+  // every so often one of us says what their copy looks like, so a lost message gets noticed and fixed
+  clearInterval(checks); checks = setInterval(() => { const r = useRoom.getState(); if (inRoom() && !out.length && !pend.length && Date.now() - lastEdit > 3000 && r.mates.length && r.mates.every(m => here < m.id || m.v < 2)) cast('check', { print: print(bare(get().project)) }) }, 8000)
+  useS.subscribe((a, b) => { if (a.time !== b.time || a.comp !== b.comp) tick(); if (link && (a.view !== 'edit' && b.view === 'edit' || a.project.id !== b.project.id)) void leaveRoom(false) })
+  useAcc.subscribe((a, b) => { if (b.me && !a.me) void leaveRoom(false); if (a.me && !b.me && link && !chan) { tries = 0; connect() } })
+  whenBack(() => { if (link) { tries = 0; if (chan) lost(); clearTimeout(retry); connect() } })
+  useNet.subscribe((a, b) => { if (!a.on && b.on && link) lost() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); if (out.length) void saveNow() } else if (link && !chan) { tries = 0; connect() } })
+  addEventListener('pagehide', () => { flush(); if (out.length) void saveNow() })
 }
 
-// ---- chat ---------------------------------------------------------------
+// ---- chat -------------------------------------------------------------------------------------
 export async function say(body: string) {
   const r = useRoom.getState(), who = me()
   const text = body.trim(); if (!text || !r.id || !who) return
   const { data, error } = await supa().from('notes').insert({ room: r.id, person: who.id, body: text.slice(0, 2000) }).select('*').single()
-  if (error) return fail(error)
+  if (error) return fail(plain(error))
   useRoom.setState(st => st.notes.some(x => x.id === (data as any).id) ? st : { notes: [...st.notes, data as Note].slice(-300) })
 }
 export const openChat = (on: boolean) => useRoom.setState(on ? { chatOpen: true, unread: 0 } : { chatOpen: false })
 /** The name to show for a person in chat or on a cursor. */
 export const nameOf = (id: string) => {
   const r = useRoom.getState()
-  return id === me()?.id ? 'You' : r.mates.find(m => m.id === id)?.name ?? r.names[id]?.name ?? 'Editor'
+  return id === me()?.id ? 'You' : r.mates.find(m => m.person === id)?.name ?? r.names[id]?.name ?? 'Editor'
 }
+export type { Item }

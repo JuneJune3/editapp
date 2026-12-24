@@ -17,7 +17,7 @@ export async function startPhoto() {
   const k = Math.min(1, 4096 / Math.max(w, h))
   const name = f.name.replace(/\.[^.]+$/, '') || 'Photo'
   const p = mkProject(name, { name: 'Photo', w: even(w * k), h: even(h * k), fps: 30, dur: 5, work: [0, 5], photo: true, auto: false })
-  desktop ? loadProject(p, null) : openNew(p)
+  openNew(p)
   set({ pps: 60, time: 0 })
   const ids = await importMedia([f], true)
   if (!ids.length) return

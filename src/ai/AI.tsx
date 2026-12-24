@@ -30,7 +30,7 @@ export function startClipping() {
   const empty = get().view === 'home' && Object.keys(cur.assets).length === 0
   if (!empty) {
     const p = mkProject('AI clips', { name: 'Main', w: 1080, h: 1920, fps: 30, dur: 0.5, work: [0, 0.5], auto: true })
-    desktop ? loadProject(p, null) : openNew(p)
+    openNew(p)
   }
   set({ pps: 60 })
   openAIClips()

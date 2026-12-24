@@ -197,3 +197,58 @@ describe('templates', () => {
     expect(l.out).toBeCloseTo(l.start + 4)
   })
 })
+
+import { applyOps, Clock, diff, pieces, print, squash, type Op } from '../src/cloud/ops'
+import { produce } from 'immer'
+const pro = (p: any, f: (d: any) => void): any => produce(p, f)
+describe('changes between people', () => {
+  const base = () => { const p = mkProject('T'), c = p.comps[p.order[0]]; for (const n of ['a', 'b', 'c', 'd']) c.layers.push({ ...mkLayer('solid', c, { name: n }), id: n }); return p }
+  const comp1 = (p: ReturnType<typeof base>) => p.comps[p.order[0]]
+  const go = (p: any, ops: Op[]): any => produce(p, (d: any) => { applyOps(d, ops) })
+  it('describes and replays any edit exactly', () => {
+    const a = base()
+    const edits: ((d: any) => void)[] = [
+      d => { comp1(d).layers[1].name = 'x'; comp1(d).layers[1].p.pos = { v: [1, 2, 3] } },
+      d => { comp1(d).layers.splice(0, 1) },
+      d => { comp1(d).layers.splice(2, 0, { ...mkLayer('text', comp1(d)), id: 'new' }) },
+      d => { const l = comp1(d).layers; l.push(l.shift()!) },
+      d => { const l = comp1(d).layers; [l[0], l[2]] = [l[2], l[0]]; l[1].effects.push({ id: 'e1', type: 'shake', on: true, p: {} }); l.splice(3, 1) },
+      d => { comp1(d).layers[0].p.opacity = { v: 100, k: [mkKey(0, 0), mkKey(1, 100)] } },
+      d => { d.assets.q = { id: 'q', name: 'q', kind: 'video' }; delete d.comps[d.order[0]].auto; comp1(d).markers = [{ t: 1, kind: 'user' }] },
+      d => { comp1(d).layers[2].parent = 'a' }, d => { delete comp1(d).layers[2].parent },
+    ]
+    let cur: any = a
+    for (const e of edits) { const next = pro(cur, e as any), ops = diff(cur, next); expect(print(go(cur, JSON.parse(JSON.stringify(ops))))).toBe(print(next)); cur = next }
+    // and backwards, which is how undo is sent
+    expect(print(go(cur, diff(cur, a)))).toBe(print(a))
+  })
+  it('lands on the right layer when both people edit at once', () => {
+    const a = base()
+    const mine = pro(a, d => { comp1(d).layers.unshift({ ...mkLayer('text', comp1(d)), id: 'top' }) })
+    const theirs = pro(a, d => { comp1(d).layers[1].name = 'renamed' })
+    const both1 = go(mine, diff(a, theirs)), both2 = go(theirs, diff(a, mine))
+    expect(comp1(both1).layers.find((l: any) => l.id === 'b')!.name).toBe('renamed')
+    expect(comp1(both1).layers.map((l: any) => l.id)).toEqual(['top', 'a', 'b', 'c', 'd'])
+    expect(print(both1)).toBe(print(both2))
+  })
+  it('skips a change to something that was deleted', () => {
+    const a = base(), del = pro(a, d => { comp1(d).layers.splice(1, 1) }), ren = pro(a, d => { comp1(d).layers[1].name = 'gone' })
+    expect(comp1(go(del, diff(a, ren))).layers.map((l: any) => l.id)).toEqual(['a', 'c', 'd'])
+  })
+  it('settles on one answer when two people change the same value', () => {
+    const a = base(), A = new Clock('june'), B = new Clock('max')
+    const pa = pro(a, d => { comp1(d).layers[0].name = 'June' }), pb = pro(a, d => { comp1(d).layers[0].name = 'Max' })
+    const oa = diff(a, pa), ob = diff(a, pb), na = A.mine(oa), nb = B.mine(ob)
+    const atA = go(pa, A.theirs(ob, nb, 'max')), atB = go(pb, B.theirs(oa, na, 'june'))
+    expect(print(atA)).toBe(print(atB))
+    // a later change always wins, whoever makes it
+    const later = pro(atA, (d: any) => { comp1(d).layers[0].name = 'June again' }), ol = diff(atA, later), nl = A.mine(ol)
+    expect(comp1(go(atB, B.theirs(ol, nl, 'june'))).layers[0].name).toBe('June again')
+  })
+  it('sends only the last of many slider steps, and splits big batches', () => {
+    const p = ['comps', 'c', 'layers', '#a', 'p', 'opacity', 'v'], ops: Op[] = Array.from({ length: 50 }, (_, i) => ({ o: 'set', p, v: i }))
+    expect(squash(ops)).toEqual([{ o: 'set', p, v: 49 }])
+    const big: Op[] = Array.from({ length: 40 }, (_, i) => ({ o: 'set', p: ['x' + i], v: 'y'.repeat(5000) }))
+    const ps = pieces(big); expect(ps.length).toBeGreaterThan(1); expect(ps.flat()).toEqual(big); expect(ps.every(x => JSON.stringify(x).length < 100_000)).toBe(true)
+  })
+})

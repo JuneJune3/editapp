@@ -1,0 +1,36 @@
+/* Weekly challenge, creator pages and the owner's list */
+.ch-top{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;background:linear-gradient(120deg,#ff6b4526,#4be3c112);border:1px solid #ff6b4540}
+.ch-top>svg{color:var(--ac);flex:none;margin-top:2px}
+.ch-top>div{flex:1;min-width:0;display:grid;gap:4px}
+.ch-top h3{font-size:20px;letter-spacing:-.01em;text-wrap:balance}
+.ch-top p{color:#d3d7de;line-height:1.45}
+.ch-top span{display:inline-flex;align-items:center;gap:5px;color:var(--ac2);font-weight:650;margin-top:3px}
+.ch-top ol{list-style:none;display:grid;gap:3px;color:var(--mut);white-space:nowrap}
+.ch-top ol b{display:inline-block;width:30px;color:var(--tx)}
+.ch-tip{display:flex;gap:9px;align-items:center;justify-content:center;color:var(--mut);padding:18px 10px;line-height:1.5;text-align:center}
+.ch-enter{display:grid;gap:9px;justify-items:start;background:var(--p3);border-radius:12px;padding:13px}
+.ch-enter h3{font-size:14px}
+.ch-mine{display:flex;gap:10px;align-items:center;background:var(--p3);border-radius:12px;padding:11px 13px}
+.ch-mine span{flex:1;display:grid;gap:2px;color:var(--mut)}.ch-mine b{color:var(--tx)}
+.ch-list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px;align-items:start}
+.ch-list li{display:grid;gap:7px}
+.ch-list li>div:not(.ch-clip):not(.ac-btns){display:flex;align-items:center;gap:7px}
+.ch-list li span{flex:1;min-width:0;display:grid}
+.ch-list li span b,.ch-list li span small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-list small{color:var(--mut)}
+.ch-list .x{width:26px;height:26px;display:grid;place-items:center;border-radius:7px;color:var(--mut)}
+.ch-clip{position:relative;border-radius:12px;overflow:hidden;background:#0a0b0e;max-height:360px;width:100%}
+.ch-clip video,.ch-clip img{width:100%;height:100%;object-fit:cover;display:block}
+.ch-clip video{object-fit:contain}
+.ch-clip>button{width:100%;height:100%;display:block;position:relative}
+.ch-clip>button i{position:absolute;inset:0;margin:auto;width:44px;height:44px;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;padding-left:3px}
+.ch-clip>button:hover i{background:var(--ac);color:#22110b}
+.ch-clip>b{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:4px;font-size:11.5px;border-radius:7px;padding:3px 7px;background:#c98a4b;color:#1d1207}
+.ch-clip>b.p1{background:#ffd166}.ch-clip>b.p2{background:#d3d9e2}
+.ch-like{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:9px;background:var(--p3);font-weight:650;flex:none}
+.ch-like:hover:not(:disabled){background:#383d47}
+.ch-like.on{color:var(--ac)}
+.cr-head{display:flex;gap:14px;align-items:center}
+.cr-head h3{font-size:19px;display:flex;gap:6px;align-items:center}.cr-head h3 svg{color:var(--ac2)}
+.cr-head span{color:var(--mut)}
+@media (max-width:560px){.ch-top{flex-wrap:wrap}.ch-top ol{width:100%;grid-template-columns:repeat(3,1fr);padding-top:4px}.ch-list{grid-template-columns:repeat(2,1fr);gap:12px 10px}}

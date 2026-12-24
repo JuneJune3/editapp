@@ -4,7 +4,7 @@ const path = require('path'), fs = require('fs'), fsp = fs.promises, { pathToFil
 
 const ROOT = path.join(__dirname, '..', 'dist'), REPO = 'https://github.com/JuneJune3/editapp'
 const LINKS = { repo: REPO, releases: REPO + '/releases/latest' }
-const AUTH = 'https://dkvcuzqrjramglugridj.supabase.co/auth/v1/authorize?', SCHEME = 'editapp'
+const AUTH = ['https://dkvcuzqrjramglugridj.supabase.co/auth/v1/authorize?', 'https://accounts.google.com/o/oauth2/v2/auth?'], SCHEME = 'editapp'
 const MEDIA = ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'ts', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'svg', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'flac']
 const isMedia = p => typeof p === 'string' && MEDIA.includes(path.extname(p).slice(1).toLowerCase())
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
@@ -77,7 +77,7 @@ on('getData', async k => {
 on('setData', async (k, v) => { if (v == null) await fsp.rm(dataFile(k), { force: true }); else await atomic(dataFile(k), v) })
 on('link', w => { if (LINKS[w]) shell.openExternal(LINKS[w]) })
 // Sign-in opens in the real browser, so the person sees the address they are typing into.
-on('signin', u => { if (typeof u === 'string' && u.startsWith(AUTH)) shell.openExternal(u) })
+on('signin', u => { if (typeof u === 'string' && AUTH.some(a => u.startsWith(a))) shell.openExternal(u) })
 on('win', a => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else if (a === 'close') win.close(); else if (a === 'full') win.setFullScreen(!win.isFullScreen()) })
 on('reallyClose', () => { closing = true; win.close() })
 on('ready', () => { const p = pending; pending = null; if (p) win.webContents.send('open', p); const a = waiting; waiting = null; if (a) win.webContents.send('auth', a) })

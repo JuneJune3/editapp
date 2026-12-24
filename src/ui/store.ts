@@ -1,9 +1,10 @@
 import { create } from 'zustand'
-import { applyPatches, enablePatches, produce, produceWithPatches, setAutoFreeze, type Patch } from 'immer'
+import { applyPatches, enablePatches, produce, setAutoFreeze, type Patch } from 'immer'
 import type { Comp, Effect, Ease, Key, Layer, Mask, MatteMode, Project, Prop, PropRef, Val } from '../core/types'
 import { animated, evalProp, keyBefore, LINEAR, mkKey, num, setKey, sourceTime, uid } from '../core/anim'
 import { fitScale, layerFromAsset, mkComp, mkEffect, mkLayer, mkProject, pr } from '../core/factory'
 import { beatVelocity, buildFx, velocityKeys, type Preset, type Transition } from '../core/presets'
+import { applyOps, diff, type Op } from '../cloud/ops'
 import { detectBeats, monoOf } from '../engine/audio'
 import { closeMedia, io, probe } from '../engine/media'
 import { layerSize } from '../engine/renderer'
@@ -13,7 +14,7 @@ enablePatches()   // needed to send changes to the other people in a shared proj
 
 export type Tool = 'select' | 'hand' | 'zoom' | 'rotate' | 'anchor' | 'shape' | 'pen' | 'mask' | 'text' | 'camera'
 export type Dialog = null | 'comp' | 'newcomp' | 'export' | 'keys' | 'about' | 'savepreset'
-export interface Toast { id: number; text: string; bad?: boolean; act?: { label: string; run: () => void } }
+export interface Toast { id: number; text: string; bad?: boolean; act?: { label: string; run: () => void }; /** what it's about, so it can go once that's been seen */ tag?: string }
 interface S {
   view: 'home' | 'edit'; mode: 'mobile' | 'pro' | null; booted: boolean
   /** id in the on-device library; null for a project kept as a file */
@@ -43,11 +44,12 @@ export const layer = (id: string, s = get()) => comp(s).layers.find(l => l.id ==
 export const selected = (s = get()) => comp(s).layers.filter(l => s.sel.includes(l.id))
 export const snapT = (t: number, c = comp()) => Math.round(t * c.fps) / c.fps
 let tid = 0
-export function toast(text: string, bad = false, act?: Toast['act']) {
+export function toast(text: string, bad = false, act?: Toast['act'], tag?: string) {
   const id = ++tid
-  set(s => ({ toasts: [...s.toasts.filter(t => t.text !== text).slice(-3), { id, text, bad, act }] }))
+  set(s => ({ toasts: [...s.toasts.filter(t => t.text !== text && !(tag && t.tag === tag)).slice(-2), { id, text, bad, act, tag }] }))
   setTimeout(() => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })), bad || act ? 8000 : 3200)
 }
+export const untoast = (tag: string) => set(s => s.toasts.some(t => t.tag === tag) ? { toasts: s.toasts.filter(t => t.tag !== tag) } : s)
 export const fail = (e: unknown) => toast(e instanceof Error ? e.message : String(e), true)
 
 /** Keep things that depend on each other in step after every edit. */
@@ -69,35 +71,35 @@ let mergeKey = '', mergeAt = 0
 /** Change the project. Calls sharing a merge key within a moment become one undo step (dragging a slider). */
 export function edit(label: string, fn: (p: Project) => void, merge = '') {
   const s = get(), step = (d: Project) => { fn(d); const c = d.comps[s.comp]; if (c) tidy(c, d) }
-  // Working out the list of changes costs a little, so it only happens while sharing.
-  let next: Project, patches: Patch[] = []
-  if (sendEdit) [next, patches] = produceWithPatches(s.project, step) as [Project, Patch[], Patch[]]
-  else next = produce(s.project, step)
+  const next = produce(s.project, step)
   if (next === s.project) return
   const now = performance.now(), join = merge && merge === mergeKey && (now - mergeAt < 900 || document.body.classList.contains('dragging')) && s.past.length
   mergeKey = merge; mergeAt = now
   set({ project: next, past: join ? s.past : [...s.past.slice(-199), { p: s.project, label }], future: [] })
-  if (sendEdit && patches.length) sendEdit(patches as Patch[], label)
+  sendEdit?.(diff(s.project, next), s.project)
 }
-/** Set while a project is shared, so every change also goes to the others. */
-let sendEdit: ((p: Patch[], label: string) => void) | null = null
+/** Set while a project is shared, so every change (undo and redo too) also goes to the others. */
+let sendEdit: ((ops: Op[], before: Project) => void) | null = null
 export const watchEdits = (f: typeof sendEdit) => { sendEdit = f }
 /** A change someone else made. It isn't an undo step of ours, but our undo
  *  steps get it too, so undoing our own work can't wipe out theirs. */
-export function takeEdit(patches: Patch[]) {
+function take(change: (p: Project) => Project) {
   const s = get(); let next: Project
-  try { next = applyPatches(s.project, patches) } catch { return }
+  try { next = change(s.project) } catch { return }
   if (next === s.project) return
-  const fix = (p: Project) => { try { return applyPatches(p, patches) } catch { return p } }
+  const fix = (p: Project) => { try { return change(p) } catch { return p } }
   const cid = next.comps[s.comp] ? s.comp : next.order[0]
   const ids = new Set(next.comps[cid]?.layers.map(l => l.id) ?? [])
   set({
     project: next, comp: cid, open: s.open.filter(i => next.comps[i]).length ? s.open.filter(i => next.comps[i]) : [cid],
     sel: s.sel.filter(i => ids.has(i)), keys: [],
-    past: s.past.map(h => ({ ...h, p: fix(h.p) })), future: s.future.map(h => ({ ...h, p: fix(h.p) })),
+    past: s.past.slice(-60).map(h => ({ ...h, p: fix(h.p) })), future: s.future.slice(0, 60).map(h => ({ ...h, p: fix(h.p) })),
   })
   endMerge()
 }
+export const takeOps = (ops: Op[]) => { if (ops.length) take(p => produce(p, d => { applyOps(d as Project, ops) })) }
+/** The same, from version 0.2, which named layers by their place in the list. */
+export const takeEdit = (patches: Patch[]) => take(p => applyPatches(p, patches))
 export const endMerge = () => { mergeKey = '' }
 export const editComp = (label: string, fn: (c: Comp, p: Project) => void, merge = '') => { const id = get().comp; edit(label, p => fn(p.comps[id], p), merge) }
 export const editLayers = (label: string, ids: string[], fn: (l: Layer, c: Comp, p: Project) => void, merge = '') => editComp(label, (c, p) => { for (const l of c.layers) if (ids.includes(l.id) && !l.locked) fn(l, c, p) }, merge)
@@ -106,8 +108,8 @@ function restore(p: Project) {
   const ids = new Set(p.comps[cid].layers.map(l => l.id))
   set({ project: p, comp: cid, open: open.length ? open : [cid], sel: s.sel.filter(i => ids.has(i)), keys: [] }); endMerge()
 }
-export function undo() { const s = get(), h = s.past[s.past.length - 1]; if (!h) return; set({ past: s.past.slice(0, -1), future: [{ p: s.project, label: h.label }, ...s.future] }); restore(h.p) }
-export function redo() { const s = get(), h = s.future[0]; if (!h) return; set({ future: s.future.slice(1), past: [...s.past, { p: s.project, label: h.label }] }); restore(h.p) }
+export function undo() { const s = get(), h = s.past[s.past.length - 1]; if (!h) return; set({ past: s.past.slice(0, -1), future: [{ p: s.project, label: h.label }, ...s.future] }); restore(h.p); sendEdit?.(diff(s.project, h.p), s.project) }
+export function redo() { const s = get(), h = s.future[0]; if (!h) return; set({ future: s.future.slice(1), past: [...s.past, { p: s.project, label: h.label }] }); restore(h.p); sendEdit?.(diff(s.project, h.p), s.project) }
 
 export function loadProject(p: Project, path: string | null) {
   for (const id of Object.keys(get().project.assets)) if (!p.assets[id]) { closeMedia(id); io.blobs.delete(id) }

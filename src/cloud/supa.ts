@@ -2,9 +2,10 @@ import { createClient, type Session, type SupabaseClient, type User } from '@sup
 import { create } from 'zustand'
 import { desktop, getData, isNative, setData } from '../ui/platform'
 import { fail } from '../ui/store'
+import { googleDirect, googleUrl, readAnswer } from './google'
 
 /** The EditApp project on Supabase. The key below is the public one: it is meant to ship in the app, and on its own it opens nothing. */
-export const SUPA_URL = 'https://dkvcuzqrjramglugridj.supabase.co'
+export const SUPA_URL: string = import.meta.env.VITE_SUPA_URL ?? 'https://dkvcuzqrjramglugridj.supabase.co'
 const SUPA_KEY = 'sb_publishable_7ZzMmbkmlpEc9bes5-CpvA_6w9Zyl6d'
 /** Desktop and Android come back through this, which the system hands to the app. */
 export const BACK = 'editapp://auth'
@@ -35,9 +36,12 @@ export function supa(): SupabaseClient {
   })
 }
 
+/** The name chosen on the account page, which wins over the one Google or Discord sent. */
+let nick: { id: string; name: string } | null = null
+export const setNick = (id: string, name: string) => { nick = { id, name }; const m = useAcc.getState().me; if (m?.id === id && m.name !== name) useAcc.setState({ me: { ...m, name } }) }
 const person = (u: User | null): Person | null => u && {
   id: u.id,
-  name: String(u.user_metadata?.full_name || u.user_metadata?.name || u.user_metadata?.user_name || u.email?.split('@')[0] || 'Editor'),
+  name: nick?.id === u.id ? nick.name : String(u.user_metadata?.full_name || u.user_metadata?.name || u.user_metadata?.user_name || u.email?.split('@')[0] || 'Editor'),
   avatar: (u.user_metadata?.avatar_url as string) || null,
 }
 
@@ -55,18 +59,30 @@ export async function startAccounts() {
     // In a browser the sign-in comes back in the address; tidy it away once read.
     if (!own && e === 'SIGNED_IN' && (location.search.includes('code=') || location.hash.includes('access_token'))) clean()
   })
+  // back from Google, on the web app
+  if (!own && /[#&]state=web\./.test(location.hash)) { const h = location.hash; clean(); await answer(h) }
   try { const { data } = await s.auth.getSession(); useAcc.setState({ me: person(data.session?.user ?? null), ready: true }) }
   catch { useAcc.setState({ ready: true }) }
-  if (desktop) desktop.onAuth(u => void finish(u))
-  else if (isNative) { const { App } = await import('@capacitor/app'); void App.addListener('appUrlOpen', e => void finish(e.url)) }
-  else if (location.hash.includes('error') || location.search.includes('error')) clean()
+  if (!own && (location.hash.includes('error') || location.search.includes('error'))) clean()
 }
 
 /** Where the provider sends the person back to. */
 const backTo = () => own ? BACK : location.origin + location.pathname
 
+/** Open a sign-in page: in the real browser from the apps, in this tab on the web. */
+const goTo = (url: string) => { if (desktop) desktop.signin(url); else if (isNative) open(url, '_system'); else location.href = url }
+/** Google's answer, once it has come back through our site. */
+async function answer(hash: string) {
+  try {
+    const a = await readAnswer(hash); if (!a) return
+    if (a.what === 'id') { const { error } = await supa().auth.signInWithIdToken({ provider: 'google', token: a.token, nonce: a.nonce }); if (error) throw error }
+    else { const { data } = await supa().auth.getSession(); await setData('google-token', { t: a.token, at: Date.now() - Math.max(0, 3600 - a.secs) * 1000, user: data.session?.user.id }) }
+  } catch (e) { fail(e) } finally { useAcc.setState({ busy: false }) }
+}
+
 export async function signIn(provider: Provider) {
   useAcc.setState({ busy: true })
+  if (provider === 'google' && googleDirect()) { try { goTo(await googleUrl('id')) } catch (e) { useAcc.setState({ busy: false }); throw e } return }
   try {
     const { data, error } = await supa().auth.signInWithOAuth({ provider, options: { redirectTo: backTo(), skipBrowserRedirect: own } })
     if (error) throw error
@@ -76,7 +92,8 @@ export async function signIn(provider: Provider) {
 
 /** Finish a sign-in that came back through editapp://auth. */
 export async function finish(url: string) {
-  if (!url?.startsWith('editapp://')) return
+  if (!url?.startsWith('editapp://auth')) return
+  if (url.includes('#g=')) return answer(url.slice(url.indexOf('#')))
   const q = new URLSearchParams(url.split('?')[1] ?? ''), code = q.get('code')
   try {
     if (q.get('error_description') || q.get('error')) throw new Error(q.get('error_description') || 'Sign-in didn’t finish.')
@@ -89,6 +106,7 @@ export async function finish(url: string) {
 
 /** Ask Google for an extra permission (e.g. uploading to YouTube) on top of sign-in. */
 export async function grantScope(scopes: string) {
+  if (googleDirect()) return goTo(await googleUrl('yt'))
   const { data, error } = await supa().auth.signInWithOAuth({ provider: 'google', options: { scopes, queryParams: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' }, redirectTo: backTo(), skipBrowserRedirect: own } })
   if (error) throw error
   if (own && data?.url) { if (desktop) desktop.signin(data.url); else open(data.url, '_system') }
