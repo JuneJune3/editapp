@@ -78,11 +78,35 @@ People can use EditApp's own AI with daily credits (`worker/ai.js`), or their ow
 
 ## Posting
 
-The clip finder can drop its clips straight onto a **posting schedule**: the AI also writes a social caption per clip, and `src/ai/schedtime.ts` spreads them over the coming days at a chosen hour and cadence. The queue (`src/ai/queue.ts`) is kept on the device; the **Posting schedule** panel (`src/ai/Schedule.tsx`) lists each post with an editable time, title and caption.
+| | Where | How |
+| --- | --- | --- |
+| My clips | `src/ai/myclips.ts`, `src/ai/ClipsTab.tsx` | A list with captions, scores and times, and the finished videos in the browser's own file store. Nothing is uploaded. A clip remembers the edit it came from |
+| Making them | `src/ai/posting.ts` | One at a time in the background, so a phone never encodes two videos at once |
+| When | `src/ai/schedtime.ts` | Pure functions: a gap, chosen days and times, or the best times from Buffer's 2026 studies. They skip moments that are taken |
+| Reminders | `Reminders.java`, `calendarFile()` | On Android the plan is handed to the phone's alarm clock, which also rings with the app closed and after a restart. Everywhere else a calendar file does the same job |
+| YouTube | `src/ai/youtube.ts` | Built and tested, behind a switch only the owner has. YouTube locks uploads as private for good when they come from an API project that hasn't passed its audit |
 
-- **YouTube Shorts** — wired via `src/ai/youtube.ts`: connect the Google/YouTube account (extra `youtube.upload` scope), render the clip and upload with YouTube's own `publishAt`, so nothing runs on our side at post time. We already have Google sign-in, and YouTube supports a scheduled `publishAt`. Uploads from an unverified API project are forced private until the project passes Google's audit.
-- **TikTok** — no simple path. An app must pass TikTok's Content Posting API audit before posts can be public; until then every post is forced to private/self-only and only 5 users can post per 24 h. So TikTok stays export-and-post-yourself unless that audit is done.
-- **Scheduling off-platform** would need a server holding people's tokens, which is a security cost a public project shouldn't carry, so it's avoided.
+TikTok has the same rule, so clips are handed over to its own app. Posting for people from a server would mean holding their tokens, which a public project shouldn't.
+
+## Things made on the device
+
+Everything here looks at small pictures or short stretches of sound, one at a time, so it works on a phone.
+
+| | Where | How |
+| --- | --- | --- |
+| Faces | `src/ai/face.ts` | YuNet (230 KB) on ONNX Runtime, on frames shrunk to a few hundred pixels |
+| Anything else | `src/ai/track.ts` | Follows a patch by comparing brightness patterns, ignoring changes of light. Paths are smoothed with a local straight-line fit, which doesn't lag behind, then thinned to a few keyframes |
+| Matching colors | `src/ai/match.ts` | Compares how dark, middle and bright parts are spread in red, green and blue, and solves for the Color Wheels settings that bring them together. The result is an ordinary effect |
+| 3D photo | `src/ai/photo3d.ts` | The subject is cut out, the hole behind it is filled by shrinking the picture until it closes and growing it back, and a camera moves past the two |
+| Rough cut | `src/ai/rough.ts` | Scores tiny frames for movement, sharpness and light. A shaky blur scores low |
+| Every size | `src/ai/layouts.ts` | Clips that filled the frame still fill it; words and stickers keep their place and are shrunk only if they'd hang over the edge |
+| Beats | `src/engine/audio.ts` | The kick counts as much as everything else together, so a loud hi-hat can't pull the beat off |
+| Sounds and voices | `src/ai/sounds.ts`, `src/engine/voicefx.ts` | Written as formulas, so there's nothing to download or license |
+| Edit by typing | `worker/prompts.js`, `src/ai/command.ts` | The AI may only answer with steps from a fixed list. The app checks each one and builds it itself |
+
+## Clip battles
+
+A battle is a row nobody can read directly; database functions decide who may see it. The friend who's asked can't see the other clip until theirs is in. After that, friends of either person can watch and vote for two days, and the score stays hidden until you've voted. The videos sit in a private bucket with the same rules, and each person's app removes its own when nobody needs them.
 
 ## Working offline and on several devices
 
@@ -100,7 +124,7 @@ Texting is a table with rules: only friends can write to each other, and only th
 
 The Windows app and the APK look at the latest GitHub release. On Android the APK is checked against the published size and SHA-256, has to carry the same signature, downloads on Wi-Fi and installs while the app isn't in use.
 
-## EditApp Plus
+## EditApp Plus and tips
 
 Stripe is the only truth about who has paid. Whatever happens (a webhook, someone returning to the page, a cancel button), the worker asks Stripe how that customer's subscription stands and writes the answer down, so messages can arrive twice or out of order without harm. The app gets a one-time pass for the payment page, so people don't sign in a second time in the browser.
 

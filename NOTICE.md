@@ -7,6 +7,7 @@
 | [FFmpeg](https://ffmpeg.org) AAC encoder, inside the Mediabunny encoder | LGPL-2.1 or later |
 | [Capacitor](https://capacitorjs.com), in the Android app | MIT |
 | AndroidX libraries, in the Android app | Apache-2.0 |
+| [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) face finder, © 2020 Shiqi Yu | MIT |
 | React, Zustand, Immer | MIT |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT |
 | [Lucide](https://lucide.dev) icons | ISC |

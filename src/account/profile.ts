@@ -40,11 +40,11 @@ doors.invite = async code => {
   try { const { data, error } = await supa().rpc('use_invite', { c: code }); if (error) throw plain(error); toast(`Welcome! You both got ${data} AI credits.`); void refreshCredits(); void loadProfile() } catch (e) { fail(e) }
 }
 /** The privacy page promises this: people who already had an account hear about it when what we keep changes. */
-const POLICY = '2026-12-24'
+const POLICY = '2026-12-24b'
 async function tellChanges() {
   const p = useProfile.getState().p; if (!p || await getData('policy', '') === POLICY) return
   await setData('policy', POLICY)
-  if (Date.parse(p.made_at) < Date.parse(POLICY + 'T03:00:00Z')) toast('New: projects are kept in your account now, so you can open them anywhere. Settings turns that off, and the privacy page says what we keep.', false, { label: 'Read it', run: () => window.open('https://editapp.pages.dev/privacy.html', '_blank') })
+  if (Date.parse(p.made_at) < Date.parse('2026-12-24T15:00:00Z')) toast('The privacy page and terms are updated: they now cover tips, clip battles, face tracking and what the new AI tools send.', false, { label: 'Read it', run: () => window.open('https://editapp.pages.dev/privacy.html', '_blank') })
 }
 /** Right after someone signs up, once: they can have a password as well as Google or Discord. */
 async function offerPassword() {

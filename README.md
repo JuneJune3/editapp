@@ -37,11 +37,18 @@ Clips are not uploaded. Each person adds their own copy of the footage, and a cl
 
 Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 
-- **Find clips** picks the best short moments from a long video and cuts each into its own vertical comp with captions.
+- **Edit by typing**: write what you want (“zoom on every beat, shake it on the drop”). It turns into ordinary layers, and one tap takes it all back.
+- **Find clips** picks the best short moments from a long video, gives each a score, and cuts it into its own vertical comp with captions. It can keep the speaker in the frame.
 - **Clips from a link** (Windows and Android apps): paste a YouTube or Twitch link, optionally just part of it, and the video downloads straight to your device with yt-dlp and FFmpeg. The tools are fetched once from their official GitHub releases and checked against the published SHA-256 sums. Not in browsers, iPhone, Mac or Linux.
-- **Auto captions**: word-by-word captions in any text look.
+- **Auto captions**: in any text look, with the word being said lit up.
+- **Edit by words**: strike words out of the transcript and the video closes up. Finds the ums and repeats for you. **Search your clips** jumps to where something is said.
+- **Opening line**, **Emojis and zooms** and **Lyric video**: written and timed for you.
+- **Face and object tracking**: stick text or a picture to it, blur it or everyone else, keep it in the frame, zoom in on the beat, big head, glowing eyes. YuNet and our own tracker, on your device, free.
 - **Cut to the beat**: your clips cut on a song's beats, as a new comp. Free, runs on your device.
 - **Auto velocity** and **Cut out pauses**: one tap each, on your device.
+- **Beat effects**, **sound effects** and **voice effects**: zooms, shakes and light on every beat or the drop; whooshes and hits on your cuts; deep, high, robot, radio and cleaned-up voices. All made on your device.
+- **Match colors**, **3D photo**, **Split screen**, **Before and after**, **Comment card**, **Countdown**, **Rough cut** and **Every size** (one edit in 9:16, 4:5, 1:1 and 16:9).
+- **Your brand**: colors, a caption look and a logo that new clips use by themselves.
 - **Learn from an edit**: put in a clip you like and see its cuts, beats, flashes, zooms, shakes and speed changes, and which tool makes each one. It plays beside your project; it never builds the edit for you.
 - **Remove background** and **Text behind subject**: U²-Net on ONNX Runtime, on your device, free.
 
@@ -49,19 +56,25 @@ Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 
 ## Templates
 
-A CapCut-style feed of edits shared by creators. **Use template** opens a copy with empty spots that you fill with your own clips, photos and song. Anyone signed in can **apply to be a creator**; approved creators share an edit with **Share as template** and earn 2 AI credits each time a new person uses it. Earned credits never run out. Templates can be saved for offline use and remixed, and every creator has a page. A **weekly challenge** has a new theme every Monday; the app owner checks each video before anyone sees it.
+A CapCut-style feed of edits shared by creators. **Use template** opens a copy with empty spots that you fill with your own clips, photos and song. Anyone signed in can **apply to be a creator**; approved creators share an edit with **Share as template** and earn 2 AI credits each time a new person uses it. Earned credits never run out. Templates can be saved for offline use and remixed, and every creator has a page. A **weekly challenge** has a new theme every Monday; the app owner checks each video before anyone sees it. **Clip battles** put two friends' clips side by side for their friends to vote on, and **Top creators** lists whose templates people use most.
 
-## Posting
+## Clips and posting
 
-The posting schedule uploads each clip to YouTube once, with YouTube's own scheduled publish, so nothing has to stay running. Connecting YouTube asks Google for upload permission; that permission lasts an hour, then it's one tap to reconnect. Until Google reviews EditApp's YouTube access, uploads stay private. TikTok has no open auto-post, so clips are exported for you to post.
+**My clips** keeps every finished video on your device, with its title, caption and score. The schedule plans them: a gap between posts, days and times you pick, or the times that did best in [Buffer's 2026 studies](https://buffer.com/library/best-time-to-post-social-media/). Drag clips around a month view to move them.
 
-## EditApp Plus
+You post them yourself: EditApp copies the caption and hands the video to the app or site you pick. The Android app reminds you with a notification, also when it's closed. Anywhere else, add the plan to your own calendar.
 
-An optional monthly plan with more AI credits a day; everything else stays free. People pay on EditApp's own page (`site/plus/`), and Stripe handles the card. `worker/pay.js` talks to Stripe, checks that messages really come from it, and writes down how each plan stands. It's off until the owner turns it on in the app, under **Things to review**, **Plus**, after adding a restricted Stripe key to the worker as the secret `STRIPE_KEY`.
+Uploading straight to YouTube is built, but only the owner can switch it on. YouTube locks videos as private for good when they come from an app it hasn't checked yet, so it stays off until Google has approved EditApp. TikTok has no open auto-post.
+
+## EditApp Plus and tips
+
+Both are optional and off until the owner turns them on in the app, under **Things to review**, **Payments**. Plus is a monthly plan with more AI credits a day; everything else stays free. A one-time tip gets people AI credits, an app color, a heart by their name, and money off Plus.
+
+People pay on EditApp's own page (`site/plus/`), and Stripe handles the card. `worker/pay.js` talks to Stripe, checks that messages really come from it, and writes down how each plan stands. It needs a restricted Stripe key, added to the worker as the secret `STRIPE_KEY`, that may write Checkout Sessions, Customers, Subscriptions, Invoices, Products, Prices, Coupons and Webhook Endpoints, and read Charges.
 
 ## Text looks
 
-A CapCut-style menu of ready-made text looks (**Looks** tab on mobile, **Ready-made looks** in the Pro text controls). Each tile shows a live animated preview; tap one to apply the whole thing — font, colour, outline, glow and an in-animation — to your text at once. Looks like Neon, Caption, Punch, Comic, Typewriter and Wave are built from the engine's per-character animations (now including Bounce, Wave, Elastic and Roll), so they render and export the same as hand-made text. The typography-edit looks — **Chrome, Holo, Gold, Big Title, Kinetic** — use a new gradient/gloss text fill (icy chrome, holographic, metallic gold) for the big-bold-caps style popular in TikTok typography edits.
+A CapCut-style menu of ready-made text looks (**Looks** tab on mobile, **Ready-made looks** in the Pro text controls). Keep the look of your own text under **Yours**, and send it to anyone as a link; the whole look is in the link. Each tile shows a live animated preview; tap one to apply the whole thing — font, colour, outline, glow and an in-animation — to your text at once. Looks like Neon, Caption, Punch, Comic, Typewriter and Wave are built from the engine's per-character animations (now including Bounce, Wave, Elastic and Roll), so they render and export the same as hand-made text. The typography-edit looks — **Chrome, Holo, Gold, Big Title, Kinetic** — use a new gradient/gloss text fill (icy chrome, holographic, metallic gold) for the big-bold-caps style popular in TikTok typography edits.
 
 ## Quick start (Pro style)
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { ArrowLeftRight, AudioLines, BadgeCheck, Box, Calendar, ChevronLeft, Clapperboard, CloudOff, Columns2, Film, Gauge, GraduationCap, Heading, Images, Link2, MessageCircle, MessageSquareText, Mic, MicOff, MicVocal, Music2, Palette, PartyPopper, ScanFace, Scissors, Search, Smile, Sparkles, TextSelect, Type, UserRoundX, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { cx } from '../ui/bits'
@@ -20,12 +20,6 @@ import { openClips, openSchedule } from './ClipsTab'
 import { transcribeAsset } from './transcribe'
 import { buildCaptions, chunkCaptions } from './captions'
 import { buildBeatEdit } from './beatcut'
-import { Track } from './TrackPanel'
-import { EditWords, FindSaid } from './WordsPanel'
-import { BeatFx, Sfx, VoiceFx } from './BeatPanel'
-import { Hook, Lyrics, Moments, TypeEdit } from './MagicPanel'
-import { BrandKit, Countdown } from './BrandPanel'
-import { Before, Comment, Duet, Match, Photo3D, Rough, Sizes } from './LookPanel'
 import { attachMask, makeMask, subjectInFront } from './cutout'
 import { linkSupported } from './link'
 import { loadFont, usedFonts } from '../ui/persist'
@@ -261,7 +255,11 @@ function Cutout() {
   </Sheet>
 }
 
-const PANELS: Partial<Record<ToolPanel, () => React.JSX.Element>> = { track: Track, words: EditWords, find: FindSaid, beatfx: BeatFx, sfx: Sfx, voice: VoiceFx, type: TypeEdit, hook: Hook, moments: Moments, lyrics: Lyrics, match: Match, photo3d: Photo3D, duet: Duet, before: Before, comment: Comment, rough: Rough, sizes: Sizes, brand: BrandKit, countdown: Countdown }
+const Missing = () => <Sheet title="Not loaded" back foot={<button className="c-b pri" onClick={() => location.reload()}>Reload</button>}><p className="c-lead">This tool couldn’t be loaded. Check your connection, then reload. Your project is saved.</p></Sheet>
+/** The tools' own screens are fetched the first time one is opened, so the app itself starts faster. */
+const from = <M extends Record<string, unknown>>(f: () => Promise<M>, k: keyof M) => lazy(() => f().catch(() => new Promise<M>((ok, no) => setTimeout(() => f().then(ok, no), 900))).then(m => ({ default: m[k] as () => React.JSX.Element }), () => ({ default: Missing })))
+const track = () => import('./TrackPanel'), words = () => import('./WordsPanel'), beat = () => import('./BeatPanel'), magic = () => import('./MagicPanel'), brandy = () => import('./BrandPanel'), look = () => import('./LookPanel')
+const PANELS: Partial<Record<ToolPanel, React.LazyExoticComponent<() => React.JSX.Element>>> = { track: from(track, 'Track'), words: from(words, 'EditWords'), find: from(words, 'FindSaid'), beatfx: from(beat, 'BeatFx'), sfx: from(beat, 'Sfx'), voice: from(beat, 'VoiceFx'), type: from(magic, 'TypeEdit'), hook: from(magic, 'Hook'), moments: from(magic, 'Moments'), lyrics: from(magic, 'Lyrics'), match: from(look, 'Match'), photo3d: from(look, 'Photo3D'), duet: from(look, 'Duet'), before: from(look, 'Before'), comment: from(look, 'Comment'), rough: from(look, 'Rough'), sizes: from(look, 'Sizes'), brand: from(brandy, 'BrandKit'), countdown: from(brandy, 'Countdown') }
 
 export function Tools() {
   const open = ui(s => s.open), panel = ui(s => s.panel), ready = useAI(s => s.ready)
@@ -272,6 +270,6 @@ export function Tools() {
   if (panel === 'velocity') return <Velocity />
   if (panel === 'silence') return <Silence />
   if (panel === 'cutout') return <Cutout />
-  const P = PANELS[panel]; if (P) return <P />
+  const P = PANELS[panel]; if (P) return <Suspense fallback={null}><P /></Suspense>
   return <Home />
 }
