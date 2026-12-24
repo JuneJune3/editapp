@@ -1,0 +1,124 @@
+import { create } from 'zustand'
+import type { Project } from '../core/types'
+import { refit, toTemplateDoc } from './doc'
+export { refit, toTemplateDoc }
+import { exportMp4 } from '../engine/exporter'
+import { Renderer } from '../engine/renderer'
+import { me, supa } from '../cloud/supa'
+import { refreshCredits } from '../ai/builtin'
+import { openNew } from '../ui/library'
+import { check, confirmLeave, usedFonts } from '../ui/persist'
+import { desktop } from '../ui/platform'
+import { comp, edit, get, importMedia, loadProject, set } from '../ui/store'
+
+/**
+ * Templates: an approved creator shares an edit (text, effects, timing, transitions) without the media.
+ * Each photo, video or song becomes a slot that whoever uses the template fills with their own.
+ * The creator earns 2 AI credits for every person who uses it (counted once per person, on the server).
+ */
+export interface Template {
+  id: string; creator: string; creator_name: string; name: string; about: string; tags: string[]
+  thumb: string | null; preview: string | null; slots: number; w: number; h: number; dur: number; uses: number; created_at: string
+}
+export interface Creator { person: string; name: string; about: string; links: string; status: 'pending' | 'approved' | 'rejected'; created_at: string }
+export type Sort = 'trending' | 'new'
+const COLS = 'id,creator,creator_name,name,about,tags,thumb,preview,slots,w,h,dur,uses,created_at'
+const BUCKET = 'templates'
+
+const err = (e: { message: string } | null) => { if (e) throw new Error(e.message) }
+
+export async function feed(sort: Sort, q = '', mine = false): Promise<Template[]> {
+  let r = supa().from('templates').select(COLS).limit(60)
+  if (mine) r = r.eq('creator', me()?.id ?? '')
+  const s = q.trim().replace(/[%,()]/g, ' ').trim()
+  if (s) r = r.or(`name.ilike.%${s}%,creator_name.ilike.%${s}%,about.ilike.%${s}%`)
+  r = sort === 'new' ? r.order('created_at', { ascending: false }) : r.order('uses', { ascending: false }).order('created_at', { ascending: false })
+  const slow = new Promise<never>((_, no) => setTimeout(() => no(new Error('Templates couldn’t load. Check your connection and try again.')), 15000))
+  const { data, error } = await Promise.race([r, slow]); if (error) throw new Error(/fetch/i.test(error.message) ? 'Templates couldn’t load. Check your connection and try again.' : error.message)
+  return (data ?? []) as Template[]
+}
+
+/** Your own creator application, if you sent one. */
+export async function myCreator(): Promise<Creator | null> {
+  const u = me(); if (!u) return null
+  const { data, error } = await supa().from('creators').select('*').eq('person', u.id).maybeSingle(); err(error)
+  return data as Creator | null
+}
+export async function applyCreator(name: string, about: string, links: string) {
+  const u = me(); if (!u) throw new Error('Sign in first.')
+  const row = { person: u.id, name: name.trim().slice(0, 40), about: about.trim().slice(0, 600), links: links.trim().slice(0, 300), status: 'pending' }
+  const old = await myCreator()
+  if (old?.status === 'rejected') { const { error } = await supa().from('creators').delete().eq('person', u.id); err(error) }
+  const { error } = old?.status === 'pending' ? await supa().from('creators').update(row).eq('person', u.id) : await supa().from('creators').insert(row); err(error)
+}
+export async function isAdmin(): Promise<boolean> { if (!me()) return false; const { data } = await supa().rpc('is_admin'); return !!data }
+export async function pending(): Promise<Creator[]> { const { data, error } = await supa().rpc('pending_creators'); err(error); return (data ?? []) as Creator[] }
+export async function review(person: string, approve: boolean) { const { error } = await supa().rpc('review_creator', { p: person, approve }); err(error) }
+
+export async function removeTemplate(t: Template) {
+  const { error } = await supa().from('templates').delete().eq('id', t.id); err(error)
+  await supa().storage.from(BUCKET).remove([`${t.creator}/${t.id}.mp4`, `${t.creator}/${t.id}.jpg`]).catch(() => {})
+}
+
+/** Render the preview (short, small) and a cover picture, upload them, and list the template. */
+export async function publish(name: string, about: string, tags: string[], on: (t: string) => void): Promise<string> {
+  const u = me(); if (!u) throw new Error('Sign in first.')
+  const s = get(), c = comp(), { doc, slots } = toTemplateDoc(s.project, c.id)
+  if (!slots) throw new Error('Add at least one clip or photo: those become the slots people fill.')
+  const id = crypto.randomUUID(), end = Math.min(c.dur, 20)
+  await usedFonts()
+  on('Making the preview…')
+  const r = await exportMp4(s.project, { comp: c.id, height: Math.min(c.h, c.h > c.w ? 480 : 360), fps: 24, mbps: 0.9, range: [0, end], samples: 1 }, (d, n) => on(`Making the preview… ${Math.round(d / n * 100)}%`)).done
+  if (!r.ok || !r.blob) throw new Error('The preview couldn’t be made.')
+  if (r.blob.size > 6e6) throw new Error('The preview came out too big. Try a shorter edit.')
+  on('Making the cover…')
+  const cover = await still(s.project, c.id, Math.min(end / 2, 1.5))
+  on('Uploading…')
+  const st = supa().storage.from(BUCKET)
+  { const { error } = await st.upload(`${u.id}/${id}.mp4`, r.blob, { contentType: 'video/mp4', upsert: true }); err(error) }
+  { const { error } = await st.upload(`${u.id}/${id}.jpg`, cover, { contentType: 'image/jpeg', upsert: true }); err(error) }
+  const url = (p: string) => st.getPublicUrl(p).data.publicUrl
+  const { error } = await supa().from('templates').insert({ id, creator: u.id, creator_name: (await myCreator())?.name || u.name, name: name.trim().slice(0, 60) || c.name, about: about.trim().slice(0, 300), tags: tags.slice(0, 6), doc, thumb: url(`${u.id}/${id}.jpg`), preview: url(`${u.id}/${id}.mp4`), slots, w: c.w, h: c.h, dur: c.dur, uses: 0 })
+  if (error) { await st.remove([`${u.id}/${id}.mp4`, `${u.id}/${id}.jpg`]).catch(() => {}); err(error) }
+  return id
+}
+
+async function still(p: Project, compId: string, t: number): Promise<Blob> {
+  const c = p.comps[compId], cv = new OffscreenCanvas(16, 16), r = new Renderer(cv, 1080)
+  try {
+    const k = Math.min(1, 540 / Math.max(c.w, c.h))
+    await r.render(p, compId, t, { scale: k, samples: 1 })
+    const o = new OffscreenCanvas(Math.round(c.w * k), Math.round(c.h * k)), x = o.getContext('2d')!
+    x.fillStyle = '#000'; x.fillRect(0, 0, o.width, o.height); x.drawImage(cv, 0, 0, o.width, o.height)
+    return await o.convertToBlob({ type: 'image/jpeg', quality: 0.82 })
+  } finally { r.dispose() }
+}
+
+/** Slots of the open project still waiting for media (template media has no file behind it). */
+export const useFill = create<{ open: boolean; slots: string[] }>(() => ({ open: false, slots: [] }))
+export const emptySlots = (p: Project) => Object.values(p.assets).filter(a => !a.path && a.bytes === 0).map(a => a.id)
+
+/** Use a template: counts the use (pays the creator), opens a copy, then asks for your media. */
+export async function useTemplate(t: Template) {
+  if (!me()) throw new Error('Sign in to use templates. It’s free.')
+  if (!(await confirmLeave())) return
+  const { data, error } = await supa().rpc('use_template', { t: t.id }); err(error)
+  const p = check(JSON.parse(JSON.stringify(data)))
+  p.id = 'p' + Date.now().toString(36); p.name = t.name
+  desktop && get().mode !== 'mobile' ? loadProject(p, null) : openNew(p)
+  set({ time: 0 }); void usedFonts(); void refreshCredits().catch(() => {})
+  useFill.setState({ open: true, slots: Object.keys(p.assets) })
+}
+
+/** Put your file into a slot: the new media takes the slot's place, size and timing. */
+export async function fillSlot(slot: string, f: File): Promise<void> {
+  const s0 = get().project.assets[slot]; if (!s0) return
+  const [id] = await importMedia([f], false)
+  const a = id && get().project.assets[id]; if (!a) throw new Error('That file couldn’t be opened.')
+  if ((s0.kind === 'audio') !== (a.kind === 'audio')) { edit('Remove file', p => { delete p.assets[id] }); throw new Error(s0.kind === 'audio' ? 'Pick a song or a video with sound.' : 'Pick a video or a photo.') }
+  edit('Fill slot', p => {
+    for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.asset === slot) refit(l, s0, a)
+    delete p.assets[slot]
+  })
+}
+

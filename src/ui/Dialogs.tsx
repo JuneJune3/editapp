@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { canEncodeVideo } from 'mediabunny'
-import { ArrowRight, Download, FolderOpen, History, Image as ImageIcon, Scissors, Smartphone, Sparkles } from 'lucide-react'
+import { ArrowRight, Download, FolderOpen, History, Image as ImageIcon, LayoutTemplate, Scissors, Smartphone, Sparkles } from 'lucide-react'
 import { mkProject, mkComp } from '../core/factory'
 import type { Comp } from '../core/types'
 import { four } from '../engine/renderer'
@@ -16,6 +16,7 @@ import { sampleProject } from './sample'
 import { comp, edit, editComp, fail, resizeComp, get, loadProject, openComp, selected, set, toast, useS } from './store'
 import { SharedHome } from '../cloud/Cloud'
 import { startClipping } from '../ai/AI'
+import { openTemplates } from '../templates/Templates'
 import { exportStill, startPhoto, type StillKind } from './photo'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', 'Portrait photo', 3, 4], ['2:3', 'Pinterest', 2, 3], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['3:2', 'Photo', 3, 2], ['21:9', 'Cinema', 21, 9]]
@@ -43,7 +44,7 @@ export function Home() {
   const go = () => { const { name, ...c } = v; void setData('lastcomp', v); const p = mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }); desktop ? loadProject(p, null) : openNew(p) }
   return <main className="home">
     <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
-      <div className="ctas"><button className="clipcta" onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => void startPhoto()}><ImageIcon size={18} />Edit a photo</button></div>
+      <div className="ctas"><button className="clipcta" onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={() => void startPhoto()}><ImageIcon size={18} />Edit a photo</button></div>
       <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { loadProject(sampleProject(), null); void usedFonts() }}><Sparkles size={16} />Explore the example</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
       <SharedHome />
       {upd && <div className="rec upd"><Download size={16} /><div><b>Version {upd} is out</b><span>You have {desktop?.version}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => desktop?.link('releases')}>Get it</button></div>}

@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react'
 const CLOUD = 'https://dkvcuzqrjramglugridj.supabase.co wss://dkvcuzqrjramglugridj.supabase.co'
 /** The AI clip finder talks straight to the person's own AI service with their key. */
 const AI = 'https://generativelanguage.googleapis.com https://api.openai.com https://www.googleapis.com https://editapp-ai.junejuneeditz.workers.dev'
-const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: ${CLOUD} ${AI}; object-src 'none'; base-uri 'none'`
+const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://dkvcuzqrjramglugridj.supabase.co https://lh3.googleusercontent.com https://cdn.discordapp.com; media-src 'self' blob: https://dkvcuzqrjramglugridj.supabase.co; font-src 'self' data: blob:; connect-src 'self' blob: data: ${CLOUD} ${AI}; object-src 'none'; base-uri 'none'`
 /** Web app only: a service worker that keeps the whole editor available offline. */
 const offline = () => ({
   name: 'offline', apply: 'build' as const,

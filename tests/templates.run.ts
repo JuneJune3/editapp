@@ -1,0 +1,41 @@
+import { mkdirSync } from 'fs'
+import { open } from './browser'
+mkdirSync('test-out', { recursive: true })
+const { page, close } = await open('index.html', { width: 1400, height: 900 })
+const wait = (n: number) => page.waitForTimeout(n)
+let bad = 0; const ok = (n: string, v: unknown, i: unknown = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, i) }
+await page.click('text=Pro style'); await page.waitForSelector('.home'); await wait(200)
+ok('home has Templates button', await page.locator('.home button:has-text("Templates")').count() === 1)
+await page.click('.home button:has-text("Templates")'); await wait(2500)
+ok('feed opens', await page.locator('.tp-sheet:has-text("Trending")').count() === 1)
+const state = await page.evaluate(`document.querySelector('.tp-sheet .c-body')?.innerText.slice(0, 200)`)
+console.log('  feed says:', JSON.stringify(state))
+await page.screenshot({ path: 'test-out/tpl-feed.png' })
+await page.click('.tp-sheet button:has-text("Become a creator")'); await wait(300)
+ok('creator flow asks to sign in when signed out', await page.locator('.tp-sheet:has-text("Sign in first")').count() === 1)
+await page.keyboard.press('Escape'); await wait(200)
+
+// make an edit, turn it into a template doc, open it the way "Use template" does, and fill the slots
+await page.click('button:has-text("9:16")'); await page.click('button:has-text("Create")'); await page.waitForSelector('.tl')
+const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+i')]); await fc.setFiles(['test-media/fractal.mp4'])
+await page.waitForFunction(`!window.ea.get().busy && Object.keys(window.ea.get().project.assets).length === 1`)
+await page.evaluate(`(async () => {
+  const s = window.ea.get(); window.ea.placeAssets(Object.keys(s.project.assets))
+  const T = await import('/src/templates/templates.ts'), F = await import('/src/core/factory.ts')
+  window.ea.editComp('t', c => { const t = F.mkLayer('text', c, { name: 'Title' }); t.text.text = 'MY EDIT'; c.layers.unshift(t) })
+  const { doc } = T.toTemplateDoc(window.ea.get().project, window.ea.get().comp)
+  const p = JSON.parse(JSON.stringify(doc)); p.id = 'ptest'
+  window.ea.loadProject(p, null); T.useFill.setState({ open: true, slots: Object.keys(p.assets) })
+})()`)
+await wait(500)
+ok('fill sheet lists the slot', await page.locator('.tp-slots button:has-text("Clip 1")').count() === 1)
+await page.screenshot({ path: 'test-out/tpl-fill.png' })
+const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('.tp-slots button:has-text("Clip 1")')]); await fc2.setFiles(['test-media/subject.mp4'])
+await page.waitForSelector('.tp-slots button.done', { timeout: 20000 })
+const info: any = await page.evaluate(`(() => { const s = window.ea.get(), c = s.project.comps[s.comp], v = c.layers.find(l => l.type === 'video'); return { assets: Object.values(s.project.assets).map(a => a.name), asset: s.project.assets[v.asset]?.name, out: v.out - v.start, text: c.layers.some(l => l.text?.text === 'MY EDIT') } })()`)
+ok('slot filled with the new clip, text kept', info.asset === 'subject.mp4' && info.assets.length === 1 && info.text, JSON.stringify(info))
+ok('clip shorter than slot ends with the clip', info.out <= 3.01, info.out)
+ok('done button', await page.locator('.tp-sheet footer button:has-text("Done")').count() === 1)
+await page.screenshot({ path: 'test-out/tpl-filled.png' })
+console.log(bad ? `FAILED ${bad}` : 'all passed')
+await close(); if (bad) process.exit(1)

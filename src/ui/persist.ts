@@ -10,7 +10,7 @@ import type { Preset } from '../core/presets'
 export const FONTS = ['Montserrat', 'Poppins', 'Anton', 'Bebas Neue', 'Oswald', 'Archivo Black', 'Barlow Condensed', 'Bangers', 'Permanent Marker', 'Pacifico', 'Playfair Display', 'Cinzel', 'UnifrakturCook', 'Press Start 2P', 'VT323', 'Space Mono', 'Rubik Glitch', 'Arial', 'Impact', 'Georgia', 'Segoe UI', 'Comic Sans MS', 'Times New Roman', 'Courier New', 'Verdana', 'Trebuchet MS']
 export interface Recent { path: string; name: string; at: number }
 
-function check(x: any): Project {
+export function check(x: any): Project {
   if (!x || x.format !== 1 || !x.comps || !x.assets || !Array.isArray(x.order) || !x.order.length || !x.order.every((i: string) => x.comps[i]?.layers)) throw new Error('That file isn’t an EditApp project, or it was made by a newer version.')
   return x
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bezier, evalProp, mkKey, rateAt, setKey, sourceTime } from '../src/core/anim'
-import { mkComp, mkLayer, mkProject, pr } from '../src/core/factory'
+import { layerFromAsset, mkComp, mkLayer, mkProject, pr } from '../src/core/factory'
 import { EFFECTS } from '../src/core/effects'
 import { beatVelocity, buildFx, presetFrom, PRESETS, TRANSITIONS, VELOCITY, velocityKeys } from '../src/core/presets'
 import { invert, mul, rotX, rotZ, translate } from '../src/core/mat'
@@ -162,5 +162,38 @@ describe('cut to the beat', () => {
   it('never shows past the end of a clip', () => {
     const c = buildBeatEdit(song, [a], beats, { every: 1, w: 1080, h: 1920, fps: 30 })
     for (const l of c.layers.filter(l => l.type === 'video')) { expect(l.in - l.start).toBeGreaterThanOrEqual(-1e-9); expect(l.out - l.start).toBeLessThanOrEqual(a.dur + 1e-9) }
+  })
+})
+
+import { refit, toTemplateDoc } from '../src/templates/doc'
+describe('templates', () => {
+  const mk = () => {
+    const p = mkProject('T', { name: 'Main', w: 1080, h: 1920 }), c = p.comps[p.order[0]]
+    const v = { id: 'a1', name: 'me.mp4', kind: 'video' as const, path: '/x/me.mp4', w: 1920, h: 1080, dur: 10, fps: 30, hasAudio: true, bytes: 5000 }
+    const s = { id: 'a2', name: 'song.mp3', kind: 'audio' as const, path: '/x/song.mp3', w: 0, h: 0, dur: 30, fps: 0, hasAudio: true, bytes: 900 }
+    p.assets = { a1: v, a2: s, unused: { ...v, id: 'unused' } }
+    const l = layerFromAsset(v, c, 2), m = layerFromAsset(s, c, 0)
+    c.layers.push(l, m)
+    const t = mkLayer('text', c, { name: 'Title' }); c.layers.push(t)
+    return { p, c, l }
+  }
+  it('turns media into numbered empty slots in timeline order, drops unused files', () => {
+    const { p, c } = mk(), { doc, slots } = toTemplateDoc(p, c.id)
+    expect(slots).toBe(2)
+    expect(Object.keys(doc.assets)).toEqual(['a2', 'a1'])
+    expect(doc.assets.a1.name).toBe('Clip 2'); expect(doc.assets.a2.name).toBe('Song 1')
+    expect(Object.values(doc.assets).every(a => !a.path && a.bytes === 0)).toBe(true)
+    expect(JSON.stringify(doc)).not.toContain('/x/')
+    expect(doc.comps[c.id].layers.some(l => l.type === 'text')).toBe(true)
+  })
+  it('refits new media to cover the slot box', () => {
+    const { l, p } = mk(), from = p.assets.a1
+    const before = (l.p.scale.v as number[])[0]
+    const to = { ...from, id: 'b', w: 1080, h: 1920, dur: 4 }
+    refit(l, from, to)
+    expect(l.asset).toBe('b')
+    expect((l.p.scale.v as number[])[0]).toBeCloseTo(before * Math.max(1920 / 1080, 1080 / 1920))
+    expect((l.p.anchor.v as number[])[0]).toBeCloseTo(540)
+    expect(l.out).toBeCloseTo(l.start + 4)
   })
 })
