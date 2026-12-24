@@ -35,6 +35,7 @@ begin
   end loop;
   return c;
 end $$;
+update public.people p set made_at = u.created_at from auth.users u where u.id = p.id;
 -- Everyone who already has an account gets both
 do $$ declare r record; begin
   for r in select id, name from public.people where username is null or invite is null loop
