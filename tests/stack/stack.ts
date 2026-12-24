@@ -40,7 +40,7 @@ export async function stack() {
   // ---- files -------------------------------------------------------------
   const files = new Map<string, { type: string; body: Buffer }>()
   const body = (q: IncomingMessage) => new Promise<Buffer>(r => { const o: Buffer[] = []; q.on('data', d => o.push(d)); q.on('end', () => r(Buffer.concat(o))) })
-  let down = false
+  let down = false, dead = false
   const server = createServer(async (q, r) => {
     if (down) return void q.socket.destroy()
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' }
@@ -67,7 +67,7 @@ export async function stack() {
   // ---- live updates (the Phoenix protocol, version 2) ----------------------
   interface Sub { ws: WebSocket; topic: string; ref: string; me?: string; key: string; meta?: any; self: boolean; pres: boolean; pgs: { id: number; event: string; schema: string; table: string; filter?: string }[] }
   const subs = new Set<Sub>(), wss = new WebSocketServer({ server, path: '/realtime/v1/websocket' }); let n = 1
-  const push = (ws: WebSocket, topic: string, event: string, payload: unknown, ref: string | null = null, jr: string | null = null) => { if (ws.readyState === 1) ws.send(JSON.stringify([jr, ref, topic, event, payload])) }
+  const push = (ws: WebSocket, topic: string, event: string, payload: unknown, ref: string | null = null, jr: string | null = null) => { if (ws.readyState === 1 && !dead) ws.send(JSON.stringify([jr, ref, topic, event, payload])) }
   const state = (t: string) => { const o: any = {}; for (const s of subs) if (s.topic === t && s.meta) (o[s.key] ??= { metas: [] }).metas.push(s.meta); return o }
   const diff = (t: string, joins: any, leaves: any) => { for (const s of subs) if (s.topic === t && s.pres) push(s.ws, t, 'presence_diff', { joins, leaves }) }
   const leave = (s: Sub) => { subs.delete(s); if (s.meta) diff(s.topic, {}, { [s.key]: { metas: [s.meta] } }) }
@@ -75,6 +75,7 @@ export async function stack() {
     ws.binaryType = 'nodebuffer'
     ws.on('close', () => { for (const s of [...subs]) if (s.ws === ws) leave(s) })
     ws.on('message', (raw: Buffer, bin) => {
+      if (dead) return
       if (bin) {   // a broadcast: kind, five lengths, encoding, then the strings and the JSON
         const [k, jl, rl, tl, el, ml] = raw; if (k !== 3) return; let o = 7; const cut = (l: number) => { const s = raw.subarray(o, o + l).toString(); o += l; return s }; cut(jl); const ref = cut(rl), topic = cut(tl), ev = cut(el); cut(ml); const pay = raw.subarray(o)
         const T = Buffer.from(topic), E = Buffer.from(ev), out = Buffer.concat([Buffer.from([4, T.length, E.length, 0, 1]), T, E, pay])
@@ -108,6 +109,8 @@ export async function stack() {
   const url = `http://127.0.0.1:${(server.address() as any).port}`
   return {
     url, pool, person, session, asPerson, files, jwt,
+    /** Live connections stay open but nothing gets through, like walking out of Wi-Fi range. */
+    silent(v: boolean) { dead = v },
     /** Pretend the internet went away for everyone (or came back). */
     offline(v: boolean) { down = v; if (v) for (const c of wss.clients) c.terminate() },
     async close() { wss.close(); server.close(); server.closeAllConnections(); await ear.end().catch(() => {}); await pool.end().catch(() => {}); kids.forEach(k => k.kill()); try { as(join(BIN, 'pg_ctl'), ['-D', data, '-m', 'immediate', 'stop']) } catch { /* already gone */ } execFileSync('rm', ['-rf', dir]) },

@@ -24,6 +24,9 @@ try {
     ok('the answer comes back', await a.until(`[...document.querySelectorAll('.fr-msg p')].some(x => x.textContent.includes('give me 5'))`)); await b.page.waitForTimeout(300); await b.shot('fr-talk-m'); await a.shot('fr-talk')
     ok('reading a text clears it on the server', (await L.back.pool.query('select count(*)::int n from public.dms where receiver = $1 and not seen', [bid])).rows[0].n === 0)
 
+    // a dead spot: the connection looks open but isn't. Afterwards texts have to arrive live again
+    L.back.silent(true); await b.cx.setOffline(true); await b.page.waitForTimeout(700); L.back.silent(false); await b.cx.setOffline(false); await b.page.waitForTimeout(2600); await a.page.fill('.fr-talk form input', 'back?'); await a.page.keyboard.press('Enter'); ok('texts arrive again after a dead spot', await b.until(`[...document.querySelectorAll('.fr-msg p')].some(x => x.textContent === 'back?')`, 6000))
+
     // ---- calling ----
     await a.page.click('.fr-talk .call'); ok('a call rings on the other device', await b.until(`document.querySelector('.cl-ring')`)); await b.shot('call-ring'); await b.page.tap('.cl-ring .yes')
     const linked = `(async () => (await import('/src/cloud/voice.ts')).useVoice.getState())().then(v => v.state === 'on' && v.peers.length === 1 && v.peers[0].state === 'on')`
@@ -71,6 +74,14 @@ try {
     // closed and opened again while offline
     await b.page.waitForTimeout(1000); await b.cx.setOffline(true); await b.until(`document.querySelector('.c-net')`); await b.run(ea => ea.newLayer('text', { name: 'Before closing' })); await b.page.waitForTimeout(1500); await b.page.tap('.m-top button'); await b.page.waitForSelector('.m-home'); await b.page.waitForTimeout(400); await b.page.tap('.m-proj .t'); await b.page.waitForSelector('.m-ed'); await b.cx.setOffline(false)
     ok('changes made offline survive closing the project', await a.until(`window.ea.comp().layers.some(l => l.name === 'Before closing')`, 20000)); ok('and everything still matches', await same(a, b, 9000))
+    // walking out of Wi-Fi range: the connection looks fine but nothing gets through, then it's back
+    await b.page.waitForTimeout(1200); L.back.silent(true); await b.cx.setOffline(true); await b.run(ea => ea.newLayer('text', { name: 'On the stairs' })); await b.page.waitForTimeout(1500); L.back.silent(false); await b.cx.setOffline(false); ok('a short drop fixes itself', await a.until(`window.ea.comp().layers.some(l => l.name === 'On the stairs')`, 12000) && await same(a, b, 9000))
+    // closed a moment after the last change, with no connection
+    await b.page.waitForTimeout(1200); await b.cx.setOffline(true); await b.until(`document.querySelector('.c-net')`); await b.run(ea => ea.newLayer('text', { name: 'Last second' })); await b.page.waitForTimeout(60); await b.page.tap('.m-top button'); await b.page.waitForSelector('.m-home'); await b.cx.setOffline(false); await b.page.waitForTimeout(500); await b.page.tap('.m-proj .t'); await b.page.waitForSelector('.m-ed'); ok('a change made just before closing isn’t lost', await a.until(`window.ea.comp().layers.some(l => l.name === 'Last second')`, 15000) && await b.run(ea => ea.comp().layers.some((l: any) => l.name === 'Last second')))
+    // another project opened right after a change: the shared one gets the change and nothing of the other
+    await b.page.waitForTimeout(1500); await b.page.evaluate(`(async () => { const ea = window.ea, f = await import('/src/core/factory.ts'), l = await import('/src/ui/library.ts'); ea.newLayer('text', { name: 'And off' }); l.openNew(f.mkProject('Something else', { name: 'Something else', w: 540, h: 960, dur: 2, work: [0, 2] })); ea.newLayer('text', { name: 'Private' }) })()`); await b.page.waitForTimeout(4000)
+    ok('opening something else sends the last change, and only that', await a.run(ea => { const n = ea.comp().layers.map((l: any) => l.name); return n.includes('And off') && !n.includes('Private') }) && await a.run(ea => ea.get().project.name) !== 'Something else' && !JSON.stringify((await L.back.pool.query('select doc from public.rooms')).rows).includes('Private'))
+    await b.page.tap('.m-top button'); await b.page.waitForSelector('.m-home'); await b.page.locator('.m-proj .t').nth(1).tap(); await b.page.waitForSelector('.m-ed'); ok('and it opens again as it was', await b.until(`document.querySelector('.c-faces')`, 12000) && await same(a, b, 9000))
     await a.page.click('.c-faces'); await a.page.click('text=Stop sharing'); ok('stopping sharing tells the other person', await b.until(`!document.querySelector('.c-faces')`)); ok('their copy stays', await b.run(ea => ea.comp().layers.length > 3)); await b.page.tap('.m-top button'); await a.page.click('.logo')
   }
 

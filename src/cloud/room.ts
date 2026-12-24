@@ -10,7 +10,7 @@ import { bare, bareOps, dress } from './bare'
 import { keepVersion } from '../ui/history'
 import { applyOps, Clock, diff, pathKey, pieces, print, squash, type Op } from './ops'
 import { plain, useNet, whenBack } from './net'
-import { me, MAX_PEOPLE, supa, useAcc } from './supa'
+import { hangUp, leaving, me, MAX_PEOPLE, supa, useAcc } from './supa'
 
 /** Someone else in the project. The same person on a phone and a computer counts as two. */
 export interface Mate { id: string; person: string; name: string; device: string; color: string; v: number; voice?: boolean; t?: number; comp?: string; x?: number; y?: number; at: number }
@@ -154,6 +154,7 @@ function connect() {
   const l = link, who = me(); clearTimeout(retry)
   if (!l || !who || chan) return
   if (!useNet.getState().on) return lost()
+  if (leaving('room:' + l.id)) { retry = setTimeout(connect, 200); return }
   const c = supa().channel('room:' + l.id, { config: { presence: { key: here }, broadcast: { self: false } } }); chan = c; ready = false
   const mine = (f: (p: any) => void) => ({ payload }: any) => { if (chan === c && payload?.from !== here) f(payload) }
   c.on('broadcast', { event: 'edit' }, mine(p => { if (p.ops) got(p.ops, p.n, p.from); else if (p.patches && !hold) takeEdit(p.patches as Patch[]) }))
@@ -197,7 +198,7 @@ async function up(c: Chan) {
 /** The connection went away. Editing carries on, and we keep trying. */
 function lost() {
   const c = chan; chan = null; ready = false; hold = null; greeted = null
-  if (c) void supa().removeChannel(c).catch(() => {})
+  if (c) void hangUp(c)
   if (!link) return
   if (!away) { out.push(...pend.filter(q => !out.includes(q))); pend = []; away = { base: bare(get().project), from: out.length, at: Date.now() } }
   useRoom.setState({ state: 'offline', mates: [], kept: squash(out).length }); keepOnDevice()
@@ -210,7 +211,13 @@ let keepTimer: ReturnType<typeof setTimeout> | undefined
 /** While disconnected, unsent changes also survive the app being closed. */
 function keepOnDevice() {
   clearTimeout(keepTimer); const l = link
-  if (l) keepTimer = setTimeout(() => { if (link === l && away) { away.at = lastEdit || away.at; void setData('room-' + l.id, { out: squash(out), from: 0, base: away.base, at: away.at, rev }) } }, 400)
+  if (l) keepTimer = setTimeout(() => { if (link === l) void keepNow(l) }, 400)
+}
+/** Put what hasn't been sent where the next start finds it. Without this, opening the project again would take the shared copy for the newer one. */
+async function keepNow(l: Link) {
+  if (!out.length) return
+  const at = lastEdit || away?.at || Date.now(); if (away) away.at = at
+  await setData('room-' + l.id, { out: squash(out), from: 0, base: away?.base ?? bare(get().project), at, rev })
 }
 function note() { if (link) void linkLib(get().project.id, { id: link.id, name: link.name, code: link.code, owner: link.owner }) }
 
@@ -272,14 +279,27 @@ async function unsent(id: string) {
   out = k.out; away = { base: k.base, from: k.from, at: k.at }; rev = k.rev; useRoom.setState({ kept: k.out.length })
 }
 
-export async function leaveRoom(say = true) {
-  const l = link; if (!l) return
-  flush(); if (out.length && ready) await saveNow().catch(() => {})
+let going: Promise<void> | null = null   // the goodbye to the last project, while it's still being said
+/** `was` is the project as it was in there: by now another one may be open. */
+export function leaveRoom(say = true, was = get().project): Promise<void> {
+  const l = link; if (!l) return going ?? Promise.resolve()
+  flush()
+  const c = chan, live = ready, left = squash(out), doc = bare(was), keep = { out: left, from: 0, base: away?.base ?? doc, at: lastEdit || away?.at || Date.now(), rev }, busy = saving
+  // from here on nothing that happens in the editor belongs to this project any more
   link = null; watchEdits(null); clearTimeout(saveTimer); clearTimeout(retry); clearTimeout(flushTimer); clearTimeout(keepTimer); flushTimer = undefined
-  const c = chan; chan = null; ready = false; hold = null
-  if (c) { try { await c.untrack() } catch { /* gone already */ } try { await supa().removeChannel(c) } catch { /* same */ } }
+  chan = null; ready = false; hold = null; out = []; pend = []; away = null
   useRoom.setState({ ...EMPTY })
-  if (say) { void linkLib(get().project.id, null); toast('You left the shared project. Your copy stays on this device.') }
+  if (say) { void linkLib(was.id, null); toast('You left the shared project. Your copy stays on this device.') }
+  const bye = going = (async () => {
+    if (left.length) {
+      // kept here first. If nobody gets it now, it goes out the next time the project is opened
+      await setData('room-' + l.id, keep)
+      const save = async () => { await busy; const { error } = await supa().from('rooms').update({ doc: doc as unknown as object, name: doc.name.slice(0, 200), saved_at: new Date().toISOString() }).eq('id', l.id).select('rev').maybeSingle(); if (error) throw error; await setData('room-' + l.id, null) }
+      if (live) await Promise.race([save().catch(e => console.warn(e)), new Promise(r => setTimeout(r, 4000))])
+    }
+    if (c) { try { await Promise.race([c.untrack(), new Promise(r => setTimeout(r, 1000))]) } catch { /* gone already */ } await hangUp(c) }
+  })().finally(() => { if (going === bye) going = null })
+  return bye
 }
 
 /** Stop sharing for everyone. Only the owner can. */
@@ -333,7 +353,7 @@ export function startRooms() {
   clearInterval(beat); beat = setInterval(tick, 120)
   // every so often one of us says what their copy looks like, so a lost message gets noticed and fixed
   clearInterval(checks); checks = setInterval(() => { const r = useRoom.getState(); if (inRoom() && !out.length && !pend.length && Date.now() - lastEdit > 3000 && r.mates.length && r.mates.every(m => here < m.id || m.v < 2)) cast('check', { print: print(bare(get().project)) }) }, 8000)
-  useS.subscribe((a, b) => { if (a.time !== b.time || a.comp !== b.comp) tick(); if (link && (a.view !== 'edit' && b.view === 'edit' || a.project.id !== b.project.id)) void leaveRoom(false) })
+  useS.subscribe((a, b) => { if (a.time !== b.time || a.comp !== b.comp) tick(); if (link && (a.view !== 'edit' && b.view === 'edit' || a.project.id !== b.project.id)) void leaveRoom(false, b.project) })
   useAcc.subscribe((a, b) => { if (b.me && !a.me) void leaveRoom(false); if (a.me && !b.me && link && !chan) { tries = 0; connect() } })
   whenBack(() => { if (link) { tries = 0; if (chan) lost(); clearTimeout(retry); connect() } })
   useNet.subscribe((a, b) => { if (!a.on && b.on && link) lost() })

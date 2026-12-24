@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { AI_URL } from '../ai/builtin'
 import { setting } from '../account/settings'
 import { uid } from '../core/anim'
-import { me, supa } from './supa'
+import { hangUp, leaving, me, supa } from './supa'
 
 /**
  * Voice between up to 5 people. The sound goes straight from device to device (WebRTC) and is
@@ -54,6 +54,8 @@ export async function joinVoice(topic: string) {
     try { got = await navigator.mediaDevices.getUserMedia({ audio: want }) } catch (e) { throw micError(e) }
     if (my !== id || useVoice.getState().topic !== topic) { got.getTracks().forEach(t => t.stop()); return }
     mic = got; myMeter = meterOf(mic); servers = await iceServers()
+    if (my !== id) return
+    for (let i = 0; leaving(topic) && i < 15; i++) await new Promise(r => setTimeout(r, 100))
     if (my !== id) return
     const c = supa().channel(topic, { config: { presence: { key: my }, broadcast: { self: false } } }); chan = c
     const mine = (f: (p: any) => void) => ({ payload }: any) => { if (chan === c && payload?.to === my) f(payload) }
@@ -112,7 +114,7 @@ export function leaveVoice() {
   for (const id of [...wires.keys()]) cut(id)
   mic?.getTracks().forEach(t => t.stop()); mic = null; myMeter = undefined; clearInterval(meters)
   void ctx?.close().catch(() => {}); ctx = null
-  if (c) { void c.untrack().catch(() => {}); void supa().removeChannel(c).catch(() => {}) }
+  if (c) { void c.untrack().catch(() => {}); void hangUp(c) }
   useVoice.setState({ ...OFF })
 }
 /** Swap to another microphone in the middle of a call. */

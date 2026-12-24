@@ -31,5 +31,5 @@ export async function lab() {
   return { back, base, device, errors, browser: b, async close() { await b.close(); await srv.close(); await back.close() } }
 }
 export type Device = Awaited<ReturnType<Awaited<ReturnType<typeof lab>>['device']>>
-export const checker = () => { let bad = 0; return { ok: (n: string, v: unknown, i: unknown = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : i) }, end: () => { console.log(bad ? `${bad} FAILED` : 'all passed'); return bad } } }
+export const checker = () => { let bad = 0; return { ok: (n: string, v: unknown, i: unknown = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : typeof i === 'object' ? JSON.stringify(i) : i) }, end: () => { console.log(bad ? `${bad} FAILED` : 'all passed'); return bad } } }
 void ({} as Page)

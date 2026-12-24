@@ -36,6 +36,12 @@ export function supa(): SupabaseClient {
   })
 }
 
+type Channel = ReturnType<SupabaseClient['channel']>
+/** Leave a live channel. Over a connection that just died the usual goodbye takes ten seconds; one is enough. */
+export const hangUp = (c: Channel) => c.unsubscribe(1000).then(() => { c.teardown() }, () => {})
+/** True while the last channel with this name is still on its way out. Until then the name can't be used again. */
+export const leaving = (name: string) => supa().getChannels().some(c => c.topic === 'realtime:' + name)
+
 /** The name chosen on the account page, which wins over the one Google or Discord sent. */
 let nick: { id: string; name: string } | null = null
 export const setNick = (id: string, name: string) => { nick = { id, name }; const m = useAcc.getState().me; if (m?.id === id && m.name !== name) useAcc.setState({ me: { ...m, name } }) }

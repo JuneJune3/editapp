@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { ping } from '../account/sounds'
 import { fail, toast, untoast } from '../ui/store'
 import { plain, whenBack } from './net'
-import { me, supa, useAcc } from './supa'
+import { hangUp, leaving, me, supa, useAcc } from './supa'
 
 /** People you know: friends, and requests in either direction. */
 export interface Pal { id: string; name: string; username: string; bio: string; status: 'friends' | 'sent' | 'asked'; seen_at: string | null; last_body: string | null; last_at: string | null; last_mine: boolean | null; unread: number }
@@ -70,6 +70,7 @@ let onCall: (r: CallRow, fresh: boolean) => void = () => {}
 export const whenCalled = (f: typeof onCall) => { onCall = f }
 
 function listen(id: string) {
+  if (leaving('me:' + id)) { clearTimeout(retry); retry = setTimeout(() => { if (me()?.id === id && !chan) listen(id) }, 200); return }
   const c = supa().channel('me:' + id); chan = c; const at = (event: string, table: string, col: string) => ({ event, schema: 'public', table, filter: `${col}=eq.${id}` }) as any
   c.on('postgres_changes', at('INSERT', 'dms', 'receiver'), ({ new: m }: any) => {
     const p = pal(m.sender); add(m.sender, m); if (!p) later(); else top(m.sender, m)
@@ -86,7 +87,7 @@ function listen(id: string) {
   c.subscribe(s => {
     if (chan !== c) return
     if (s === 'SUBSCRIBED') { void refreshPals().catch(() => {}); void missedRing(id) }
-    else if (s !== 'CLOSED') { chan = null; void supa().removeChannel(c).catch(() => {}); clearTimeout(retry); retry = setTimeout(() => { if (me()?.id === id && !chan) listen(id) }, 8000) }
+    else if (s !== 'CLOSED') { chan = null; void hangUp(c); clearTimeout(retry); retry = setTimeout(() => { if (me()?.id === id && !chan) listen(id) }, 8000) }
   })
 }
 /** A call that started just before the app was opened. */
@@ -95,7 +96,7 @@ const pulse = () => { const w = me(); if (w && document.visibilityState === 'vis
 let openFriends: ((id?: string) => void) | null = null
 export function startFriends(open: (id?: string) => void) {
   openFriends = open
-  const go = (id: string | undefined) => { const c = chan; chan = null; clearTimeout(retry); if (c) void supa().removeChannel(c).catch(() => {}); clearInterval(beat); if (!id) return void refreshPals(); listen(id); pulse(); beat = setInterval(pulse, 60_000) }
+  const go = (id: string | undefined) => { const c = chan; chan = null; clearTimeout(retry); if (c) void hangUp(c); clearInterval(beat); if (!id) return void refreshPals(); listen(id); pulse(); beat = setInterval(pulse, 60_000) }
   if (me()) go(me()!.id)
   useAcc.subscribe((a, b) => { if (a.me?.id !== b.me?.id) go(a.me?.id) })
   whenBack(() => { if (me()) go(me()!.id) })
