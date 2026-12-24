@@ -119,6 +119,13 @@ export async function useTemplate(t: Template, remix = false) {
   openNew(p); set({ time: 0 }); void usedFonts()
   useFill.setState({ open: !remix, slots: Object.keys(p.assets) })
 }
+/** Start a new edit with the timing, effects, text and transitions of one of your own, and your new clips in it. */
+export async function copyStyle(p: Project) {
+  if (!(await confirmLeave())) return
+  const { doc, slots } = toTemplateDoc(p, p.order[0]); if (!doc.comps[doc.order[0]].layers.length) throw new Error('That edit is empty.')
+  openNew({ ...doc, id: uid('p'), name: `${p.name}, new clips` }); set({ time: 0, pps: 60 }); void usedFonts()
+  useFill.setState({ open: slots > 0, slots: Object.keys(doc.assets) })
+}
 /** Keep a template on this device for when there's no connection. */
 export const saveForLater = async (t: Template) => keepTemplate(t, await docOf(t))
 

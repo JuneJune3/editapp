@@ -252,3 +252,16 @@ describe('changes between people', () => {
     const ps = pieces(big); expect(ps.length).toBeGreaterThan(1); expect(ps.flat()).toEqual(big); expect(ps.every(x => JSON.stringify(x).length < 100_000)).toBe(true)
   })
 })
+
+import { cutPauses, pauses } from '../src/ai/silence'
+describe('removing pauses', () => {
+  const R = 48000, talk = (spans: [number, number][], dur: number, room = .0015, voice = .2) => { const x = new Float32Array(R * dur); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647 * 2 - 1; for (let i = 0; i < x.length; i++) { const t = i / R, on = spans.some(([a, b]) => t >= a && t < b); x[i] = rnd() * room + (on ? Math.sin(t * 900) * voice * (.6 + .4 * Math.sin(t * 25)) : 0) } return x }
+  it('finds the gaps between sentences, in a quiet room and a noisy one', () => { for (const room of [.0005, .02]) { const p = pauses(talk([[.5, 2], [3, 5], [5.2, 6]], 8, room), R); expect(p).toHaveLength(3); expect(p[1][0]).toBeCloseTo(2.09, 1); expect(p[1][1]).toBeCloseTo(2.91, 1); expect(p[2][1]).toBeCloseTo(8, 1) } })
+  it('leaves music and silence alone', () => { expect(pauses(talk([[0, 8]], 8), R)).toEqual([]); expect(pauses(new Float32Array(R * 5), R)).toEqual([]) })
+  it('closes the gaps and carries captions along', () => {
+    const k = mkComp({ dur: 20 }), a = mkLayer('video', k, { in: 0, start: 0, out: 10, main: true, name: 'v' }), cap = mkLayer('text', k, { in: 6, start: 6, out: 7 }), over = mkLayer('image', k, { in: 1, start: 1, out: 9 }), song = mkLayer('audio', k, { in: 0, start: 0, out: 20 }), b = mkLayer('video', k, { in: 10, start: 10, out: 14, main: true }); k.layers = [cap, over, a, b, song]
+    let n = 0; expect(cutPauses(k, a.id, [[2, 3], [5, 5.5]], l => ({ ...JSON.parse(JSON.stringify(l)), id: 'n' + n++ }))).toBe(2)
+    const v = k.layers.filter(l => l.name === 'v').sort((x, y) => x.in - y.in); expect(v.map(l => [l.in, l.out])).toEqual([[0, 2], [2, 4], [4, 8.5]]); expect(v.map(l => l.in - l.start)).toEqual([0, 3, 5.5])
+    expect([cap.in, cap.out]).toEqual([4.5, 5.5]); expect([over.in, over.out]).toEqual([1, 7.5]); expect([b.in, b.out]).toEqual([8.5, 12.5]); expect(song.out).toBe(20)
+  })
+})

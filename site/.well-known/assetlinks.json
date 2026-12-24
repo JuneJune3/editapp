@@ -1,0 +1,1 @@
+[{ "relation": ["delegate_permission/common.handle_all_urls"], "target": { "namespace": "android_app", "package_name": "app.editapp.mobile", "sha256_cert_fingerprints": ["8A:04:B7:57:81:29:20:F5:B4:75:E5:7D:E8:63:01:B3:A5:93:0E:6D:46:06:20:47:76:D7:D4:52:AA:81:08:A7"] } }]

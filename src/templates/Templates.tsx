@@ -75,7 +75,7 @@ function Feed() {
   return <Shell title="Templates" wide foot={!on ? undefined : <>
     {creator ? <button className="c-b pri" onClick={() => go('publish')}><Share2 size={15} />Share this edit</button> : <button className="c-b pri" onClick={() => go('creator')}><BadgeCheck size={15} />{cr?.status === 'pending' ? 'Application sent' : 'Become a creator'}</button>}</>}>
     <div className="tp-top">
-      <div className="tp-tabs" role="tablist">{([['trending', 'Trending'], ['new', 'New'], ['saved', 'Saved'], ...(creator ? [['mine', 'Mine']] : [])] as [Sort | 'mine' | 'saved', string][]).map(([k, t]) => <button key={k} role="tab" disabled={!on && k !== 'saved'} aria-selected={sort === k} className={cx(sort === k && 'on')} onClick={() => { setList(null); setSort(k) }}>{t}</button>)}</div>
+      <div className="tp-tabs" role="tablist">{([['trending', 'Trending'], ['new', 'New'], ['saved', 'Saved'], ...(creator ? [['mine', 'Mine']] : [])] as [Sort | 'mine' | 'saved', string][]).map(([k, t]) => <button key={k} role="tab" disabled={!on && k !== 'saved'} aria-selected={sort === k} className={cx(sort === k && 'on')} onClick={() => { if (k !== sort) { setList(null); setSort(k) } }}>{t}</button>)}</div>
       <label className="tp-q"><Search size={14} /><input placeholder="Search templates" value={q} onChange={e => setQ(e.target.value)} /></label>
     </div>
     {!on && <p className="c-off"><CloudOff size={15} />You're offline, so only the ones you saved are here.</p>}

@@ -76,6 +76,8 @@ alter table public.templates
   add column if not exists hidden boolean not null default false;
 create index if not exists templates_remix_of on public.templates (remix_of);
 grant select (remix_of, remix_name, remix_by, remixes) on public.templates to anon, authenticated;
+-- the rules below ask "is this the owner?" for everyone, signed in or not (it says no to people who aren't)
+grant execute on function public.is_admin() to anon;
 drop policy if exists templates_read on public.templates;
 create policy templates_read on public.templates for select using (not hidden or creator = (select auth.uid()) or (select public.is_admin()));
 drop policy if exists templates_publish on public.templates;

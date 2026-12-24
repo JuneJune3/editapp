@@ -6,7 +6,7 @@ import type { Layer } from '../core/types'
 import { cx, popup } from '../ui/bits'
 import { Mark } from '../ui/Dialogs'
 import { flush, openNew } from '../ui/library'
-import { copyShown, openShown, removeShown, renameShown, Thumb, useProjects, Where } from '../ui/Projects'
+import { copyShown, openShown, removeShown, renameShown, styleFrom, Thumb, useProjects, Where } from '../ui/Projects'
 import { openVersions } from '../ui/Versions'
 import { UpdateCard } from './UpdateCard'
 import { openProject, saveProject, usedFonts } from '../ui/persist'
@@ -57,7 +57,7 @@ function Home() {
   const items = useProjects(), on = useNet(s => s.on), [fresh, setFresh] = useState(false), [v, setV] = useState<any>({ w: 1080, h: 1920, fps: 30, bg: [0, 0, 0] })
   useEffect(() => { void getData('mnew', v).then(setV) }, [])
   const create = () => { void setData('mnew', v); openNew(mkProject(new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' edit', { name: 'Main', ...v, dur: .5, work: [0, .5], auto: true })); set({ pps: 60 }); setFresh(false) }
-  const menu = (e: React.MouseEvent, i: Shown) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => { useAsk.setState({ q: { title: 'Rename project', value: i.name, ok: 'Rename', run: n => void renameShown(i, n) } }) } }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, '-', { label: 'Delete', run: () => { useAsk.setState({ q: { title: `Delete “${i.name}”?`, text: i.where === 'here' ? 'This can’t be undone.' : 'It goes from all your devices. You can bring the edit back for 30 days from Settings.', ok: 'Delete', run: () => void removeShown(i) } }) } }], b.left, b.bottom, 170) }
+  const menu = (e: React.MouseEvent, i: Shown) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => { useAsk.setState({ q: { title: 'Rename project', value: i.name, ok: 'Rename', run: n => void renameShown(i, n) } }) } }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, { label: 'Same style, new clips', run: () => void styleFrom(i) }, '-', { label: 'Delete', run: () => { useAsk.setState({ q: { title: `Delete “${i.name}”?`, text: i.where === 'here' ? 'This can’t be undone.' : 'It goes from all your devices. You can bring the edit back for 30 days from Settings.', ok: 'Delete', run: () => void removeShown(i) } }) } }], b.left, b.bottom, 170) }
   return <main className="m-home"><header><Mark s={28} /><h1>EditApp</h1><NetBadge /><AccountBtn big /><button aria-label="Menu" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Open project file…', run: () => openProject() }, { label: 'Explore the example', run: () => { openNew(sampleProject()); set({ pps: 60 }); void usedFonts() } }, { label: 'Settings', run: () => openAccount('settings') }, '-', { label: 'Switch to Pro style', run: () => setMode('pro') }], b.right - 210, b.bottom, 210) }}><Ellipsis size={20} /></button></header>
     <button className="m-new" onClick={() => setFresh(true)}><Plus size={26} />New project</button>
     <div className="m-ctas"><button className="m-cta" disabled={!on} onClick={startClipping}><Scissors size={20} />Find clips with AI<em>New</em></button><button className="m-photo" onClick={() => openTemplates()}><LayoutTemplate size={20} />Templates</button><button className="m-photo" onClick={() => void startPhoto()}><ImageIcon size={20} />Edit a photo</button></div>

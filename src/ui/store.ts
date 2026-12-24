@@ -360,10 +360,15 @@ export function applyVelocity(pts: [number, number][]) {
   editLayers('Velocity', ls.map(l => l.id), l0 => { const l = ls.find(x => x.id === l0.id)!; l0.p.speed = fitSpeed(l, velocityKeys(l, pts), srcDur(l)); l0.remapOn = false; if (pts.length && l.type === 'video') l0.interp = 'flow' })
 }
 export function beatSync() {
-  const ls = selected().filter(l => l.p.speed && l.type !== 'audio'), c = comp(); if (!ls.length) return toast('Select a video clip first')
-  if (!c.markers.length) return toast('Find the beats first: add your song and press “Find beats”')
-  const made = new Map(ls.map(l => [l.id, beatVelocity(l, c)]).filter((x): x is [string, Prop] => !!x[1])); if (!made.size) return toast('No beats fall inside this clip')
-  editLayers('Sync speed to beats', [...made.keys()], l0 => { const l = ls.find(x => x.id === l0.id)!; l0.p.speed = fitSpeed(l, made.get(l.id)!, srcDur(l)); l0.remapOn = false; if (l.type === 'video') l0.interp = 'flow' })
+  const ls = selected().filter(l => l.p.speed && l.type !== 'audio'); if (!ls.length) return toast('Select a video clip first')
+  if (!comp().markers.length) return toast('Find the beats first: add your song and press “Find beats”')
+  if (!velocityOnBeats(ls.map(l => l.id))) toast('No beats fall inside this clip')
+}
+/** Fast on every beat, slow in between, for any number of clips. Returns how many it changed. */
+export function velocityOnBeats(ids: string[], fast = 420, slow = 40): number {
+  const c = comp(), ls = c.layers.filter(l => ids.includes(l.id) && l.p.speed && l.type !== 'audio' && !l.locked), made = new Map(ls.map(l => [l.id, beatVelocity(l, c, fast, slow)]).filter((x): x is [string, Prop] => !!x[1]))
+  if (made.size) editLayers('Sync speed to beats', [...made.keys()], l0 => { const l = ls.find(x => x.id === l0.id)!; l0.p.speed = fitSpeed(l, made.get(l.id)!, srcDur(l)); l0.remapOn = false; if (l.type === 'video') l0.interp = 'flow' })
+  return made.size
 }
 export function splitAtBeats() {
   if (!comp().markers.length) return toast('Find the beats first: add your song and press “Find beats”')

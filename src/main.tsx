@@ -23,12 +23,13 @@ import { startProfile } from './account/profile'
 import { loadSettings } from './account/settings'
 import { startVersions } from './ui/versions'
 import { startUpdates } from './ui/update'
+import { startUploads } from './ai/Schedule'
 import { loadAIKey } from './ai/key'
 import { loadQueue } from './ai/queue'
 void boot(); void loadAIKey(); void loadQueue()
 // the person's choices come first: they decide what may talk to the account at all
 void loadSettings().then(() => {
-  void startAccounts(); startRooms(); startLinks(openSignIn); startProfile(); startCalls(); startSync(); startVersions(); void startUpdates()
+  void startAccounts(); startRooms(); startLinks(openSignIn); startProfile(); startCalls(); startSync(); startVersions(); startUploads(); void startUpdates()
   startFriends(id => { openAccount('friends'); if (id) void openTalk(id) })
 })
 if (import.meta.env.DEV) Object.assign(window, { ea: { ...store, preview } })

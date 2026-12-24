@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { AudioLines, Calendar, Link2, ChevronLeft, Music2, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
+import { AudioLines, Calendar, CloudOff, Gauge, GraduationCap, Link2, ChevronLeft, MicOff, Music2, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
 import { cx } from '../ui/bits'
-import { comp, edit, editComp, fail, get, importMedia, openComp, set, toast, useS } from '../ui/store'
+import { cloneLayer, comp, edit, editComp, fail, findBeats, get, importMedia, openComp, placeAssets, set, toast, useS, velocityOnBeats } from '../ui/store'
+import { useNet } from '../cloud/net'
+import { openLook } from '../ideas/Look'
+import { RATE } from '../engine/media'
+import { cutPauses, pauses, steady } from './silence'
 import { uid } from '../core/anim'
 import { mkLayer, pr } from '../core/factory'
 import { previewStyle, stylize, TEXT_PRESETS } from '../core/textPresets'
@@ -19,7 +23,7 @@ import { linkSupported } from './link'
 import { loadFont, usedFonts } from '../ui/persist'
 import './ai.css'
 
-export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings'
+export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence'
 const ui = create<{ open: boolean; panel: ToolPanel }>(() => ({ open: false, panel: 'home' }))
 export const openTools = (panel: ToolPanel = 'home') => ui.setState({ open: true, panel })
 const shut = () => ui.setState({ open: false })
@@ -36,14 +40,17 @@ function Sheet({ title, children, foot, back }: { title: string; children: React
 }
 
 function Home() {
-  const card = (I: any, name: string, what: string, run: () => void, tag?: string) => <button className="ai-card" onClick={run}><I size={20} /><span><b>{name}{tag && <em>{tag}</em>}</b><small>{what}</small></span></button>
+  const on = useNet(s => s.on), card = (I: any, name: string, what: string, run: () => void, tag?: string, off?: boolean) => <button className="ai-card" disabled={off} onClick={run}><I size={20} /><span><b>{name}{tag && <em>{tag}</em>}</b><small>{what}</small></span></button>
   return <Sheet title="AI tools">
-    <CreditsLine />
+    {on ? <CreditsLine /> : <p className="c-off"><CloudOff size={15} />You're offline. The ones that say “Free” or “On device” still work.</p>}
     <div className="ai-cards">
-      {card(Scissors, 'Find clips', 'Pick the best short moments from a long video', () => { shut(); openAIClips() })}
-      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link, get the best clips', () => { shut(); openAIClips() })}
-      {card(AudioLines, 'Auto captions', 'Word-by-word captions in any text look', () => go('captions'), 'Uses AI')}
+      {card(Scissors, 'Find clips', 'Pick the best short moments from a long video', () => { shut(); openAIClips() }, 'Uses AI', !on)}
+      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link, get the best clips', () => { shut(); openAIClips() }, 'Uses AI', !on)}
+      {card(AudioLines, 'Auto captions', 'Word-by-word captions in any text look', () => go('captions'), 'Uses AI', !on)}
       {card(Music2, 'Cut to the beat', 'Your clips, cut on the beats of a song', () => go('beat'), 'Free')}
+      {card(Gauge, 'Auto velocity', 'Speeds up on every beat, slows down in between', () => go('velocity'), 'Free')}
+      {card(MicOff, 'Remove pauses', 'Cuts the silent bits out of someone talking', () => go('silence'), 'On device')}
+      {card(GraduationCap, 'Learn from an edit', 'See the cuts, beats and effects in an edit you like', () => { shut(); openLook() }, 'On device')}
       {card(UserRoundX, 'Remove background', 'Cut out the person or subject', () => go('cutout'), 'On device')}
       {card(Type, 'Text behind subject', 'Words that sit behind the person', () => go('cutout'), 'On device')}
       {card(Calendar, 'Posting schedule', 'Line clips up to post over the week', () => { shut(); openSchedule() })}
@@ -127,6 +134,41 @@ function Beat() {
   </Sheet>
 }
 
+function Velocity() {
+  const c = useS(s => s.project.comps[s.comp]), sel = useS(s => s.sel), assets = useS(s => s.project.assets), moving = c.layers.filter(l => l.p.speed && l.type !== 'audio' && l.type !== 'text'), picked = moving.filter(l => sel.includes(l.id)), [all, setAll] = useState(!picked.length), [how, setHow] = useState(1), [hits, setHits] = useState(false), [busy, setBusy] = useState(false)
+  const song = c.layers.some(l => l.asset && assets[l.asset]?.hasAudio), marks = c.markers.filter(m => m.kind === 'beat').length, use = all || !picked.length ? moving : picked
+  const run = async () => { setBusy(true); try { if (!marks) { const r = await findBeats(hits ? 'hits' : 'beats'); if (!r && !comp().markers.length) return } const n = velocityOnBeats(use.map(l => l.id), [250, 420, 700][how], [65, 40, 25][how]); if (n) { toast(`Velocity on ${n} ${n === 1 ? 'clip' : 'clips'}. Undo takes it off again.`); shut() } else toast('No beats fall inside those clips.') } finally { setBusy(false) } }
+  const add = async () => { const ids = await importMedia(undefined, false, 'audio/*,.mp3,.m4a,.wav,.ogg,.flac'); if (ids?.length) placeAssets(ids, 0) }
+  return <Sheet title="Auto velocity" back foot={<button className="c-b pri" disabled={!song || !use.length || busy} onClick={() => void run()}><Gauge size={15} />{busy ? 'Listening…' : 'Make it move'}</button>}>
+    {!moving.length ? <p className="c-lead">Add a video to the timeline first.</p> : !song ? <><p className="c-lead">Velocity follows a song. Add one, and it finds the beats for you.</p><button className="c-b" style={{ justifySelf: 'start' }} onClick={() => void add()}><Music2 size={14} />Add a song</button></> : <>
+      <p className="c-lead">Your clips jump forward on each beat and glide in between. The clips keep their length and place.</p>
+      {picked.length > 0 && picked.length < moving.length && <div className="ai-field"><label>Which clips</label><div className="ai-seg"><button className={cx(!all && 'on')} onClick={() => setAll(false)}>{picked.length === 1 ? 'The selected one' : `The ${picked.length} selected`}</button><button className={cx(all && 'on')} onClick={() => setAll(true)}>All {moving.length}</button></div></div>}
+      <div className="ai-field"><label>Strength</label><div className="ai-seg">{['Soft', 'Medium', 'Hard'].map((n, i) => <button key={n} className={cx(how === i && 'on')} onClick={() => setHow(i)}>{n}</button>)}</div></div>
+      {marks ? <p className="c-note">Uses the {marks} beats already marked on your timeline.</p> : <div className="ai-field"><label>Follow</label><div className="ai-seg"><button className={cx(!hits && 'on')} onClick={() => setHits(false)}>Every beat</button><button className={cx(hits && 'on')} onClick={() => setHits(true)}>Strong hits only</button></div></div>}</>}
+  </Sheet>
+}
+
+function Silence() {
+  useS(s => s.project); const sel = useS(s => s.sel), layers = talkers(), [src, setSrc] = useState(layers.find(l => sel.includes(l.id))?.id ?? layers[0]?.id ?? ''), [gap, setGap] = useState(.45), [found, setFound] = useState<{ key: string; parts: [number, number][] } | null>(null), [err, setErr] = useState('')
+  const l = comp().layers.find(x => x.id === src), a = l?.asset ? get().project.assets[l.asset] : undefined, sp = l ? steady(l) : null, key = l ? [l.id, l.in, l.out, l.start, sp, gap].join() : ''
+  useEffect(() => {
+    if (!l || !a || !sp) return; let live = true; setErr(''); setFound(null)
+    const from = Math.max(0, (l.in - l.start) * sp), to = Math.min(a.dur, (l.out - l.start) * sp)
+    void monoOf(a, from, to).then(x => { if (live) setFound({ key, parts: pauses(x, RATE, gap * sp).map(([p, q]) => [l.start + (from + p) / sp, l.start + (from + q) / sp]) }) }).catch(e => { if (live) setErr((e as Error).message) })
+    return () => { live = false }
+  }, [key])
+  const parts = found?.key === key ? found.parts : null, less = parts?.reduce((n, [p, q]) => n + q - p, 0) ?? 0
+  const run = () => { let n = 0; editComp('Remove pauses', c => { n = cutPauses(c, src, parts!, x => cloneLayer(JSON.parse(JSON.stringify(x)))) }); if (n) { toast(`Cut ${n} ${n === 1 ? 'pause' : 'pauses'}. It’s ${less.toFixed(1)} s shorter.`); shut() } }
+  return <Sheet title="Remove pauses" back foot={<button className="c-b pri" disabled={!parts?.length} onClick={run}><Scissors size={15} />{parts?.length ? `Cut ${parts.length} ${parts.length === 1 ? 'pause' : 'pauses'}` : 'Cut pauses'}</button>}>
+    {!layers.length ? <p className="c-lead">Add a clip with talking in it first.</p> : <>
+      {layers.length > 1 && <div className="ai-field"><label>Clip</label><ul className="ai-src">{layers.map(x => <li key={x.id}><button className={cx(src === x.id && 'on')} onClick={() => setSrc(x.id)}><AudioLines size={15} /><span>{x.name}</span><span className="dur">{clock(x.in)}–{clock(x.out)}</span></button></li>)}</ul></div>}
+      <div className="ai-field"><label>Cut pauses longer than</label><div className="ai-seg">{([[.3, 'Short', '0.3 s'], [.45, 'Normal', '0.5 s'], [.8, 'Long', '0.8 s']] as [number, string, string][]).map(([v, n, t]) => <button key={n} title={t} className={cx(gap === v && 'on')} onClick={() => setGap(v)}>{n}</button>)}</div></div>
+      {!sp ? <p className="ai-err">This clip changes speed along the way. Set it to a steady speed first.</p> : err ? <p className="ai-err">{err}</p> : !parts ? <p className="c-note">Listening…</p>
+        : parts.length ? <><div className="sl-bar" aria-hidden="true">{parts.map(([p, q], i) => <i key={i} style={{ left: `${(p - l!.in) / (l!.out - l!.in) * 100}%`, width: `${(q - p) / (l!.out - l!.in) * 100}%` }} />)}</div><p className="c-lead">Found {parts.length} {parts.length === 1 ? 'pause' : 'pauses'}. Without {parts.length === 1 ? 'it' : 'them'} the clip goes from {clock(l!.out - l!.in)} to {clock(l!.out - l!.in - less)}.</p></> : <p className="c-lead">No pauses that long in this clip.</p>}
+      <p className="c-note">Captions and overlays move along with the clip. A song on its own track keeps playing.</p></>}
+  </Sheet>
+}
+
 /** The selected photo or video layer, if it can be cut out. */
 const cuttable = (): { l: Layer; a: Asset } | null => { const s = get(), l = comp().layers.find(x => s.sel.includes(x.id) && (x.type === 'video' || x.type === 'image') && x.asset); const a = l?.asset ? s.project.assets[l.asset] : undefined; return l && a ? { l, a } : null }
 
@@ -185,6 +227,8 @@ export function Tools() {
   if (panel === 'settings') return <KeySetup onDone={() => go('home')} onClose={shut} />
   if (panel === 'captions') return <Captions />
   if (panel === 'beat') return <Beat />
+  if (panel === 'velocity') return <Velocity />
+  if (panel === 'silence') return <Silence />
   if (panel === 'cutout') return <Cutout />
   return <Home />
 }

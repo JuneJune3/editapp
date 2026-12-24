@@ -103,3 +103,5 @@ input[type=range]{appearance:none;height:14px;background:none;flex:1;min-width:3
 .pj-n{flex:1;padding:8px 10px}.pj-n input{width:100%;background:var(--bg);border:1px solid var(--ac);border-radius:8px;padding:8px 10px;outline:0;font-weight:600}
 .recent .more{color:var(--mut);margin:4px 0 0;width:auto}
 .home .ctas button:disabled{opacity:.45;filter:saturate(.4)}
+.qx{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;flex:1}.qx button{height:34px;border-radius:8px;background:var(--p3);font-weight:700;box-shadow:inset 0 0 0 1.5px #ff6b4555}.qx button:hover:not(:disabled){background:#ff6b4530}.qx button:disabled{opacity:.45}
+.form .chk{display:flex;align-items:center;gap:8px;color:var(--tx)}.form .chk input{accent-color:var(--ac);width:15px;height:15px}

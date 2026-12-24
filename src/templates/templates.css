@@ -41,3 +41,4 @@
 .tp-meta em svg{vertical-align:-1px}
 .tp-tabs button:disabled{opacity:.4}
 .tp-sheet footer .sq{padding:0;width:36px;margin-right:auto}
+@media (max-width:480px){.tp-sheet:not(.wide) footer .pri{flex:1 0 100%;order:-1;height:42px}.tp-sheet:not(.wide) footer .c-b:not(.pri):not(.sq){flex:1}}

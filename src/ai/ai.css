@@ -78,3 +78,5 @@
 .ai-link label{display:flex;align-items:center;gap:6px}
 .ai-range{align-items:center;font-size:12px;color:var(--mut)}
 .ai-range input{width:86px;flex:none}.ai-range select{width:80px;flex:none}
+.sl-bar{position:relative;height:22px;border-radius:7px;background:#4be3c155;overflow:hidden}.sl-bar i{position:absolute;top:0;bottom:0;background:#0d0f12;border-radius:2px;min-width:1px}
+.sc-acts{flex-wrap:wrap}.sc-ready{display:inline-flex;gap:5px;align-items:center;color:#f7c483;font-size:12px;font-weight:600}

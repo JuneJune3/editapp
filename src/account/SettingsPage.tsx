@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, CloudDownload, Download, ExternalLink } from 'lucide-react'
 import { openTools } from '../ai/Tools'
 import { useNet } from '../cloud/net'
-import { syncNow, useSync } from '../cloud/sync'
+import { dropFar, syncNow, useSync } from '../cloud/sync'
 import { useAcc } from '../cloud/supa'
 import { useMic } from '../cloud/voice'
 import { setMode } from '../mobile/Mobile'
@@ -10,7 +10,7 @@ import { cx } from '../ui/bits'
 import { desktop, isNative } from '../ui/platform'
 import { fail, set, toast, useS } from '../ui/store'
 import { savedTemplates } from '../templates/saved'
-import { useUpdate, checkUpdate, installUpdate, VERSION } from '../ui/update'
+import { useUpdate, autoUpdates, checkUpdate, installUpdate, VERSION } from '../ui/update'
 import { closeAccount, openAccount } from './Account'
 import { getPack, packReady, dropPack, PACK_MB, usePack } from './packs'
 import { saveProfile, useProfile } from './profile'
@@ -22,7 +22,7 @@ const Seg = <T extends string | number>({ v, opts, go, name }: { v: T; opts: [T,
 
 export function SettingsPage() {
   const s = useSettings(), who = useAcc(x => x.me), prof = useProfile(x => x.p), sync = useSync(), on = useNet(x => x.on), mode = useS(x => x.mode), q = useS(x => x.quality), blur = useS(x => x.blur), snap = useS(x => x.snap), off = useS(x => x.offline), pack = usePack(), upd = useUpdate()
-  const [mics, setMics] = useState<MediaDeviceInfo[]>([]), [used, setUsed] = useState<number | null>(null), [saved, setSaved] = useState(0), [note, setNote] = useState(typeof Notification === 'undefined' ? 'none' : Notification.permission)
+  const [mics, setMics] = useState<MediaDeviceInfo[]>([]), [used, setUsed] = useState<number | null>(null), [saved, setSaved] = useState(0), [bin, setBin] = useState(false), gone = who && s.sync ? sync.far.filter(f => f.gone_at) : [], [note, setNote] = useState(typeof Notification === 'undefined' ? 'none' : Notification.permission)
   useEffect(() => { void navigator.mediaDevices?.enumerateDevices?.().then(d => setMics(d.filter(x => x.kind === 'audioinput' && x.label))).catch(() => {}); if (!desktop) void navigator.storage?.estimate?.().then(e => setUsed(e.usage ?? null)).catch(() => {}); void packReady(); void savedTemplates().then(l => setSaved(l.length)) }, [])
   return <div className="st">
     <h3>Editing</h3>
@@ -33,6 +33,8 @@ export function SettingsPage() {
 
     <h3>Saving and exporting</h3>
     <Row name="Projects on every device" hint={!who ? 'Sign in to use this.' : sync.note ? sync.note : s.sync ? <>Your edits are kept in your account. Clips stay on the device they're on.{sync.busy ? ' Checking…' : ''}</> : 'Projects stay on this device only.'}>{who ? <><Sw name="Projects on every device" on={s.sync} go={v => change({ sync: v })} />{s.sync && <button className="c-b" disabled={sync.busy || !on} onClick={() => void syncNow()}>Sync now</button>}</> : <button className="c-b" onClick={() => openAccount('me')}>Sign in</button>}</Row>
+    {gone.length > 0 && <Row name="Recently deleted" hint="Kept for 30 days."><button className="c-b" aria-expanded={bin} onClick={() => setBin(!bin)}>{bin ? 'Hide' : `Show ${gone.length}`}</button></Row>}
+    {bin && <ul className="st-bin">{gone.map(f => <li key={f.id}>{f.thumb ? <img src={f.thumb} alt="" /> : <i />}<b>{f.name}</b><button className="c-b" disabled={!on} onClick={() => void dropFar(f.id, true).then(() => toast(`“${f.name}” is back in your projects.`)).catch(fail)}>Bring back</button></li>)}</ul>}
     <Row name="Usual export size"><Seg name="Usual export size" v={s.res} opts={[[720, '720p'], [1080, '1080p'], [0, 'Project']]} go={v => change({ res: v })} /></Row>
     <Row name="“Made with EditApp” ending" hint="A one and a half second ending. Leave it on and get 3 AI credits on each day you export."><Sw name="Made with EditApp ending" on={s.ending} go={v => change({ ending: v })} /></Row>
 
@@ -53,7 +55,7 @@ export function SettingsPage() {
 
     <h3>About</h3>
     <Row name={`EditApp ${VERSION}`} hint={upd.state === 'new' ? `Version ${upd.version} is out.` : upd.state === 'get' ? `Getting version ${upd.version}, ${Math.round(upd.done * 100)}%` : upd.state === 'ready' ? `Version ${upd.version} is ready.` : upd.state === 'ok' ? 'You have the newest version.' : undefined}>{(desktop || isNative) && (upd.state === 'ready' || upd.state === 'new' ? <button className="c-b pri" onClick={() => void installUpdate().catch(fail)}><Download size={15} />Update</button> : <button className="c-b" disabled={upd.state === 'look' || upd.state === 'get' || !on} onClick={() => void checkUpdate(true).catch(fail)}>{upd.state === 'look' ? 'Checking…' : 'Check for updates'}</button>)}</Row>
-    {isNative && <Row name="Update by itself" hint="New versions download on Wi-Fi and install while you're not using the app."><Sw name="Update by itself" on={s.updates} go={v => { change({ updates: v }); if (v) void checkUpdate(true).catch(() => {}) }} /></Row>}
+    {isNative && <Row name="Update by itself" hint="New versions download on Wi-Fi and install while you're not using the app."><Sw name="Update by itself" on={s.updates} go={v => { change({ updates: v }); void autoUpdates(v).then(() => { if (v) void checkUpdate(true) }).catch(() => {}) }} /></Row>}
     <p className="st-links">{[['Privacy', 'https://editapp.pages.dev/privacy.html'], ['Terms', 'https://editapp.pages.dev/terms.html'], ['Report a problem', 'https://github.com/JuneJune3/editapp/issues'], ['Source code', 'https://github.com/JuneJune3/editapp']].map(([n, u]) => <a key={u} href={u} target="_blank" rel="noreferrer">{n}<ExternalLink size={12} /></a>)}</p>
   </div>
 }

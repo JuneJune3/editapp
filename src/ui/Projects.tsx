@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Cloud as CloudI, CloudCheck, Film, Users } from 'lucide-react'
 import { useNet } from '../cloud/net'
-import { dropFar, everything, onProjects, openFar, syncing, type Shown } from '../cloud/sync'
+import type { Project } from '../core/types'
+import { dropFar, everything, farDoc, onProjects, openFar, syncing, type Shown } from '../cloud/sync'
 import { useAcc } from '../cloud/supa'
 import { duplicate, openLib, remove, rename } from './library'
 import { usedFonts } from './persist'
+import { getData } from './platform'
 import { fail, set, toast } from './store'
 
 /** Everything there is to open: on this device, or waiting in the account. Both home screens use it. */
@@ -25,6 +27,8 @@ export async function openShown(i: Shown) {
 }
 export const removeShown = (i: Shown) => (i.where === 'account' ? dropFar(i.id) : remove(i.id)).catch(fail)
 export const renameShown = (i: Shown, n: string) => (i.where === 'account' ? openFar(i.id).then(() => set({ view: 'home' })).then(() => rename(i.id, n)) : rename(i.id, n)).catch(fail)
+/** Same edit, new clips. */
+export async function styleFrom(i: Shown) { try { const p = i.where === 'account' ? await farDoc(i.id) : await getData<Project | null>('proj-' + i.id, null); if (!p?.comps) throw new Error('That project can’t be opened.'); await (await import('../templates/api')).copyStyle(p) } catch (e) { fail(e) } }
 export const copyShown = (i: Shown) => duplicate(i.id).catch(fail)
 /** A small sign for where a project lives. Nothing is shown for ones that are only here and aren't meant to sync. */
 export function Where({ i }: { i: Shown }) {

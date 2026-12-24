@@ -48,6 +48,8 @@ async function read(id: string): Promise<{ doc: Project; rev: number } | null> {
   return data ? { doc: data.doc as Project, rev: Number(data.rev) } : null
 }
 
+export const farDoc = async (id: string) => (await read(id))?.doc ?? null
+
 /** Compare this device with the account and bring both up to date. */
 export function syncNow(): Promise<void> {
   return oneByOne(async () => {
