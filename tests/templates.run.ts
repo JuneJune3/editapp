@@ -21,7 +21,7 @@ const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.
 await page.waitForFunction(`!window.ea.get().busy && Object.keys(window.ea.get().project.assets).length === 1`)
 await page.evaluate(`(async () => {
   const s = window.ea.get(); window.ea.placeAssets(Object.keys(s.project.assets))
-  const T = await import('/src/templates/templates.ts'), F = await import('/src/core/factory.ts')
+  const T = await import('/src/templates/api.ts'), F = await import('/src/core/factory.ts')
   window.ea.editComp('t', c => { const t = F.mkLayer('text', c, { name: 'Title' }); t.text.text = 'MY EDIT'; c.layers.unshift(t) })
   const { doc } = T.toTemplateDoc(window.ea.get().project, window.ea.get().comp)
   const p = JSON.parse(JSON.stringify(doc)); p.id = 'ptest'

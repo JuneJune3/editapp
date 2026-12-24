@@ -7,7 +7,7 @@ import { pickFiles } from '../ui/platform'
 import { me, useAcc } from '../cloud/supa'
 import { openPanel } from '../cloud/Cloud'
 import { CreditsLine } from '../ai/AI'
-import { applyCreator, feed, fillSlot, isAdmin, myCreator, pending, publish, removeTemplate, review, useFill, useTemplate, type Creator, type Sort, type Template } from './templates'
+import { applyCreator, feed, fillSlot, isAdmin, myCreator, pending, publish, removeTemplate, review, useFill, useTemplate, type Creator, type Sort, type Template } from './api'
 import './templates.css'
 
 type View = 'feed' | 'one' | 'creator' | 'publish' | 'admin'
