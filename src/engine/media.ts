@@ -216,7 +216,8 @@ async function decodeBlock(a: Asset, n: number): Promise<Block> {
   if (!m.audio) return [L, R]
   for await (const { buffer, timestamp } of buffers(a, m.audio, Math.max(0, n - 0.01), n + 1)) {
     const r = buffer.sampleRate / RATE, l = buffer.getChannelData(0), q = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : l
-    const from = Math.max(0, Math.ceil((timestamp - n) * RATE)), to = Math.min(RATE, Math.ceil((timestamp + buffer.duration - n) * RATE))
+    // times are rounded to a millionth of a second, so two pieces can miss each other by one sample; reach one further and let the next piece write over it
+    const from = Math.max(0, Math.ceil((timestamp - n) * RATE)), to = Math.min(RATE, Math.ceil((timestamp + buffer.duration - n) * RATE) + 1)
     for (let i = from; i < to; i++) {
       const p = Math.max(0, ((i / RATE) + n - timestamp) * RATE * r), k = Math.min(l.length - 1, Math.floor(p)), f = p - k, k2 = Math.min(l.length - 1, k + 1)
       L[i] = l[k] + (l[k2] - l[k]) * f; R[i] = q[k] + (q[k2] - q[k]) * f

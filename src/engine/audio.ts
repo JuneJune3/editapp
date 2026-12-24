@@ -153,13 +153,13 @@ export interface Beats { bpm: number; beats: number[]; hits: number[] }
 export function detectBeats(x: Float32Array, rate = RATE): Beats {
   const N = 1024, H = 512, fps = rate / H, F = Math.floor((x.length - N) / H)
   if (F < 50) return { bpm: 0, beats: [], hits: [] }
-  const env = new Float32Array(F), low = new Float32Array(F), win = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)), prev = new Float32Array(40), re = new Float32Array(N), im = new Float32Array(N)
+  const env = new Float32Array(F), low = new Float32Array(F), win = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)), prev = new Float32Array(40), was = new Float32Array(40), re = new Float32Array(N), im = new Float32Array(N)
   const edge = Array.from({ length: 41 }, (_, i) => Math.round(1 + (Math.pow(2, i / 40 * 8.6) - 1) / (Math.pow(2, 8.6) - 1) * (N / 2 - 41)) + i)
   for (let f = 0; f < F; f++) {
     for (let i = 0; i < N; i++) { re[i] = x[f * H + i] * win[i]; im[i] = 0 }
     fft(re, im)
     let s = 0, lo = 0
-    for (let b = 0; b < 40; b++) { let e = 0; for (let k = edge[b]; k < edge[b + 1]; k++) e += re[k] * re[k] + im[k] * im[k]; const d = Math.log1p(e * 10); if (f) { const r = Math.max(0, d - prev[b]); s += r * (b < 8 ? 1.6 : 1); if (b < 6) lo += r } prev[b] = d }
+    for (let b = 0; b < 40; b++) { let e = 0; for (let k = edge[b]; k < edge[b + 1]; k++) e += re[k] * re[k] + im[k] * im[k]; const d = Math.log1p(e * 10); if (f) { const r = Math.max(0, d - prev[b]); s += r * (b < 8 ? 1.6 : 1); if (b < 6) lo += Math.max(0, Math.sqrt(e) - Math.sqrt(was[b])) } prev[b] = d; was[b] = e }
     env[f] = s; low[f] = lo
   }
   const W = Math.round(fps * 0.5), on = new Float32Array(F)
@@ -171,7 +171,9 @@ export function detectBeats(x: Float32Array, rate = RATE): Beats {
   let best = 0, per = 0
   const ac = (lag: number) => { let s = 0; const a = Math.floor(lag), u = lag - a; for (let i = 0; i + a + 1 < F; i++) s += on[i] * (on[i + a] * (1 - u) + on[i + a + 1] * u); return s / (F - a) }
   for (let bpm = 60; bpm <= 200; bpm += 0.5) { const lag = fps * 60 / bpm, w = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 125) / 0.9, 2)), s = (ac(lag) + 0.5 * ac(lag * 2) + 0.25 * ac(lag * 4)) * w; if (s > best) { best = s; per = lag } }
-  const sm = on.map((_, i) => { let s = 0; for (let k = -2; k <= 2; k++) s += (on[i + k] ?? 0) * [0.4, 0.8, 1, 0.8, 0.4][k + 2]; return s })
+  // the kick counts as much as everything else together, so a loud hi-hat can't pull the beat off it halfway through a song
+  let ls = 0; for (const v of low) ls += v * v; ls = Math.sqrt(ls / F) || 1
+  const sm = on.map((_, i) => { let s = 0; for (let k = -2; k <= 2; k++) s += ((on[i + k] ?? 0) + (low[i + k] ?? 0) / ls) * [0.4, 0.8, 1, 0.8, 0.4][k + 2]; return s })
   const sc = new Float32Array(F), from = new Int32Array(F).fill(-1)
   for (let i = 0; i < F; i++) { let b = 0, bj = -1; for (let j = Math.max(0, Math.round(i - 2 * per)); j <= i - per / 2; j++) { const v = sc[j] - 100 * Math.pow(Math.log((i - j) / per), 2); if (v > b) { b = v; bj = j } } sc[i] = sm[i] + b; from[i] = bj }
   let end = F - 1; for (let i = Math.max(0, Math.floor(F - per * 1.5)); i < F; i++) if (sc[i] > sc[end]) end = i

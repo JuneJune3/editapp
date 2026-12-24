@@ -100,7 +100,7 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
         const px = n.x + textWidth(x, pre, L.track), w = textWidth(x, p, L.track), now = i === on, past = mode === 'fill' && i < on
         if (now && mode === 'box') { const m = L.size * .14, r = L.size * .16; x.fillStyle = lit; x.beginPath(); x.roundRect(px - m, n.y - L.size * .86, w + m * 2, L.size * 1.1, r); x.fill() }
         ink = (now && mode !== 'box') || past ? lit : ''
-        if (now && mode === 'pop') { const u = Math.min(1, since / .13), k = 1 + .16 * Math.sin(Math.min(1, u) * Math.PI * .72) / Math.sin(Math.PI * .72), cx = px + w / 2, cy = n.y - L.size * .35; x.save(); x.translate(cx, cy); x.scale(k, k); put(p, -w / 2, L.size * .35); x.restore() } else put(p, px, n.y)
+        if (now && mode === 'pop') { const u = Math.min(1, since / .13), k = 1 + .09 * Math.sin(Math.min(1, u) * Math.PI * .72) / Math.sin(Math.PI * .72), cx = px + w / 2, cy = n.y - L.size * .35; x.save(); x.translate(cx, cy); x.scale(k, k); put(p, -w / 2, L.size * .35); x.restore() } else put(p, px, n.y)
         ink = ''; i++
       }
       pre += p
