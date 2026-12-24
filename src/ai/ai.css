@@ -80,3 +80,8 @@
 .ai-range input{width:86px;flex:none}.ai-range select{width:80px;flex:none}
 .sl-bar{position:relative;height:22px;border-radius:7px;background:#4be3c155;overflow:hidden}.sl-bar i{position:absolute;top:0;bottom:0;background:#0d0f12;border-radius:2px;min-width:1px}
 .sc-acts{flex-wrap:wrap}.sc-ready{display:inline-flex;gap:5px;align-items:center;color:#f7c483;font-size:12px;font-weight:600}
+/* face and object tracking */
+.tr-pic{position:relative;margin:0 auto;border-radius:12px;overflow:hidden;background:#000;touch-action:none;cursor:crosshair}.tr-pic canvas{width:100%;height:100%;display:block}
+.tr-pic i{position:absolute;pointer-events:none;border-radius:9px;box-shadow:inset 0 0 0 2px #ffffff8c,0 0 0 1px #0006}.tr-pic .on{box-shadow:inset 0 0 0 3px var(--ac),0 0 0 1px #0006}
+.tr-emoji{display:flex;gap:7px}.tr-emoji button{flex:1;height:44px;font-size:23px;border-radius:11px;background:var(--p1)}.tr-emoji button:hover:not(:disabled){background:var(--p3)}
+.tr-pick{cursor:default}.tr-pick>span>span{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}.tr-pick button{background:var(--p2);border-radius:7px;padding:4px 9px;font-size:12px}

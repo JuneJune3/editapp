@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { AudioLines, Calendar, ChevronLeft, CloudOff, Film, Gauge, GraduationCap, Link2, MicOff, Music2, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
+import { AudioLines, Calendar, ChevronLeft, CloudOff, Film, Gauge, GraduationCap, Link2, MicOff, Music2, ScanFace, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { cloneLayer, comp, edit, editComp, fail, findBeats, get, importMedia, openComp, placeAssets, set, toast, useS, velocityOnBeats } from '../ui/store'
 import { useNet } from '../cloud/net'
@@ -18,18 +18,19 @@ import { openClips, openSchedule } from './ClipsTab'
 import { transcribeAsset } from './transcribe'
 import { buildCaptions, chunkCaptions } from './captions'
 import { buildBeatEdit } from './beatcut'
+import { Track } from './TrackPanel'
 import { attachMask, makeMask, subjectInFront } from './cutout'
 import { linkSupported } from './link'
 import { loadFont, usedFonts } from '../ui/persist'
 import './ai.css'
 
-export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence'
+export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence' | 'track'
 const ui = create<{ open: boolean; panel: ToolPanel }>(() => ({ open: false, panel: 'home' }))
 export const openTools = (panel: ToolPanel = 'home') => ui.setState({ open: true, panel })
-const shut = () => ui.setState({ open: false })
+export const shut = () => ui.setState({ open: false })
 const go = (panel: ToolPanel) => ui.setState({ panel })
 
-function Sheet({ title, children, foot, back }: { title: string; children: React.ReactNode; foot?: React.ReactNode; back?: boolean }) {
+export function Sheet({ title, children, foot, back }: { title: string; children: React.ReactNode; foot?: React.ReactNode; back?: boolean }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [])
   return <div className="c-veil" onPointerDown={e => { if (e.target === e.currentTarget) shut() }}>
     <div className="c-sheet ai-tools" role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => e.stopPropagation()}>
@@ -51,6 +52,7 @@ function Home() {
       {card(Gauge, 'Auto velocity', 'Speeds up on every beat, slows down in between', () => go('velocity'), 'Free')}
       {card(MicOff, 'Remove pauses', 'Cuts the silent bits out of someone talking', () => go('silence'), 'On device')}
       {card(GraduationCap, 'Learn from an edit', 'See the cuts, beats and effects in an edit you like', () => { shut(); openLook() }, 'On device')}
+      {card(ScanFace, 'Face and object tracking', 'Stick things to a face, hide it, or keep it in frame', () => go('track'), 'On device')}
       {card(UserRoundX, 'Remove background', 'Cut out the person or subject', () => go('cutout'), 'On device')}
       {card(Type, 'Text behind subject', 'Words that sit behind the person', () => go('cutout'), 'On device')}
       {card(Film, 'My clips', 'Every clip you’ve saved, ready to post', () => { shut(); openClips() })}
@@ -231,5 +233,6 @@ export function Tools() {
   if (panel === 'velocity') return <Velocity />
   if (panel === 'silence') return <Silence />
   if (panel === 'cutout') return <Cutout />
+  if (panel === 'track') return <Track />
   return <Home />
 }

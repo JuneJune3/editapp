@@ -14,11 +14,16 @@ type Model = { ort: typeof import('onnxruntime-web/wasm'); s: import('onnxruntim
 let loading: Promise<Model> | null = null
 const base = () => new URL('./ai/', location.href).href
 
+/** The runtime both on-device models share. */
+export async function loadOrt() {
+  const ort = await import('onnxruntime-web/wasm')
+  ort.env.wasm.wasmPaths = base()
+  ort.env.wasm.numThreads = (globalThis as any).crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1
+  return { ort, base: base() }
+}
 export function loadModel(): Promise<Model> {
   return loading ??= (async () => {
-    const ort = await import('onnxruntime-web/wasm')
-    ort.env.wasm.wasmPaths = base()
-    ort.env.wasm.numThreads = (globalThis as any).crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1
+    const { ort } = await loadOrt()
     const s = await ort.InferenceSession.create(base() + 'u2netp.onnx', { executionProviders: ['wasm'], graphOptimizationLevel: 'all' })
     return { ort, s }
   })().catch(e => { loading = null; throw new Error('The background remover couldn’t start: ' + (e instanceof Error ? e.message : String(e))) })
