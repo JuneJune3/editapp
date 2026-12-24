@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { AudioLines, Calendar, ChevronLeft, Music2, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
+import { AudioLines, Calendar, Link2, ChevronLeft, Music2, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { comp, edit, editComp, fail, get, importMedia, openComp, set, toast, useS } from '../ui/store'
 import { uid } from '../core/anim'
@@ -15,6 +15,7 @@ import { transcribeAsset } from './transcribe'
 import { buildCaptions, chunkCaptions } from './captions'
 import { buildBeatEdit } from './beatcut'
 import { attachMask, makeMask, subjectInFront } from './cutout'
+import { linkSupported } from './link'
 import { loadFont, usedFonts } from '../ui/persist'
 import './ai.css'
 
@@ -40,6 +41,7 @@ function Home() {
     <CreditsLine />
     <div className="ai-cards">
       {card(Scissors, 'Find clips', 'Pick the best short moments from a long video', () => { shut(); openAIClips() })}
+      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link, get the best clips', () => { shut(); openAIClips() })}
       {card(AudioLines, 'Auto captions', 'Word-by-word captions in any text look', () => go('captions'), 'Uses AI')}
       {card(Music2, 'Cut to the beat', 'Your clips, cut on the beats of a song', () => go('beat'), 'Free')}
       {card(UserRoundX, 'Remove background', 'Cut out the person or subject', () => go('cutout'), 'On device')}

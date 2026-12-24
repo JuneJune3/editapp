@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { Check, Clock, Film, Key, Scissors, Sparkles, X } from 'lucide-react'
+import { Check, Clock, Download, Film, Key, Link2, Scissors, Sparkles, X } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { edit, fail, get, importMedia, loadProject, openComp, set, toast, useS } from '../ui/store'
 import { mkProject } from '../core/factory'
@@ -17,6 +17,7 @@ import { buildClips } from './clips'
 import { addPosts } from './queue'
 import { CADENCE, spread, type Cadence } from './schedtime'
 import { openSchedule } from './Schedule'
+import { cancelLink, fetchLink, linkSupported, looksLikeLink, parseTime, type LinkProgress } from './link'
 import './ai.css'
 
 const ui = create<{ open: boolean }>(() => ({ open: false }))
@@ -119,11 +120,21 @@ function Finder() {
   const [hour, setHour] = useState(18)
   const [cadence, setCadence] = useState<Cadence>('day')
 
+  const [link, setLink] = useState(''), [from, setFrom] = useState(''), [to, setTo] = useState(''), [quality, setQuality] = useState(1080)
+  const [dl, setDl] = useState<LinkProgress | null>(null)
   const a = src ? (assets[src] as Asset) : null
   const tooLong = a && a.dur > MAX_AUDIO_SEC
 
   const add = async () => {
     try { const ids = await importMedia(undefined, false); const v = ids.map(i => get().project.assets[i]).find(x => x?.kind === 'video'); if (v) setSrc(v.id) } catch (e) { fail(e) }
+  }
+  const grab = async () => {
+    const f = parseTime(from), t = parseTime(to)
+    if (Number.isNaN(f) || Number.isNaN(t)) return setErr('Write times like 12:30 or 1:02:00.')
+    if (f != null && t != null && t <= f) return setErr('The end time should come after the start.')
+    setErr(''); setDl({ text: 'Starting…' })
+    try { const id = await fetchLink(link, f != null || t != null ? [f ?? 0, t ?? 24 * 3600] : null, quality, setDl); setSrc(id); setLink(''); toast('Video downloaded. Now find the clips.') }
+    catch (e) { if ((e as Error).message !== 'cancelled') setErr(e instanceof Error ? e.message : String(e)) } finally { setDl(null) }
   }
   const run = async () => {
     if (!a) return
@@ -151,6 +162,10 @@ function Finder() {
     } catch (e) { fail(e) }
   }
 
+  if (dl) return <Sheet title="Getting the video" foot={<button className="c-b" onClick={() => void cancelLink()}>Cancel</button>}><div className="ai-prog"><div className="ai-spin" /><p>{dl.text}{dl.pct != null && dl.pct > 0 ? ` ${Math.round(dl.pct)}%` : ''}</p>
+    {(dl.pct != null || dl.total) && <div className="pbar" style={{ width: '100%' }}><i style={{ width: `${dl.total ? (dl.done ?? 0) / dl.total * 100 : dl.pct ?? 0}%` }} /></div>}
+    <p className="c-note">{dl.eta ? `About ${typeof dl.eta === 'number' ? fmtDur(dl.eta) : dl.eta} left. ` : ''}Long streams take a while. It downloads straight to this device.</p></div></Sheet>
+
   if (stage.kind === 'run') return <Sheet title="Finding clips"><div className="ai-prog"><div className="ai-spin" /><p>{stage.text}</p><p className="c-note">This can take a minute on a long video.</p></div></Sheet>
 
   if (stage.kind === 'done') return <Sheet title="Clips found" foot={<><button className="c-b" onClick={() => setStage({ kind: 'idle' })}>Back</button><button className="c-b pri" onClick={make}><Scissors size={15} />Create selected</button></>}>
@@ -172,11 +187,23 @@ function Finder() {
     {!vids.length ? <>
       <p className="c-lead">Pick a long video and the AI will suggest the best short moments to cut.</p>
       <button className="c-b" onClick={add}><Film size={15} />Add a video</button>
+      {linkSupported() && <div className="ai-field ai-link"><label htmlFor="ai-url"><Link2 size={14} />Or paste a YouTube or Twitch link</label>
+      <div className="ai-row"><input id="ai-url" className="c-in" style={{ flex: 1 }} placeholder="https://youtube.com/watch?v=…" value={link} onChange={e => setLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && looksLikeLink(link)) void grab() }} />
+        <button className="c-b pri" disabled={!looksLikeLink(link)} onClick={() => void grab()}><Download size={15} />Get it</button></div>
+      {looksLikeLink(link) && <div className="ai-row ai-range"><span>Only part of it?</span><input className="c-in" placeholder="from 0:00" value={from} onChange={e => setFrom(e.target.value)} aria-label="From" /><input className="c-in" placeholder="to end" value={to} onChange={e => setTo(e.target.value)} aria-label="To" />
+        <select className="c-in" value={quality} onChange={e => setQuality(+e.target.value)} aria-label="Quality">{[480, 720, 1080].map(q => <option key={q} value={q}>{q}p</option>)}</select></div>}
+    </div>}
     </> : <>
       <div className="ai-field"><label>Video</label>
         <ul className="ai-src">{vids.map(v => <li key={v.id}><button className={cx(src === v.id && 'on')} onClick={() => setSrc(v.id)}><Film size={15} /><span>{v.name}</span><span className="dur">{fmtDur(v.dur)}</span></button></li>)}</ul>
         <button className="c-b" style={{ justifySelf: 'start' }} onClick={add}><Film size={14} />Add another</button>
       </div>
+      {linkSupported() && <div className="ai-field ai-link"><label htmlFor="ai-url"><Link2 size={14} />Or paste a YouTube or Twitch link</label>
+      <div className="ai-row"><input id="ai-url" className="c-in" style={{ flex: 1 }} placeholder="https://youtube.com/watch?v=…" value={link} onChange={e => setLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && looksLikeLink(link)) void grab() }} />
+        <button className="c-b pri" disabled={!looksLikeLink(link)} onClick={() => void grab()}><Download size={15} />Get it</button></div>
+      {looksLikeLink(link) && <div className="ai-row ai-range"><span>Only part of it?</span><input className="c-in" placeholder="from 0:00" value={from} onChange={e => setFrom(e.target.value)} aria-label="From" /><input className="c-in" placeholder="to end" value={to} onChange={e => setTo(e.target.value)} aria-label="To" />
+        <select className="c-in" value={quality} onChange={e => setQuality(+e.target.value)} aria-label="Quality">{[480, 720, 1080].map(q => <option key={q} value={q}>{q}p</option>)}</select></div>}
+    </div>}
       {tooLong && <p className="ai-err">That video is over {Math.round(MAX_AUDIO_SEC / 3600)} hours — too long to send at once. Trim it first.</p>}
       <div className="ai-field"><label>What are you after? <span style={{ fontWeight: 400 }}>(optional)</span></label>
         <input className="c-in" placeholder="e.g. funny bits, strong advice, big reveals" value={want} onChange={e => setWant(e.target.value)} />

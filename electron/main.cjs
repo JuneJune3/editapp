@@ -81,6 +81,7 @@ on('signin', u => { if (typeof u === 'string' && u.startsWith(AUTH)) shell.openE
 on('win', a => { if (a === 'min') win.minimize(); else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize(); else if (a === 'close') win.close(); else if (a === 'full') win.setFullScreen(!win.isFullScreen()) })
 on('reallyClose', () => { closing = true; win.close() })
 on('ready', () => { const p = pending; pending = null; if (p) win.webContents.send('open', p); const a = waiting; waiting = null; if (a) win.webContents.send('auth', a) })
+require('./linkclip.cjs')(on, () => win, allow)
 on('update', async () => {
   try { const r = await net.fetch('https://api.github.com/repos/JuneJune3/editapp/releases/latest', { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) return null; const t = String((await r.json()).tag_name).replace(/^v/, ''), n = x => x.split('.').map(Number), [a, b] = [n(t), n(app.getVersion())]; for (let i = 0; i < 3; i++) if ((a[i] || 0) !== (b[i] || 0)) return a[i] > b[i] ? t : null; return null } catch { return null }
 })

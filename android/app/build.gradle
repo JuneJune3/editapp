@@ -14,6 +14,8 @@ android {
         versionCode ver[0] * 10000 + ver[1] * 100 + ver[2]
         versionName pkg.version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // link downloads bundle yt-dlp's Python and FFmpeg as native code: 64-bit phones (and the x86_64 emulator) only, to keep the app small
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -30,6 +32,7 @@ android {
             }
         }
     }
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildTypes {
         release {
             if (keystore) signingConfig signingConfigs.release
@@ -55,6 +58,8 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
+    implementation "io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1"
 }
 
 apply from: 'capacitor.build.gradle'

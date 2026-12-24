@@ -13,7 +13,15 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.yausername.ffmpeg.FFmpeg;
+import com.yausername.youtubedl_android.YoutubeDL;
+import com.yausername.youtubedl_android.YoutubeDLRequest;
+import com.yausername.youtubedl_android.YoutubeDLResponse;
+import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.io.OutputStream;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -92,6 +100,102 @@ public class EditAppNative extends Plugin {
             if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
+        call.resolve();
+    }
+
+    // ---- Paste a YouTube or Twitch link: yt-dlp + FFmpeg run on the phone (youtubedl-android) ----
+    private final ExecutorService clipper = Executors.newSingleThreadExecutor();
+    private volatile boolean clipInit = false;
+    private static final String CLIP_ID = "editapp-link";
+
+    private File linkDir() { File d = new File(getContext().getCacheDir(), "links"); d.mkdirs(); return d; }
+
+    private static boolean okLink(String u) {
+        try {
+            Uri x = Uri.parse(u.trim());
+            String sch = x.getScheme(), h = x.getHost();
+            if (h == null || !("https".equals(sch) || "http".equals(sch))) return false;
+            h = h.toLowerCase(Locale.ROOT).replaceFirst("^(www|m|music)\\.", "");
+            return h.equals("youtube.com") || h.equals("youtu.be") || h.equals("twitch.tv") || h.endsWith(".twitch.tv");
+        } catch (Exception e) { return false; }
+    }
+    private static String t2(double s) { long n = Math.max(0, (long) Math.floor(s)); return String.format(Locale.ROOT, "%d:%02d:%02d", n / 3600, (n / 60) % 60, n % 60); }
+
+    private void progress(String text, double pct, long eta) {
+        JSObject m = new JSObject(); m.put("text", text); m.put("pct", pct); m.put("eta", eta); notifyListeners("clipProgress", m);
+    }
+
+    @PluginMethod
+    public void clipFetch(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!okLink(url)) { call.reject("Paste a YouTube or Twitch link."); return; }
+        Double a = call.getDouble("from"), b = call.getDouble("to");
+        int h = Math.max(360, Math.min(1080, call.getInt("quality", 720)));
+        call.setKeepAlive(true);
+        clipper.execute(() -> {
+            awakeNow(true);
+            try {
+                if (!clipInit) {
+                    progress("Getting ready (first time only)\u2026", 0, -1);
+                    YoutubeDL.getInstance().init(getContext().getApplicationContext());
+                    FFmpeg.getInstance().init(getContext().getApplicationContext());
+                    clipInit = true;
+                    try { YoutubeDL.getInstance().updateYoutubeDL(getContext().getApplicationContext(), YoutubeDL.UpdateChannel._STABLE); } catch (Exception ignored) { }
+                }
+                File dir = linkDir();
+                for (File old : dir.listFiles()) old.delete();
+                YoutubeDLRequest r = new YoutubeDLRequest(url.trim());
+                r.addOption("--no-playlist"); r.addOption("--no-mtime"); r.addOption("--restrict-filenames");
+                r.addOption("-f", "bv*[height<=" + h + "][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=" + h + "]+ba/b[height<=" + h + "]/b");
+                r.addOption("-S", "vcodec:h264,acodec:aac");
+                r.addOption("--merge-output-format", "mp4"); r.addOption("--remux-video", "mp4");
+                r.addOption("-o", new File(dir, "%(title).60B [%(id)s].%(ext)s").getAbsolutePath());
+                r.addOption("--print", "after_move:filepath");
+                if (a != null && b != null && b > a) { r.addOption("--download-sections", "*" + t2(a) + "-" + t2(b)); r.addOption("--force-keyframes-at-cuts"); }
+                progress("Downloading", 0, -1);
+                YoutubeDLResponse res = YoutubeDL.getInstance().execute(r, CLIP_ID, (pct, eta, line) -> { progress(pct >= 100 ? "Putting it together\u2026" : "Downloading", pct, eta); return kotlin.Unit.INSTANCE; });
+                String path = null;
+                for (String line : res.getOut().split("\n")) { String t = line.trim(); if (t.startsWith("/") && new File(t).exists()) path = t; }
+                if (path == null) throw new Exception("The video couldn\u2019t be saved.");
+                File f = new File(path);
+                call.resolve(new JSObject().put("path", path).put("name", f.getName()).put("bytes", f.length()));
+            } catch (YoutubeDL.CanceledException e) {
+                call.reject("cancelled");
+            } catch (Exception e) {
+                call.reject(friendly(String.valueOf(e.getMessage())));
+            } finally {
+                awakeNow(false);
+                call.setKeepAlive(false);
+            }
+        });
+    }
+    private void awakeNow(boolean on) {
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+    private static String friendly(String e) {
+        String s = e.toLowerCase(Locale.ROOT);
+        if (s.contains("private") || s.contains("members-only") || s.contains("confirm your age")) return "That video is private, members-only or age-restricted, so it can\u2019t be downloaded.";
+        if (s.contains("not a bot")) return "YouTube is asking for a sign-in check right now. Try again in a while.";
+        if (s.contains("unavailable") || s.contains("does not exist")) return "That video isn\u2019t available.";
+        if (s.contains("is live") || s.contains("live event")) return "That stream is still live. Try again once it has ended.";
+        if (s.contains("unable to download") || s.contains("timed out") || s.contains("network")) return "The download stopped. Check your internet and try again.";
+        String[] lines = e.trim().split("\n");
+        String last = lines[lines.length - 1].replaceFirst("^ERROR:\\s*(\\[[^\\]]+\\]\\s*)?", "");
+        return "The video couldn\u2019t be downloaded. " + (last.length() > 200 ? last.substring(0, 200) : last);
+    }
+
+    @PluginMethod
+    public void clipCancel(PluginCall call) { YoutubeDL.getInstance().destroyProcessById(CLIP_ID); call.resolve(); }
+
+    /** The page has copied the file into the project: free the space. */
+    @PluginMethod
+    public void clipDone(PluginCall call) {
+        String p = call.getString("path", "");
+        File f = new File(p);
+        try { if (f.getCanonicalPath().startsWith(linkDir().getCanonicalPath() + File.separator)) f.delete(); } catch (IOException ignored) { }
         call.resolve();
     }
 }
