@@ -1,0 +1,35 @@
+info Mozilla/5.0 (Linux; Android 15; sdk_gphone64_x86_64 Build/AE3A.240806.043; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.219 Mobile Safari/537.36
+info decoder true, encoder true, audio decoder true, safe top max(0px,0px)
+ok   asks which style
+ok   mobile home
+ok   new project form
+ok   empty editor
+ok   clip imported
+ok   picture is drawn
+info first picture after 4923 ms
+ok   main tools
+ok   sound sheet
+ok   song imported
+ok   beats tool
+ok   beat sheet
+ok   beats marked
+ok   back to the tools
+ok   effects sheet
+ok   text tool
+ok   text sheet
+info timeline 0:00.0@0/206 0:00.0@0/206 0:00.5@28/178 0:00.5@28/178 0:00.5@28/178 0:00.5@28/178 0:00.5@28/178 0:02.5@220/-14 0:03.8@236/-30 0:00.0@0/206
+ok   timeline keeps its place while playing (0.1)
+ok   plays: 0:00.0/ 0:04.0 to 0:00.0/ 0:04.0
+ok   export sheet
+ok   export button
+ok   exported
+info export took 39 s: Saved to your gallery, in the EditApp album.
+ok   done button
+ok   project is in the list
+ok   project opens again
+info missing clips: 0, toast: none
+ok   back home
+total 476
+-rwxrwx--- 1 u0_a208 media_rw 482161 2026-12-24 18:19 Dec\ 24\ edit.mp4
+
+exit 0

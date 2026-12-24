@@ -1,0 +1,700 @@
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t android._video-scaling = 1
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t rotation-degrees = 0
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t color-standard = 1
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t color-range = 2
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t color-transfer = 3
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t sar-height = 1
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t sar-width = 1
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   Rect crop(0, 0, 269, 479)
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t width = 270
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t height = 480
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t max-height = 480
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t max-width = 320
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   string mime = "video/raw"
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t android._dataspace = 260
+12-24 18:21:33.043  6550  6694 D CCodecBuffers:   int32_t color-format = 2130708361
+12-24 18:21:33.043  6550  6694 D CCodecBuffers: }
+12-24 18:21:33.609  6550  6550 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 76650829, pluginId: EditAppNative, methodName: remindState
+12-24 18:21:33.609  6550  6550 V Capacitor: callback: 76650829, pluginId: EditAppNative, methodName: remindState, methodData: {}
+12-24 18:21:34.130  6550  6550 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 76650830, pluginId: EditAppNative, methodName: remind
+12-24 18:21:34.131  6550  6550 V Capacitor: callback: 76650830, pluginId: EditAppNative, methodName: remind, methodData: {"list":[{"id":"kabc1","title":"My reveal","at":1798136505991},{"id":"kabc2","title":"Later","at":1798222893991}]}
+12-24 18:21:34.988   554   578 V WindowManager:         {WCT{RemoteToken{35e1113 Task{3b7b1a1 #11 type=standard A=10209:app.editapp.mobile}}} m=TO_BACK f=NONE leash=Surface(name=Task=11)/@0xadf4511 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0 taskParent=-1},
+12-24 18:21:36.482   554  1720 I ActivityManager: Killing 6550:app.editapp.mobile/u0a209 (adj 700): kill background
+12-24 18:21:36.483   493  2621 I ResourceManagerMetrics: pushConcurrentUsageReport: Concurrent Codec Usage Report for the Process[pid(6550): uid(10209)] is Peak { VideoDec[ HW: 3 ] } Peak Pixels: 388800
+12-24 18:21:36.488   554  1720 I ActivityManager: Killing 6588:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a209i4 (adj 0): isolated not needed
+12-24 18:21:36.489   554   652 W UsageStatsService: Unexpected activity event reported! (app.editapp.mobile/app.editapp.mobile.MainActivity event : 23 instanceId : 14409670)
+12-24 18:21:36.524   372   955 I Codec2-Component: Client died ! notify and release the component !!
+12-24 18:21:36.524   372  3834 I Codec2-Component: Client died ! notify and release the component !!
+12-24 18:21:36.524   372   415 I Codec2-Component: Client died ! notify and release the component !!
+12-24 18:21:36.525   554  2022 V ActivityManager: Got obituary of 6550:app.editapp.mobile
+12-24 18:21:36.525   554  2022 I WindowManager: WIN DEATH: Window{801f21f u0 app.editapp.mobile/app.editapp.mobile.MainActivity}
+12-24 18:21:36.525   554  2022 W InputManager-JNI: Input channel object '801f21f app.editapp.mobile/app.editapp.mobile.MainActivity (client)' was disposed without first being removed with the input manager!
+12-24 18:21:36.537   554   831 D ConnectivityService: releasing NetworkRequest [ REQUEST id=155, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: app.editapp.mobile UnderlyingNetworks: Null] ] (release request)
+12-24 18:21:41.766  1353  1359 W gle.android.gms: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.apk' with 1 weak references
+12-24 18:21:46.023   554   591 I ActivityManager: Start proc 6917:app.editapp.mobile/u0a209 for broadcast {app.editapp.mobile/app.editapp.mobile.Reminders}
+12-24 18:21:46.096  6917  6917 I .editapp.mobile: Late-enabling -Xcheck:jni
+12-24 18:21:46.188  6917  6917 I .editapp.mobile: Using CollectorTypeCMC GC.
+12-24 18:21:46.188  6917  6917 W .editapp.mobile: Unexpected CPU variant for x86: x86_64.
+12-24 18:21:46.188  6917  6917 W .editapp.mobile: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-24 18:21:46.352  6917  6917 W ziparchive: Unable to open '/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.dm': No such file or directory
+12-24 18:21:46.352  6917  6917 W ziparchive: Unable to open '/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.dm': No such file or directory
+12-24 18:21:46.442  6917  6917 D nativeloader: Configuring clns-7 for other apk /data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/lib/x86_64:/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/app.editapp.mobile
+12-24 18:21:46.491  6917  6917 I EditAppRemind: shown
+12-24 18:21:47.857   493  6969 D CCodec  : allocate(c2.android.vorbis.decoder)
+12-24 18:21:47.858   493  6969 I CCodec  : setting up 'default' as default (vendor) store
+12-24 18:21:48.144   493  6969 I CCodec  : Created component [c2.android.vorbis.decoder]
+12-24 18:21:48.193   493  6969 D CCodecConfig: read media type: audio/vorbis
+12-24 18:21:48.220   493  6969 I CCodecConfig: query failed after returning 8 values (BAD_INDEX)
+12-24 18:21:48.220   493  6969 D CCodecConfig: c2 config diff is Dict {
+12-24 18:21:48.220   493  6969 D CCodecConfig:   c2::u32 coded.bitrate.value = 64000
+12-24 18:21:48.220   493  6969 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 32768
+12-24 18:21:48.220   493  6969 D CCodecConfig:   c2::u32 input.delay.value = 0
+12-24 18:21:48.220   493  6969 D CCodecConfig:   string input.media-type.value = "audio/vorbis"
+12-24 18:21:48.220   493  6969 D CCodecConfig:   c2::u32 output.large-frame.max-size = 0
+12-24 18:21:48.220   493  6969 D CCodecConfig:   c2::u32 output.large-frame.threshold-size = 0
+12-24 18:21:48.220   493  6969 D CCodecConfig:   string output.media-type.value = "audio/raw"
+12-24 18:21:48.220   493  6969 D CCodecConfig:   c2::u32 raw.channel-count.value = 1
+12-24 18:21:48.220   493  6969 D CCodecConfig:   c2::u32 raw.sample-rate.value = 48000
+12-24 18:21:48.220   493  6969 D CCodecConfig: }
+12-24 18:21:48.227   493  6969 D CCodec  : [c2.android.vorbis.decoder] buffers are bound to CCodec for this session
+12-24 18:21:48.227   493  6969 D CCodecConfig: no c2 equivalents for durationUs
+12-24 18:21:48.227   493  6969 D CCodecConfig: no c2 equivalents for csd-1
+12-24 18:21:48.227   493  6969 D CCodecConfig: no c2 equivalents for flags
+12-24 18:21:48.227   493  6969 D CCodecConfig: c2 config diff is   c2::u32 coded.bitrate.value = 70000
+12-24 18:21:48.228   493  6969 W Codec2Client: query -- param skipped: index = 1107298332.
+12-24 18:21:48.228   493  6969 D CCodec  : encoding statistics level = 0
+12-24 18:21:48.228   493  6969 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t bitrate = 70000
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t channel-count = 1
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t max-input-size = 32768
+12-24 18:21:48.228   493  6969 D CCodec  :   string mime = "audio/vorbis"
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t sample-rate = 48000
+12-24 18:21:48.228   493  6969 D CCodec  : }
+12-24 18:21:48.228   493  6969 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t buffer-batch-max-output-size = 0
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t buffer-batch-threshold-output-size = 0
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t channel-count = 1
+12-24 18:21:48.228   493  6969 D CCodec  :   string mime = "audio/raw"
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t sample-rate = 48000
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t channel-mask = 1
+12-24 18:21:48.228   493  6969 D CCodec  :   int32_t android._config-pcm-encoding = 2
+12-24 18:21:48.228   493  6969 D CCodec  : }
+12-24 18:21:48.228   493  6969 I CCodecConfig: query failed after returning 8 values (BAD_INDEX)
+12-24 18:21:48.273   493  6969 I MediaCodec: MediaCodec will operate in async mode
+12-24 18:21:48.274   493  6968 D MediaCodec: keep callback message for reclaim
+12-24 18:21:48.340   493  6969 W Codec2Client: query -- param skipped: index = 1342179345.
+12-24 18:21:48.340   493  6969 W Codec2Client: query -- param skipped: index = 2415921170.
+12-24 18:21:48.349   493  6969 D CCodecBufferChannel: [c2.android.vorbis.decoder#287] Created input block pool with allocatorID 16 => poolID 17 - OK (0)
+12-24 18:21:48.357   493  6969 I CCodecBufferChannel: [c2.android.vorbis.decoder#287] Created output block pool with allocatorID 16 => poolID 36 - OK
+12-24 18:21:48.358   493  6969 D CCodecBufferChannel: [c2.android.vorbis.decoder#287] Configured output block pool ids 36 => OK
+12-24 18:21:48.369   502   965 E Codec2-ComponentInterface: We have a failed config
+12-24 18:21:49.534   493  6969 D CCodecBuffers: [c2.android.vorbis.decoder#287:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 0
+12-24 18:21:49.534   493  6969 D CCodecBuffers: [c2.android.vorbis.decoder#287:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 1
+12-24 18:21:49.534   493  6969 D CCodecBuffers: [c2.android.vorbis.decoder#287:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 2
+12-24 18:21:50.847   554  1012 I ActivityManager: Force stopping app.editapp.mobile appid=10209 user=0: from pid 7033
+12-24 18:21:50.847   554  1012 I WindowManager:   Force removing ActivityRecord{f588608 u0 app.editapp.mobile/.MainActivity t11}
+12-24 18:21:50.853   554  1012 I ActivityManager: Killing 6917:app.editapp.mobile/u0a209 (adj 905): stop app.editapp.mobile due to from pid 7033
+12-24 18:21:50.860   554  1012 I AppsFilter: interaction: PackageSetting{8a75ecb com.android.microdroid.empty_payload/10184} -> PackageSetting{b7fbb33 app.editapp.mobile/10209} BLOCKED
+12-24 18:21:50.865   554   862 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package app.editapp.mobile isStopped true
+12-24 18:21:50.867  1068  1068 D CarrierSvcBindHelper: onHandleForceStop: [app.editapp.mobile]
+12-24 18:21:51.018  1381  1387 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.apk' with 1 weak references
+12-24 18:21:51.092  1381  1387 W .apps.wellbeing: ApkAssets: Deleting an ApkAssets object '<empty> and /system/priv-app/GooglePackageInstaller/GooglePackageInstaller.apk' with 1 weak references
+12-24 18:21:51.112   554  1720 V ActivityManager: Got obituary of 6917:app.editapp.mobile
+12-24 18:21:51.305   554  1012 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=app.editapp.mobile/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-24 18:21:51.396   913   939 V WindowManagerShell: Transition requested (#31): android.os.BinderProxy@18b2d30 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=12 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.editapp.mobile/.MainActivity } baseActivity=ComponentInfo{app.editapp.mobile/app.editapp.mobile.MainActivity} topActivity=ComponentInfo{app.editapp.mobile/app.editapp.mobile.MainActivity} origActivity=null realActivity=ComponentInfo{app.editapp.mobile/app.editapp.mobile.MainActivity} numActivities=1 lastActiveTime=294002 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@3270da9} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=ActivityInfo{7807f2e app.editapp.mobile.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=1080 topActivityLetterboxHeight=2400 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 31 }
+12-24 18:21:51.453   554   591 I ActivityManager: Start proc 7053:app.editapp.mobile/u0a209 for next-top-activity {app.editapp.mobile/app.editapp.mobile.MainActivity}
+12-24 18:21:51.473   554  1009 I AppsFilter: interaction: PackageSetting{8a75ecb com.android.microdroid.empty_payload/10184} -> PackageSetting{f664295 app.editapp.mobile/10209} BLOCKED
+12-24 18:21:51.478   554   862 I AppWidgetServiceImpl: Updating package stopped masked state for uid 10209 package app.editapp.mobile isStopped false
+12-24 18:21:51.480  1185  1185 I TopTaskTracker: onTaskMovedToFront: (moved taskInfo to front) taskId=12, baseIntent=Intent { flg=0x10000000 cmp=app.editapp.mobile/.MainActivity }
+12-24 18:21:51.512  7053  7053 I .editapp.mobile: Late-enabling -Xcheck:jni
+12-24 18:21:51.537  7053  7053 I .editapp.mobile: Using CollectorTypeCMC GC.
+12-24 18:21:51.541  7053  7053 W .editapp.mobile: Unexpected CPU variant for x86: x86_64.
+12-24 18:21:51.541  7053  7053 W .editapp.mobile: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-24 18:21:51.984   554  1009 D CoreBackPreview: Window{2ed2f4d u0 Splash Screen app.editapp.mobile}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@e52cf13, mPriority=0, mIsAnimationCallback=false}
+12-24 18:21:52.228  7053  7053 W ziparchive: Unable to open '/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.dm': No such file or directory
+12-24 18:21:52.249  7053  7053 W ziparchive: Unable to open '/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.dm': No such file or directory
+12-24 18:21:52.431   554   578 V WindowManager: Sent Transition (#31) createdAt=12-24 18:21:51.250 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=12 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=app.editapp.mobile/.MainActivity } baseActivity=ComponentInfo{app.editapp.mobile/app.editapp.mobile.MainActivity} topActivity=ComponentInfo{app.editapp.mobile/app.editapp.mobile.MainActivity} origActivity=null realActivity=ComponentInfo{app.editapp.mobile/app.editapp.mobile.MainActivity} numActivities=1 lastActiveTime=294002 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{8930d8b Task{2a37420 #12 type=standard A=10209:app.editapp.mobile}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 128 - 0, 0) topActivityInfo=ActivityInfo{93f4e68 app.editapp.mobile.MainActivity} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false locusId=null displayAreaFeatureId=1 isTopActivityTransparent=false appCompatTaskInfo=AppCompatTaskInfo { topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= falseisLetterboxEducationEnabled= true isLetterboxDoubleTapEnabled= false topActivityEligibleForUserAspectRatioButton= false topActivityBoundsLetterboxed= false isFromLetterboxDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=1080 topActivityLetterboxHeight=2400 isUserFullscreenOverrideEnabled=false isSystemFullscreenOverrideEnabled=false cameraCompatTaskInfo=CameraCompatTaskInfo { cameraCompatControlState=hidden freeformCameraCompatMode=inactive}}}, pipTask = null, remoteTransition = null, displayChange = null, flags = 0, debugId = 31 }
+12-24 18:21:52.431   554   578 V WindowManager:         {WCT{RemoteToken{8930d8b Task{2a37420 #12 type=standard A=10209:app.editapp.mobile}}} m=OPEN f=NONE leash=Surface(name=Task=12)/@0x25dfb05 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0 taskParent=-1},
+12-24 18:21:52.662  7053  7053 D nativeloader: Configuring clns-7 for other apk /data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/lib/x86_64:/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.apk!/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/app.editapp.mobile
+12-24 18:21:53.012  7053  7053 W .editapp.mobile: Accessing hidden method Landroid/view/ViewGroup;->makeOptionalFitsSystemWindows()V (unsupported, reflection, allowed)
+12-24 18:21:53.032  7053  7053 W .editapp.mobile: Entry not found
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{b5dc778 com.android.cts.priv.ctsshim/10196} BLOCKED
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c528d5c com.google.android.youtube/10166} BLOCKED
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{14116b6 com.android.internal.display.cutout.emulation.corner/10001} BLOCKED
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{4664fb7 com.android.internal.display.cutout.emulation.double/10082} BLOCKED
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{701b3f3 com.google.android.googlequicksearchbox/10144} BLOCKED
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{d94de8d com.google.android.onetimeinitializer/10128} BLOCKED
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{23fe842 com.google.android.ext.shared/10118} BLOCKED
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3063053 com.android.virtualmachine.res/10185} BLOCKED
+12-24 18:21:53.036   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{f8e0d90 com.android.managedprovisioning.auto_generated_rro_product__/10021} BLOCKED
+12-24 18:21:53.037   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{4fdd689 com.android.carrierconfig.auto_generated_rro_vendor__/10089} BLOCKED
+12-24 18:21:53.037   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{e68468e com.google.android.server.deviceconfig.resources/10205} BLOCKED
+12-24 18:21:53.037   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{7b97eaf com.android.systemui.emulation.pixel_3_xl/10046} BLOCKED
+12-24 18:21:53.037   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{8ee72bc com.android.systemui.emulation.pixel_4_xl/10068} BLOCKED
+12-24 18:21:53.037   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{de45245 com.android.systemui.emulation.pixel_fold/10029} BLOCKED
+12-24 18:21:53.037   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{1a63d9a com.android.providers.telephony.auto_generated_characteristics_rro/10023} BLOCKED
+12-24 18:21:53.037   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9a956cb com.android.simappdialog.auto_generated_rro_product__/10009} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{18dfea8 com.android.htmlviewer/10116} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{afccdc1 com.google.android.health.connect.backuprestore/10204} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{89a9966 com.android.systemui.auto_generated_rro_product__/10044} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{dee20f4 com.google.android.apps.messaging/10136} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{a185d54 com.google.android.soundpicker/10164} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{bc784fd com.google.android.marvin.talkbackoverlay/10085} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{726e5f2 com.google.android.configupdater/10135} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{cbd443 com.android.internal.emulation.pixel_3a_xl/10020} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{47fac0 com.android.internal.emulation.pixel_6_pro/10067} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{d8c73f9 com.android.internal.emulation.pixel_7_pro/10074} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{bb96f3e com.android.internal.emulation.pixel_8_pro/10050} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{5cd719f com.android.internal.emulation.pixel_9_pro/10011} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{11202ec com.android.internal.emulation.pixel_3a/10007} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{1756b5 com.android.internal.emulation.pixel_4a/10040} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{b59414a com.android.internal.emulation.pixel_6a/10078} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{2188bb com.android.internal.emulation.pixel_7a/10073} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{19261d8 com.android.internal.emulation.pixel_8a/10006} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{a33a931 com.google.android.overlay.googlewebview/10049} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{b077ea5 com.google.android.apps.safetyhub/10130} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9d5f597 com.google.android.hotspot2.osulogin/10190} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{ab7c384 com.android.simappdialog/10121} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9e8a76d com.android.internal.display.cutout.emulation.hole/10051} BLOCKED
+12-24 18:21:53.038   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{660afa2 com.android.internal.display.cutout.emulation.tall/10004} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{5fa5433 com.android.internal.systemui.navbar.threebutton/10064} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c7a35ea com.android.camera2/10157} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c754d69 com.android.internal.ranchu.commonoverlay/10057} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3be23ee com.android.systemui.auto_generated_rro_vendor__/10088} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{efc008f com.google.android.deskclock/10148} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{711ff1c com.android.internal.systemui.navbar.twobutton/10000} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{33e0672 com.google.android.as/10137} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{a0c5725 com.google.android.gm/10162} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{56c90fa com.android.compos.payload/10192} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{ec216ab com.android.systemui.emulation.pixel_3/10024} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{ecdf108 com.android.systemui.emulation.pixel_4/10036} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{15040a1 com.android.systemui.emulation.pixel_5/10071} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{62c2c6 com.android.systemui.emulation.pixel_6/10039} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c897287 com.android.systemui.emulation.pixel_7/10032} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{2d515b4 com.android.systemui.emulation.pixel_8/10058} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{e8f45dd com.android.systemui.emulation.pixel_9/10034} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{384552 com.android.printspooler/10127} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c80b023 com.google.android.connectivity.resources.goldfish.overlay/10087} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{687d920 com.android.dreams.basic/10112} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{abf62d9 com.google.android.networkstack.tethering.emulator/10041} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{71649e com.android.providers.settings.auto_generated_rro_product__/10084} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{d242b7f com.google.android.as.oss/10131} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{e1674c com.android.traceur.auto_generated_rro_product__/10028} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{e3a5395 com.android.internal.emulation.pixel_9_pro_fold/10059} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{1069a7c com.google.android.devicelockcontroller/10194} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{e5a009b com.google.android.dialer/10129} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{b63ac38 com.android.internal.emulation.pixel_3/10014} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3399411 com.android.internal.emulation.pixel_4/10055} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c76976 com.android.internal.emulation.pixel_5/10060} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{e4e0b77 com.android.internal.emulation.pixel_6/10031} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3c353e4 com.android.internal.emulation.pixel_7/10015} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{412604d com.android.internal.emulation.pixel_8/10030} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{db8a702 com.android.internal.emulation.pixel_9/10056} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{80de813 com.google.android.captiveportallogin/10119} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c53ca50 android.auto_generated_characteristics_rro/10053} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{131b449 com.google.android.appsearch.apk/10206} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{8e314e com.android.musicfx/10093} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{fe4f26f com.google.android.apps.docs/10158} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{48d51b0 com.google.android.apps.maps/10152} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{7333b7c com.google.android.markup/10150} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{7606865 com.google.android.rkpdapp/10193} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{620145a com.google.android.contacts/10161} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{978468b com.android.server.telecom.auto_generated_rro_product__/10037} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{8369368 com.android.phone.auto_generated_characteristics_rro/10027} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{a96a381 com.google.android.overlay.googleconfig/10079} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{ebb1c26 com.android.chrome/10145} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3a2c067 com.android.bips.auto_generated_rro_product__/10045} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9957e14 com.google.android.apps.customization.pixel/10149} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{888f6bd com.google.android.tag/10099} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{acd4b2 com.google.android.overlay.permissioncontroller/10061} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{6c2fbd5 com.google.android.partnersetup/10133} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{610fc03 com.google.android.apps.wallpaper.nexus/10159} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{f566780 com.google.android.apps.nexuslauncher/10178} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{85341b9 com.android.theme.font.notoserifsource/10047} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{78f89fe com.google.android.safetycenter.resources/10201} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c9d555f com.android.internal.display.cutout.emulation.waterfall/10025} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{57a7bac com.android.internal.systemui.navbar.transparent/10069} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9dd4075 com.google.android.connectivity.resources/10207} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c56480a com.android.providers.contacts.auto_generated_rro_product__/10008} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{c6be87b com.google.android.feedback/10174} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{4e9a698 com.google.android.printservice.recommendation/10120} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9ce6ef1 com.google.android.apps.photos/10168} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{4928617 com.google.android.calendar/10163} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{7d33104 com.google.android.documentsui/10096} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{ec69157 com.android.systemui.emulation.pixel_3a_xl/10081} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{b1e9444 com.android.systemui.emulation.pixel_6_pro/10035} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{dca092d com.android.systemui.emulation.pixel_7_pro/10063} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{39fce62 com.android.systemui.emulation.pixel_8_pro/10075} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{db8ebf3 com.android.systemui.emulation.pixel_9_pro/10022} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{92b0b0 com.android.carrierconfig.auto_generated_rro_product__/10016} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{86b0b29 com.android.devicediagnostics.auto_generated_rro_product__/10065} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{db06eae com.android.providers.partnerbookmarks/10114} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{e6c544f com.android.wallpaper.livepicker/10097} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9ea27dc com.android.providers.telephony.auto_generated_rro_product__/10043} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{10030e5 com.android.phone.auto_generated_rro_vendor__/10090} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{218c7ba com.android.imsserviceentitlement/10138} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{543e66b com.android.internal.emulation.pixel_9_pro_xl/10013} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{7fd8d1e com.google.android.healthconnect.controller/10203} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{b07f661 com.android.internal.emulation.pixel_2_xl/10005} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{f7ba586 com.android.internal.emulation.pixel_3_xl/10080} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{fb87e47 com.android.internal.emulation.pixel_4_xl/10038} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9f19674 com.android.internal.emulation.pixel_fold/10019} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{96c979d com.android.bookmarkprovider/10113} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9dc9412 com.google.android.overlay.pixelconfigcommon/10002} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{ff4b7e3 com.android.systemui.accessibility.accessibilitymenu.auto_generated_rro_product__/10042} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{7cba5e0 com.android.systemui.emulation.pixel_3a/10077} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{9801099 com.android.systemui.emulation.pixel_4a/10052} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{febdf5e com.android.systemui.emulation.pixel_6a/10076} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{630ef3f com.android.systemui.emulation.pixel_7a/10083} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{575400c com.android.systemui.emulation.pixel_8a/10072} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3024481 com.google.android.settings.intelligence/10140} BLOCKED
+12-24 18:21:53.039   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{99cdbf7 com.google.android.projection.gearhead/10134} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{1b81d55 com.google.android.uwb.resources/10195} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{ad91a64 com.android.cts.ctsshim/10197} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{912936a com.google.android.wifi.resources/10189} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3cf405b com.google.android.wifi.dialog/10191} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{63c50f8 com.android.wallpaper/10176} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{8a75ecb com.android.microdroid.empty_payload/10184} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{2a39d1 com.google.android.apps.wallpaper/10177} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{83e7c36 com.google.android.odad/10132} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{4378737 com.android.settings.auto_generated_rro_product__/10062} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{26184a4 com.android.systemui.emulation.pixel_9_pro_xl/10033} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{4c7a20d com.android.companiondevicemanager.auto_generated_characteristics_rro/10054} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{f6e25c2 com.android.internal.systemui.navbar.gestural/10012} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{7735fd3 com.google.android.apps.youtube.music/10154} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3844710 com.android.bluetoothmidiservice/10115} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3595209 com.android.storagemanager.auto_generated_rro_product__/10018} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{1448051 com.google.android.cellbroadcastreceiver/10198} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{ffcdc0e com.android.phone.auto_generated_rro_product__/10017} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{a8a262f com.android.systemui.emulation.pixel_9_pro_fold/10026} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{bcec43c android.auto_generated_rro_product__/10010} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{93c05c5 com.google.android.inputmethod.latin/10156} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{3aeab1a android.auto_generated_rro_vendor__/10086} BLOCKED
+12-24 18:21:53.040   554  1012 I AppsFilter: interaction: PackageSetting{f664295 app.editapp.mobile/10209} -> PackageSetting{99cf64b com.google.android.apps.restore/10139} BLOCKED
+12-24 18:21:53.091  7053  7053 D nativeloader: Load /system/lib64/libwebviewchromium_plat_support.so using ns clns-9 from class loader (caller=/data/app/~~g4fdxnUzHYi9-zWMovm13g==/com.google.android.webview-xVFa3ENdMMziZmMnMxt32A==/WebViewGoogle.apk): ok
+12-24 18:21:53.093  7053  7082 E chromium: [1224/182153.093427:ERROR:variations_seed_loader.cc(37)] Seed missing signature.
+12-24 18:21:53.094  7053  7082 I cr_VariationsUtils: Failed reading seed file "/data/user/0/app.editapp.mobile/app_webview/variations_seed_new"
+12-24 18:21:53.095  7053  7082 I chromium: [1224/182153.095051:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-24 18:21:53.095  7053  7082 I cr_VariationsUtils: Failed reading seed file "/data/user/0/app.editapp.mobile/app_webview/variations_seed"
+12-24 18:21:53.140   554  1720 I ActivityManager: Start proc 7089:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i5 for  {app.editapp.mobile/org.chromium.content.app.SandboxedProcessService0:0}
+12-24 18:21:53.165  7053  7108 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/app.editapp.mobile/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-24 18:21:53.165  7053  7108 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-24 18:21:53.165  7053  7108 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/app.editapp.mobile/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-24 18:21:53.165  7053  7108 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-24 18:21:53.174   554  1046 W ProcessStats: Tracking association SourceState{ff28b0c app.editapp.mobile/10209 BTop #6459} whose proc state 2 is better than process ProcessState{28e95b com.google.android.gms/10143 pkg=com.google.android.gms} proc state 14 (4 skipped)
+12-24 18:21:53.187  7089  7089 I cr_WebViewApkApp: Launched version=124.0.6367.219 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-24 18:21:53.208   554  1046 D ConnectivityService: requestNetwork for uid/pid:10209/7053 activeRequest: null callbackRequest: 157 [NetworkRequest [ REQUEST id=158, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: app.editapp.mobile UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647 isUidTracked: false
+12-24 18:21:53.211   554   824 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=158, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: app.editapp.mobile UnderlyingNetworks: Null] ]
+12-24 18:21:53.212   554   824 D MultiInternetWifiNetworkFactory: got request NetworkRequest [ REQUEST id=158, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: app.editapp.mobile UnderlyingNetworks: Null] ]
+12-24 18:21:53.212   554   824 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=158, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: app.editapp.mobile UnderlyingNetworks: Null] ]
+12-24 18:21:53.213   554   824 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=158, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10209 RequestorUid: 10209 RequestorPkg: app.editapp.mobile UnderlyingNetworks: Null] ]
+12-24 18:21:53.250  7053  7053 D Capacitor: Registering plugin instance: EditAppNative
+12-24 18:21:53.291  7053  7053 D Capacitor: Loading app at https://editapp.local
+12-24 18:21:53.324  7089  7117 W chromium: [WARNING:runtime_features.cc(694)] SharedStorage for M118+ cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI,SharedStorageAPIM118 in addition.
+12-24 18:21:53.324  7089  7117 W chromium: [WARNING:runtime_features.cc(730)] AttributionReportingCrossAppWeb cannot be enabled in this configuration. Use --enable-features=ConversionMeasurement,AttributionReportingCrossAppWeb in addition.
+12-24 18:21:53.382  7053  7091 D Capacitor: Handling local request: https://editapp.local/
+12-24 18:21:53.416   554  1012 D CoreBackPreview: Window{fe0c096 u0 app.editapp.mobile/app.editapp.mobile.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@1409b9c, mPriority=0, mIsAnimationCallback=false}
+12-24 18:21:53.593   554   578 W ziparchive: Unable to open '/data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.dm': No such file or directory
+12-24 18:21:53.595   554   578 I ActivityTaskManager: Displayed app.editapp.mobile/.MainActivity for user 0: +2s347ms
+12-24 18:21:53.634   554  1046 W InputManager-JNI: Input channel object '2ed2f4d Splash Screen app.editapp.mobile (client)' was disposed without first being removed with the input manager!
+12-24 18:21:53.634   554  1012 D CoreBackPreview: Window{2ed2f4d u0 Splash Screen app.editapp.mobile EXITING}: Setting back callback null
+12-24 18:21:53.746  7089  7117 I chromium: [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+12-24 18:21:53.761  7053  7092 D Capacitor: Handling local request: https://editapp.local/assets/index-BOszduCy.js
+12-24 18:21:53.767  7053  7091 D Capacitor: Handling local request: https://editapp.local/assets/index-CEvWrqOh.css
+12-24 18:21:53.814   554   681 I ImeTracker: app.editapp.mobile:9fbadf98: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-24 18:21:53.814   554   681 I ImeTracker: app.editapp.mobile:9fbadf98: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-24 18:21:53.821  1393  1393 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=app.editapp.mobile, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=12000000, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-24 18:21:53.821   554  1046 W PackageConfigPersister: App-specific configuration not found for packageName: app.editapp.mobile and userId: 0
+12-24 18:21:54.111  7089  7117 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-24 18:21:54.224  7053  7092 D Capacitor: Handling local request: https://editapp.local/icons/192.png
+12-24 18:21:54.246  7053  7099 D Capacitor: Handling local request: https://editapp.local/assets/esm-DVXk_aqI.js
+12-24 18:21:54.246  7053  7092 D Capacitor: Handling local request: https://editapp.local/assets/dist-DFfZT9wf.js
+12-24 18:21:54.273  7053  7053 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 53628875, pluginId: EditAppNative, methodName: addListener
+12-24 18:21:54.273  7053  7053 V Capacitor: callback: 53628875, pluginId: EditAppNative, methodName: addListener, methodData: {"eventName":"update"}
+12-24 18:21:54.273  7053  7053 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 53628876, pluginId: EditAppNative, methodName: updateState
+12-24 18:21:54.273  7053  7053 V Capacitor: callback: 53628876, pluginId: EditAppNative, methodName: updateState, methodData: {"auto":true}
+12-24 18:21:54.291  7053  7091 D Capacitor: Handling local request: https://editapp.local/assets/figtree-latin-wght-normal-D_ZTVpCC.woff2
+12-24 18:21:54.301  7053  7053 W Capacitor/Console: File: https://editapp.local/assets/dist-DFfZT9wf.js - Line 1 - Msg: Capacitor plugin "EditAppNative" already registered. Cannot register plugins twice.
+12-24 18:21:54.346  7053  7091 D Capacitor: Handling local request: https://editapp.local/assets/starters-CL5DaPKq.js
+12-24 18:21:54.355  7053  7053 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 53628879, pluginId: EditAppNative, methodName: updateCheck
+12-24 18:21:54.355  7053  7053 V Capacitor: callback: 53628879, pluginId: EditAppNative, methodName: updateCheck, methodData: {"now":false}
+12-24 18:21:54.394  7053  7091 D Capacitor: Handling local request: https://editapp.local/tpl/s-recap.jpg
+12-24 18:21:54.395  7053  7091 D Capacitor: Handling local request: https://editapp.local/tpl/s-velocity.jpg
+12-24 18:21:54.397  7053  7091 D Capacitor: Handling local request: https://editapp.local/tpl/s-flash.jpg
+12-24 18:21:54.399  7053  7092 D Capacitor: Handling local request: https://editapp.local/tpl/s-swing.jpg
+12-24 18:21:54.401  7053  7092 D Capacitor: Handling local request: https://editapp.local/tpl/s-dump.jpg
+12-24 18:21:54.402  7053  7092 D Capacitor: Handling local request: https://editapp.local/tpl/s-slow.jpg
+12-24 18:21:54.404  7053  7099 D Capacitor: Handling local request: https://editapp.local/tpl/s-cover.jpg
+12-24 18:21:54.404  7053  7091 D Capacitor: Handling local request: https://editapp.local/tpl/s-grid.jpg
+12-24 18:21:54.404  7053  7106 D Capacitor: Handling local request: https://editapp.local/tpl/s-words.jpg
+12-24 18:21:54.406  7053  7091 D Capacitor: Handling local request: https://editapp.local/tpl/s-quote.jpg
+12-24 18:21:54.511  7053  7057 I .editapp.mobile: Compiler allocated 5174KB to compile void android.view.ViewRootImpl.performTraversals()
+12-24 18:21:56.351  7053  7091 D Capacitor: Handling local request: https://editapp.local/tpl/s-velocity.mp4
+12-24 18:21:56.356  7053  7092 D Capacitor: Handling local request: https://editapp.local/tpl/s-recap.mp4
+12-24 18:21:56.357  7053  7091 D Capacitor: Handling local request: https://editapp.local/tpl/s-flash.mp4
+12-24 18:21:56.764  7053  7091 I cr_MediaCodecBridge: create MediaCodec video decoder, mime video/avc, decoder name c2.goldfish.h264.decoder
+12-24 18:21:56.770  7053  7181 D CCodec  : allocate(c2.goldfish.h264.decoder)
+12-24 18:21:56.775  7053  7181 I Codec2Client: Available Codec2 services: "default" "software"
+12-24 18:21:56.780  7053  7181 I CCodec  : setting up 'default' as default (vendor) store
+12-24 18:21:56.786   372   415 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_avcdec.so
+12-24 18:21:56.789  7053  7181 I CCodec  : Created component [c2.goldfish.h264.decoder]
+12-24 18:21:56.789  7053  7181 D CCodecConfig: read media type: video/avc
+12-24 18:21:56.790  7053  7181 D CCodecConfig: ignoring local param raw.size (0xd2001800) as it is already supported
+12-24 18:21:56.790  7053  7181 D CCodecConfig: ignoring local param default.color (0x5200180b) as it is already supported
+12-24 18:21:56.791  7053  7181 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-24 18:21:56.791  7053  7181 D CCodecConfig: c2 config diff is Dict {
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 coded.pl.level = 20496
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 coded.pl.profile = 20481
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 coded.vui.color.matrix = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 coded.vui.color.primaries = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 coded.vui.color.range = 2
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 coded.vui.color.transfer = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 default.color.matrix = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 default.color.primaries = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 default.color.range = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 default.color.transfer = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 6291456
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 input.delay.value = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   string input.media-type.value = "video/avc"
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 output.delay.value = 8
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   string output.media-type.value = "video/raw"
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.color.matrix = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.color.primaries = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.color.range = 2
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.color.transfer = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.max-size.height = 240
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.max-size.width = 320
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.pixel-format.value = 35
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::i32 raw.rotation.flip = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::i32 raw.rotation.value = 0
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.sar.height = 1
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.sar.width = 1
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.size.height = 240
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2::u32 raw.size.width = 320
+12-24 18:21:56.791  7053  7181 D CCodecConfig:   c2:
+12-24 18:21:56.800  7053  7180 I MediaCodec: MediaCodec will operate in async mode
+12-24 18:21:56.801  7053  7180 I MediaCodec: [c2.goldfish.h264.decoder] setting surface generation to 7222273
+12-24 18:21:56.801  7053  7181 D CCodec  : [c2.goldfish.h264.decoder] buffers are bound to CCodec for this session
+12-24 18:21:56.801  7053  7181 D CCodecConfig: no c2 equivalents for csd-1
+12-24 18:21:56.801  7053  7181 D CCodecConfig: no c2 equivalents for native-window
+12-24 18:21:56.801  7053  7181 D CCodecConfig: no c2 equivalents for native-window-generation
+12-24 18:21:56.801  7053  7181 D CCodecConfig: no c2 equivalents for flags
+12-24 18:21:56.801  7053  7181 D CCodecConfig: config failed => CORRUPTED
+12-24 18:21:56.801  7053  7181 D CCodecConfig: c2 config diff is   c2::u32 raw.max-size.height = 480
+12-24 18:21:56.801  7053  7181 D CCodecConfig:   c2::u32 raw.size.height = 480
+12-24 18:21:56.801  7053  7181 D CCodecConfig:   c2::u32 raw.size.width = 270
+12-24 18:21:56.804  7053  7181 W Codec2Client: query -- param skipped: index = 1107298332.
+12-24 18:21:56.804  7053  7181 D CCodec  : client requested max input size 172800, which is smaller than what component recommended (6291456); overriding with component recommendation.
+12-24 18:21:56.804  7053  7181 W CCodec  : This behavior is subject to change. It is recommended that app developers double check whether the requested max input size is in reasonable range.
+12-24 18:21:56.804  7053  7181 D CCodec  : encoding statistics level = 0
+12-24 18:21:56.804  7053  7181 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t height = 480
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t level = 65536
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t max-input-size = 6291456
+12-24 18:21:56.804  7053  7181 D CCodec  :   string mime = "video/avc"
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t profile = 65536
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t width = 270
+12-24 18:21:56.804  7053  7181 D CCodec  :   Rect crop(0, 0, 269, 479)
+12-24 18:21:56.804  7053  7181 D CCodec  : }
+12-24 18:21:56.804  7053  7181 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t android._color-format = 2135033992
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t android._video-scaling = 1
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t rotation-degrees = 0
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t color-standard = 4
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t color-range = 2
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t color-transfer = 3
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t sar-height = 1
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t sar-width = 1
+12-24 18:21:56.804  7053  7181 D CCodec  :   Rect crop(0, 0, 269, 479)
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t width = 270
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t height = 480
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t max-height = 480
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t max-width = 320
+12-24 18:21:56.804  7053  7181 D CCodec  :   string mime = "video/raw"
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t android._dataspace = 259
+12-24 18:21:56.804  7053  7181 D CCodec  :   int32_t color-format = 2130708361
+12-24 18:21:56.804  7053  7181 D CCodec  : }
+12-24 18:21:56.804  7053  7181 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-24 18:21:56.805  7053  7091 D MediaCodec: keep callback message for reclaim
+12-24 18:21:56.805  7053  7181 W Codec2Client: query -- param skipped: index = 1342179345.
+12-24 18:21:56.805  7053  7181 W Codec2Client: query -- param skipped: index = 2415921170.
+12-24 18:21:56.805  7053  7181 W Codec2Client: query -- param skipped: index = 1610614798.
+12-24 18:21:56.805  7053  7181 W Codec2Client: query -- param skipped: index = 2684356609.
+12-24 18:21:56.806  7053  7181 D CCodecBufferChannel: [c2.goldfish.h264.decoder#636] Created input block pool with allocatorID 16 => poolID 17 - OK (0)
+12-24 18:21:56.806  7053  7181 D CCodecBufferChannel: [c2.goldfish.h264.decoder#636] Query output surface allocator returned 0 params => BAD_INDEX (6)
+12-24 18:21:56.807  7053  7181 I CCodecBufferChannel: [c2.goldfish.h264.decoder#636] Created output block pool with allocatorID 18 => poolID 36 - OK
+12-24 18:21:56.807  7053  7181 D CCodecBufferChannel: [c2.goldfish.h264.decoder#636] Configured output block pool ids 36 => OK
+12-24 18:21:56.807  7053  7181 D Codec2-OutputBufferQueue: remote graphic buffer migration 0/0
+12-24 18:21:56.807  7053  7181 D Codec2Client: setOutputSurface -- failed to set consumer usage (6/BAD_INDEX)
+12-24 18:21:56.807  7053  7181 D Codec2Client: setOutputSurface -- generation=7222273 consumer usage=0x900
+12-24 18:21:56.959  7053  7181 D Codec2Client: Surface configure completed
+12-24 18:21:56.966  7053  7091 I cr_MediaCodecBridge: create MediaCodec video decoder, mime video/avc, decoder name c2.goldfish.h264.decoder
+12-24 18:21:56.972  7053  7192 D CCodec  : allocate(c2.goldfish.h264.decoder)
+12-24 18:21:56.983  7053  7192 I CCodec  : setting up 'default' as default (vendor) store
+12-24 18:21:56.984  7053  7192 I CCodec  : Created component [c2.goldfish.h264.decoder]
+12-24 18:21:56.984  7053  7192 D CCodecConfig: read media type: video/avc
+12-24 18:21:56.991  7053  7192 D CCodecConfig: ignoring local param raw.size (0xd2001800) as it is already supported
+12-24 18:21:56.991  7053  7192 D CCodecConfig: ignoring local param default.color (0x5200180b) as it is already supported
+12-24 18:21:56.991  7053  7192 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-24 18:21:56.991  7053  7192 D CCodecConfig: c2 config diff is Dict {
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 coded.pl.level = 20496
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 coded.pl.profile = 20481
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 coded.vui.color.matrix = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 coded.vui.color.primaries = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 coded.vui.color.range = 2
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 coded.vui.color.transfer = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 default.color.matrix = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 default.color.primaries = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 default.color.range = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 default.color.transfer = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 6291456
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 input.delay.value = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   string input.media-type.value = "video/avc"
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 output.delay.value = 8
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   string output.media-type.value = "video/raw"
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.color.matrix = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.color.primaries = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.color.range = 2
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.color.transfer = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.max-size.height = 240
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.max-size.width = 320
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.pixel-format.value = 35
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::i32 raw.rotation.flip = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::i32 raw.rotation.value = 0
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.sar.height = 1
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.sar.width = 1
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.size.height = 240
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2::u32 raw.size.width = 320
+12-24 18:21:56.991  7053  7192 D CCodecConfig:   c2:
+12-24 18:21:56.994  7053  7189 I MediaCodec: MediaCodec will operate in async mode
+12-24 18:21:56.996  7053  7189 I MediaCodec: [c2.goldfish.h264.decoder] setting surface generation to 7222274
+12-24 18:21:56.996  7053  7192 D CCodec  : [c2.goldfish.h264.decoder] buffers are bound to CCodec for this session
+12-24 18:21:56.996  7053  7192 D CCodecConfig: no c2 equivalents for csd-1
+12-24 18:21:56.996  7053  7192 D CCodecConfig: no c2 equivalents for native-window
+12-24 18:21:56.996  7053  7192 D CCodecConfig: no c2 equivalents for native-window-generation
+12-24 18:21:56.996  7053  7192 D CCodecConfig: no c2 equivalents for flags
+12-24 18:21:56.997  7053  7192 D CCodecConfig: config failed => CORRUPTED
+12-24 18:21:56.997  7053  7192 D CCodecConfig: c2 config diff is   c2::u32 raw.max-size.height = 480
+12-24 18:21:56.997  7053  7192 D CCodecConfig:   c2::u32 raw.size.height = 480
+12-24 18:21:56.997  7053  7192 D CCodecConfig:   c2::u32 raw.size.width = 270
+12-24 18:21:56.997  7053  7192 W Codec2Client: query -- param skipped: index = 1107298332.
+12-24 18:21:56.997  7053  7192 D CCodec  : client requested max input size 172800, which is smaller than what component recommended (6291456); overriding with component recommendation.
+12-24 18:21:56.997  7053  7192 W CCodec  : This behavior is subject to change. It is recommended that app developers double check whether the requested max input size is in reasonable range.
+12-24 18:21:56.997  7053  7192 D CCodec  : encoding statistics level = 0
+12-24 18:21:56.997  7053  7192 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t height = 480
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t level = 65536
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t max-input-size = 6291456
+12-24 18:21:56.997  7053  7192 D CCodec  :   string mime = "video/avc"
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t profile = 65536
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t width = 270
+12-24 18:21:56.997  7053  7192 D CCodec  :   Rect crop(0, 0, 269, 479)
+12-24 18:21:56.997  7053  7192 D CCodec  : }
+12-24 18:21:56.997  7053  7192 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t android._color-format = 2135033992
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t android._video-scaling = 1
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t rotation-degrees = 0
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t color-standard = 4
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t color-range = 2
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t color-transfer = 3
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t sar-height = 1
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t sar-width = 1
+12-24 18:21:56.997  7053  7192 D CCodec  :   Rect crop(0, 0, 269, 479)
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t width = 270
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t height = 480
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t max-height = 480
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t max-width = 320
+12-24 18:21:56.997  7053  7192 D CCodec  :   string mime = "video/raw"
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t android._dataspace = 259
+12-24 18:21:56.997  7053  7192 D CCodec  :   int32_t color-format = 2130708361
+12-24 18:21:56.997  7053  7192 D CCodec  : }
+12-24 18:21:56.997  7053  7192 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-24 18:21:56.998  7053  7091 D MediaCodec: keep callback message for reclaim
+12-24 18:21:56.998  7053  7192 W Codec2Client: query -- param skipped: index = 1342179345.
+12-24 18:21:56.998  7053  7192 W Codec2Client: query -- param skipped: index = 2415921170.
+12-24 18:21:56.998  7053  7192 W Codec2Client: query -- param skipped: index = 1610614798.
+12-24 18:21:56.998  7053  7192 W Codec2Client: query -- param skipped: index = 2684356609.
+12-24 18:21:56.998  7053  7192 D CCodecBufferChannel: [c2.goldfish.h264.decoder#990] Created input block pool with allocatorID 16 => poolID 18 - OK (0)
+12-24 18:21:56.999  7053  7192 D CCodecBufferChannel: [c2.goldfish.h264.decoder#990] Query output surface allocator returned 0 params => BAD_INDEX (6)
+12-24 18:21:56.999  7053  7192 I CCodecBufferChannel: [c2.goldfish.h264.decoder#990] Created output block pool with allocatorID 18 => poolID 37 - OK
+12-24 18:21:56.999  7053  7192 D CCodecBufferChannel: [c2.goldfish.h264.decoder#990] Configured output block pool ids 37 => OK
+12-24 18:21:57.002  7053  7192 D Codec2-OutputBufferQueue: remote graphic buffer migration 0/0
+12-24 18:21:57.002  7053  7192 D Codec2Client: setOutputSurface -- failed to set consumer usage (6/BAD_INDEX)
+12-24 18:21:57.002  7053  7192 D Codec2Client: setOutputSurface -- generation=7222274 consumer usage=0x900
+12-24 18:21:57.015  7053  7192 D Codec2Client: Surface configure completed
+12-24 18:21:57.060  7053  7091 I cr_MediaCodecBridge: create MediaCodec video decoder, mime video/avc, decoder name c2.goldfish.h264.decoder
+12-24 18:21:57.098   554  1046 I ActivityTaskManager: START u0 {act=android.intent.action.VIEW dat=editapp://join/... flg=0x10000000 pkg=app.editapp.mobile cmp=app.editapp.mobile/.MainActivity} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=3
+12-24 18:21:57.104  7053  7201 D CCodec  : allocate(c2.goldfish.h264.decoder)
+12-24 18:21:57.111  7053  7201 I CCodec  : setting up 'default' as default (vendor) store
+12-24 18:21:57.114  7053  7201 I CCodec  : Created component [c2.goldfish.h264.decoder]
+12-24 18:21:57.114  7053  7201 D CCodecConfig: read media type: video/avc
+12-24 18:21:57.119  7053  7201 D CCodecConfig: ignoring local param raw.size (0xd2001800) as it is already supported
+12-24 18:21:57.119  7053  7201 D CCodecConfig: ignoring local param default.color (0x5200180b) as it is already supported
+12-24 18:21:57.119  7053  7201 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-24 18:21:57.120  7053  7201 D CCodecConfig: c2 config diff is Dict {
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 coded.pl.level = 20496
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 coded.pl.profile = 20481
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 coded.vui.color.matrix = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 coded.vui.color.primaries = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 coded.vui.color.range = 2
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 coded.vui.color.transfer = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 default.color.matrix = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 default.color.primaries = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 default.color.range = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 default.color.transfer = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 6291456
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 input.delay.value = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   string input.media-type.value = "video/avc"
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 output.delay.value = 8
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   string output.media-type.value = "video/raw"
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.color.matrix = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.color.primaries = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.color.range = 2
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.color.transfer = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.max-size.height = 240
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.max-size.width = 320
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.pixel-format.value = 35
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::i32 raw.rotation.flip = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::i32 raw.rotation.value = 0
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.sar.height = 1
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.sar.width = 1
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.size.height = 240
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2::u32 raw.size.width = 320
+12-24 18:21:57.120  7053  7201 D CCodecConfig:   c2:
+12-24 18:21:57.122   913   939 D WindowManagerShell: onActivityRestartAttempt: ComponentInfo{app.editapp.mobile/app.editapp.mobile.MainActivity}
+12-24 18:21:57.125  7053  7197 I MediaCodec: MediaCodec will operate in async mode
+12-24 18:21:57.125  7053  7197 I MediaCodec: [c2.goldfish.h264.decoder] setting surface generation to 7222275
+12-24 18:21:57.125  7053  7201 D CCodec  : [c2.goldfish.h264.decoder] buffers are bound to CCodec for this session
+12-24 18:21:57.125  7053  7201 D CCodecConfig: no c2 equivalents for csd-1
+12-24 18:21:57.125  7053  7201 D CCodecConfig: no c2 equivalents for native-window
+12-24 18:21:57.125  7053  7201 D CCodecConfig: no c2 equivalents for native-window-generation
+12-24 18:21:57.125  7053  7201 D CCodecConfig: no c2 equivalents for flags
+12-24 18:21:57.180  7053  7201 D CCodecConfig: config failed => CORRUPTED
+12-24 18:21:57.180  7053  7201 D CCodecConfig: c2 config diff is   c2::u32 raw.max-size.height = 480
+12-24 18:21:57.180  7053  7201 D CCodecConfig:   c2::u32 raw.size.height = 480
+12-24 18:21:57.180  7053  7201 D CCodecConfig:   c2::u32 raw.size.width = 270
+12-24 18:21:57.181  7053  7201 W Codec2Client: query -- param skipped: index = 1107298332.
+12-24 18:21:57.181  7053  7201 D CCodec  : client requested max input size 172800, which is smaller than what component recommended (6291456); overriding with component recommendation.
+12-24 18:21:57.181  7053  7201 W CCodec  : This behavior is subject to change. It is recommended that app developers double check whether the requested max input size is in reasonable range.
+12-24 18:21:57.181  7053  7201 D CCodec  : encoding statistics level = 0
+12-24 18:21:57.181  7053  7201 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t height = 480
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t level = 65536
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t max-input-size = 6291456
+12-24 18:21:57.181  7053  7201 D CCodec  :   string mime = "video/avc"
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t profile = 65536
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t width = 270
+12-24 18:21:57.181  7053  7201 D CCodec  :   Rect crop(0, 0, 269, 479)
+12-24 18:21:57.181  7053  7201 D CCodec  : }
+12-24 18:21:57.181  7053  7201 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t android._color-format = 2135033992
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t android._video-scaling = 1
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t rotation-degrees = 0
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t color-standard = 4
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t color-range = 2
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t color-transfer = 3
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t sar-height = 1
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t sar-width = 1
+12-24 18:21:57.181  7053  7201 D CCodec  :   Rect crop(0, 0, 269, 479)
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t width = 270
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t height = 480
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t max-height = 480
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t max-width = 320
+12-24 18:21:57.181  7053  7201 D CCodec  :   string mime = "video/raw"
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t android._dataspace = 259
+12-24 18:21:57.181  7053  7201 D CCodec  :   int32_t color-format = 2130708361
+12-24 18:21:57.181  7053  7201 D CCodec  : }
+12-24 18:21:57.181  7053  7201 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-24 18:21:57.181  7053  7091 D MediaCodec: keep callback message for reclaim
+12-24 18:21:57.232  7053  7192 D CCodecConfig: c2 config diff is   c2::u32 raw.color.matrix = 1
+12-24 18:21:57.232  7053  7192 D CCodecConfig:   c2::u32 raw.color.primaries = 1
+12-24 18:21:57.232  7053  7192 D CCodecConfig:   c2::u32 raw.color.transfer = 3
+12-24 18:21:57.232  7053  7192 D CCodecConfig:   c2::u32 raw.crop.height = 480
+12-24 18:21:57.232  7053  7192 D CCodecConfig:   c2::u32 raw.crop.left = 0
+12-24 18:21:57.232  7053  7192 D CCodecConfig:   c2::u32 raw.crop.top = 0
+12-24 18:21:57.232  7053  7192 D CCodecConfig:   c2::u32 raw.crop.width = 270
+12-24 18:21:57.232  7053  7192 D CCodecBuffers: [c2.goldfish.h264.decoder#990:2D-Output] popFromStashAndRegister: at 0us, output format changed to AMessage(what = 0x00000000) = {
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t android._color-format = 2135033992
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t android._video-scaling = 1
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t rotation-degrees = 0
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t color-standard = 1
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t color-range = 2
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t color-transfer = 3
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t sar-height = 1
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t sar-width = 1
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   Rect crop(0, 0, 269, 479)
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t width = 270
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t height = 480
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t max-height = 480
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t max-width = 320
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   string mime = "video/raw"
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t android._dataspace = 260
+12-24 18:21:57.232  7053  7192 D CCodecBuffers:   int32_t color-format = 2130708361
+12-24 18:21:57.232  7053  7192 D CCodecBuffers: }
+12-24 18:21:57.233  7053  7201 W Codec2Client: query -- param skipped: index = 1342179345.
+12-24 18:21:57.233  7053  7201 W Codec2Client: query -- param skipped: index = 2415921170.
+12-24 18:21:57.233  7053  7201 W Codec2Client: query -- param skipped: index = 1610614798.
+12-24 18:21:57.233  7053  7201 W Codec2Client: query -- param skipped: index = 2684356609.
+12-24 18:21:57.233  7053  7181 D CCodecConfig: c2 config diff is   c2::u32 raw.color.matrix = 1
+12-24 18:21:57.233  7053  7181 D CCodecConfig:   c2::u32 raw.color.primaries = 1
+12-24 18:21:57.233  7053  7181 D CCodecConfig:   c2::u32 raw.color.transfer = 3
+12-24 18:21:57.233  7053  7181 D CCodecConfig:   c2::u32 raw.crop.height = 480
+12-24 18:21:57.233  7053  7181 D CCodecConfig:   c2::u32 raw.crop.left = 0
+12-24 18:21:57.233  7053  7181 D CCodecConfig:   c2::u32 raw.crop.top = 0
+12-24 18:21:57.233  7053  7181 D CCodecConfig:   c2::u32 raw.crop.width = 270
+12-24 18:21:57.233  7053  7201 D CCodecBufferChannel: [c2.goldfish.h264.decoder#507] Created input block pool with allocatorID 16 => poolID 19 - OK (0)
+12-24 18:21:57.234  7053  7181 D CCodecBuffers: [c2.goldfish.h264.decoder#636:2D-Output] popFromStashAndRegister: at 0us, output format changed to AMessage(what = 0x00000000) = {
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t android._color-format = 2135033992
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t android._video-scaling = 1
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t rotation-degrees = 0
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t color-standard = 1
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t color-range = 2
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t color-transfer = 3
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t sar-height = 1
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t sar-width = 1
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   Rect crop(0, 0, 269, 479)
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t width = 270
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t height = 480
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t max-height = 480
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t max-width = 320
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   string mime = "video/raw"
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t android._dataspace = 260
+12-24 18:21:57.234  7053  7181 D CCodecBuffers:   int32_t color-format = 2130708361
+12-24 18:21:57.234  7053  7181 D CCodecBuffers: }
+12-24 18:21:57.234  7053  7201 D CCodecBufferChannel: [c2.goldfish.h264.decoder#507] Query output surface allocator returned 0 params => BAD_INDEX (6)
+12-24 18:21:57.234  7053  7201 I CCodecBufferChannel: [c2.goldfish.h264.decoder#507] Created output block pool with allocatorID 18 => poolID 38 - OK
+12-24 18:21:57.234  7053  7201 D CCodecBufferChannel: [c2.goldfish.h264.decoder#507] Configured output block pool ids 38 => OK
+12-24 18:21:57.234  7053  7201 D Codec2-OutputBufferQueue: remote graphic buffer migration 0/0
+12-24 18:21:57.234  7053  7201 D Codec2Client: setOutputSurface -- failed to set consumer usage (6/BAD_INDEX)
+12-24 18:21:57.234  7053  7201 D Codec2Client: setOutputSurface -- generation=7222275 consumer usage=0x900
+12-24 18:21:57.236  7053  7201 D Codec2Client: Surface configure completed
+12-24 18:21:57.249  7053  7053 I Capacitor/Console: File:  - Line 323 - Msg: {"url":"editapp://join/ABC123"}
+12-24 18:21:57.591  7053  7201 D CCodecConfig: c2 config diff is   c2::u32 raw.color.matrix = 1
+12-24 18:21:57.591  7053  7201 D CCodecConfig:   c2::u32 raw.color.primaries = 1
+12-24 18:21:57.591  7053  7201 D CCodecConfig:   c2::u32 raw.color.transfer = 3
+12-24 18:21:57.591  7053  7201 D CCodecConfig:   c2::u32 raw.crop.height = 480
+12-24 18:21:57.591  7053  7201 D CCodecConfig:   c2::u32 raw.crop.left = 0
+12-24 18:21:57.591  7053  7201 D CCodecConfig:   c2::u32 raw.crop.top = 0
+12-24 18:21:57.591  7053  7201 D CCodecConfig:   c2::u32 raw.crop.width = 270
+12-24 18:21:57.591  7053  7201 D CCodecBuffers: [c2.goldfish.h264.decoder#507:2D-Output] popFromStashAndRegister: at 0us, output format changed to AMessage(what = 0x00000000) = {
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t android._color-format = 2135033992
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t android._video-scaling = 1
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t rotation-degrees = 0
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t color-standard = 1
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t color-range = 2
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t color-transfer = 3
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t sar-height = 1
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t sar-width = 1
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   Rect crop(0, 0, 269, 479)
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t width = 270
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t height = 480
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t max-height = 480
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t max-width = 320
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   string mime = "video/raw"
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t android._dataspace = 260
+12-24 18:21:57.591  7053  7201 D CCodecBuffers:   int32_t color-format = 2130708361
+12-24 18:21:57.591  7053  7201 D CCodecBuffers: }
+12-24 18:21:58.764  7053  7230 D ProfileInstaller: Installing profile for app.editapp.mobile
+12-24 18:21:59.506  1188  1204 W .gms.persistent: ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~lppPJFpN11DCPi8AFTwfrw==/app.editapp.mobile-XSEsDSrLp5-T37Hfssu3Aw==/base.apk' with 1 weak references
+12-24 18:22:00.444  7089  7117 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-24 18:22:00.728  7053  7091 D Capacitor: Handling local request: https://editapp.local/icons/192.png

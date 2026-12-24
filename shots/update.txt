@@ -1,0 +1,21 @@
+installed 0.4.0
+ok   it knows Android hasn’t allowed updates yet 
+ok   a damaged download is refused 
+ok   and thrown away 
+ok   it finds and downloads the new version by itself 
+ok   and needs no tap 
+ok   it doesn’t update while the app is open 
+ok   leaving the app plans the update 
+ok   once the app is closed it installs itself, with nobody touching the phone 
+ok   the old download is cleaned up 
+ok   the updated app opens and keeps its settings 
+ok   and knows it’s up to date 
+downloads 2
+ok   the phone may show reminders 
+ok   two are planned 
+ok   the app is closed 
+ok   and it still says when to post 
+ok   only the one that’s due 
+ok   an invite link opens in the app 
+all passed
+exit 0
