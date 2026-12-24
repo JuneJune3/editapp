@@ -7,7 +7,7 @@
 .c-face.more{background:var(--p3);color:var(--tx);font-size:10px;font-weight:700}
 
 /* sheets */
-.c-veil{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:70;padding:16px;overscroll-behavior:contain}
+.c-veil{position:fixed;inset:0;background:#000a;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;z-index:70;padding:16px;overscroll-behavior:contain}
 .c-sheet{background:var(--p2);border:1px solid var(--ln2);border-radius:14px;width:min(420px,100%);max-height:min(640px,90vh);display:flex;flex-direction:column;box-shadow:0 24px 60px #000a}
 .c-sheet header{display:flex;align-items:center;gap:8px;padding:14px 14px 4px}
 .c-sheet h2{font-size:17px;font-weight:700;flex:1}

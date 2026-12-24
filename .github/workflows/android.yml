@@ -1,7 +1,7 @@
 name: Android
 # Builds the app, tries it on an emulated phone, and leaves the unsigned release build on the ci/android branch.
 on:
-  push: { branches: [main], paths-ignore: ['site/**', 'docs/**', '**.md'] }
+  push: { branches: [main, next], paths-ignore: ['site/**', 'docs/**', '**.md'] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
@@ -21,7 +21,10 @@ jobs:
         run: |
           mkdir -p ~/.gradle/init.d && echo "allprojects { def m = 'https://maven-central.storage-download.googleapis.com/maven2/'; buildscript.repositories { google(); maven { url = uri(m) } }; repositories { google(); maven { url = uri(m) } } }" > ~/.gradle/init.d/mirror.gradle
           cd android && chmod +x gradlew
-          for i in 1 2 3 4; do ./gradlew --no-daemon assembleRelease assembleDebug && exit 0; sleep $((i * 40)); done; exit 1
+          for i in 1 2 3 4; do ./gradlew --no-daemon assembleRelease assembleDebug && break; [ $i = 4 ] && exit 1; sleep $((i * 40)); done
+          # a second copy that says it's newer, so the app can be seen updating itself
+          cp app/build/outputs/apk/debug/app-debug.apk /tmp/now.apk && cp app/build/outputs/apk/release/app-release-unsigned.apk /tmp/release.apk
+          ./gradlew --no-daemon assembleDebug -PeditappVersion=9.9.9 && cp app/build/outputs/apk/debug/app-debug.apk /tmp/newer.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -37,11 +40,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            npx tsx tests/android.run.ts > shots/android.txt 2>&1; echo "exit $?" >> shots/android.txt; adb logcat -d | grep -iE 'chromium|codec|c2\.|AndroidRuntime|editapp' | tail -500 > shots/logcat.txt; cat shots/android.txt; grep -q "^exit 0" shots/android.txt
+            adb install -r /tmp/now.apk
+            npx tsx tests/android.run.ts > shots/android.txt 2>&1; echo "exit $?" >> shots/android.txt; npx tsx tests/android-update.run.ts > shots/update.txt 2>&1; echo "exit $?" >> shots/update.txt; cat shots/update.txt; adb logcat -d | grep -iE 'chromium|codec|c2\.|AndroidRuntime|editapp|PackageInstaller' | tail -700 > shots/logcat.txt; cat shots/android.txt; grep -q "^exit 0" shots/android.txt && grep -q "^exit 0" shots/update.txt
       - name: Keep the build and what the test saw
         run: |
-          mkdir out && cp android/app/build/outputs/apk/release/app-release-unsigned.apk out/unsigned.apk && cp "$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)lib/apksigner.jar" out/ && cp -r shots out/ && echo "$GITHUB_SHA" > out/commit.txt
+          mkdir out && cp /tmp/release.apk out/unsigned.apk && cp "$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)lib/apksigner.jar" out/ && cp -r shots out/ && echo "$GITHUB_SHA" > out/commit.txt
           cd out && git init -q -b ci/android && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Android build of $GITHUB_SHA" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci/android
       - if: steps.phone.outcome != 'success'
         run: exit 1

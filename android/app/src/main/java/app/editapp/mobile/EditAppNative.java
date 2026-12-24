@@ -96,12 +96,41 @@ public class EditAppNative extends Plugin {
     @PluginMethod
     public void awake(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        Updater.busy = on;
         getActivity().runOnUiThread(() -> {
             if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
         call.resolve();
     }
+
+    // ---- Updates (see Updater) ----
+    @Override
+    public void load() { Updater.watcher = s -> notifyListeners("update", s); }
+    @Override
+    protected void handleOnDestroy() { Updater.watcher = null; }
+    @PluginMethod
+    public void updateState(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("auto", true));
+        if (on != Updater.auto(getContext())) Updater.setAuto(getContext(), on);
+        call.resolve(Updater.state(getContext()));
+    }
+    @PluginMethod
+    public void updateCheck(PluginCall call) {
+        boolean now = Boolean.TRUE.equals(call.getBoolean("now", false));
+        Updater.look(getContext(), now, e -> { if (e != null && now) call.reject(e.getMessage() != null && e.getMessage().contains(" ") && !(e instanceof java.net.UnknownHostException) ? e.getMessage() : "Couldn\u2019t check for updates. Try again in a moment."); else call.resolve(Updater.state(getContext())); });
+    }
+    @PluginMethod
+    public void updateInstall(PluginCall call) {
+        new Thread(() -> { try { Updater.install(getContext()); call.resolve(Updater.state(getContext())); } catch (Exception e) { call.reject(e.getMessage()); } }).start();
+    }
+    /** Android's own switch for "may install apps". There's no pop-up for it, only this settings page. */
+    @PluginMethod
+    public void updateAllow(PluginCall call) {
+        startActivityForResult(call, new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName())), "allowed");
+    }
+    @com.getcapacitor.annotation.ActivityCallback
+    private void allowed(PluginCall call, androidx.activity.result.ActivityResult r) { if (call != null) call.resolve(Updater.state(getContext())); }
 
     // ---- Paste a YouTube or Twitch link: yt-dlp + FFmpeg run on the phone (youtubedl-android) ----
     private final ExecutorService clipper = Executors.newSingleThreadExecutor();
@@ -170,6 +199,7 @@ public class EditAppNative extends Plugin {
         });
     }
     private void awakeNow(boolean on) {
+        Updater.busy = on;
         getActivity().runOnUiThread(() -> {
             if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

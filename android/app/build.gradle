@@ -1,7 +1,9 @@
 apply plugin: 'com.android.application'
 
 def pkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
-def ver = pkg.version.tokenize('.').collect { it as int }
+// tests build a second copy that claims to be newer, to try the app's own updates: -PeditappVersion=9.9.9
+def version = project.findProperty('editappVersion') ?: pkg.version
+def ver = version.tokenize('.').collect { it as int }
 def keystore = System.getenv('ANDROID_KEYSTORE')
 
 android {
@@ -12,7 +14,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode ver[0] * 10000 + ver[1] * 100 + ver[2]
-        versionName pkg.version
+        versionName version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

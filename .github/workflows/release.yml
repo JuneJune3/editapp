@@ -1,7 +1,7 @@
 name: Build
 # Every push is built and tested. A new version is published once its signed Android app and release notes are in place.
 on:
-  push: { branches: [main] }
+  push: { branches: [main, next] }
   pull_request:
   workflow_dispatch:
 permissions: { contents: write }

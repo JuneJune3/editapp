@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import { setting } from '../account/settings'
 import { useNet } from '../cloud/net'
+import { flush } from './library'
 import { desktop, getData, isNative, setData } from './platform'
+import { toast } from './store'
 
 declare const __VERSION__: string
 export const VERSION = desktop?.version || __VERSION__
@@ -25,13 +27,22 @@ export async function installUpdate() {
   if (desktop) return desktop.link('releases')
   if (!isNative) return
   const { p } = await native(); if (!useUpdate.getState().allowed) return allowUpdates()
+  if (useUpdate.getState().state === 'new') got(await p.updateCheck({ now: true }))   // seen, but not downloaded yet
+  if (useUpdate.getState().state !== 'ready') return
+  if (!useUpdate.getState().tap) { toast('EditApp closes to finish updating. Open it again in a moment.'); await flush(); await new Promise(r => setTimeout(r, 1800)) }
   got(await p.updateInstall())
 }
 /** Opens Android's own switch for "may install apps". It only has to be done once. */
 export async function allowUpdates() { got(await (await native()).p.updateAllow()) }
 export const skipAsk = () => { useUpdate.setState({ asked: true }); void setData('update-asked', true) }
 
+/** Say so once after the app has been updated. */
+async function fresh() {
+  const was = await getData<string | null>('version', null); if (was === VERSION) return
+  await setData('version', VERSION); if (was) toast(`EditApp was updated to version ${VERSION}.`, false, { label: 'What’s new', run: () => desktop ? desktop.link('releases') : window.open('https://github.com/JuneJune3/editapp/releases', '_blank') })
+}
 export async function startUpdates() {
+  if (desktop || isNative) void fresh()
   if (desktop) return void checkUpdate().catch(() => useUpdate.setState({ state: 'idle' }))
   if (!isNative) return
   const { p } = await native()

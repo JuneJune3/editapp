@@ -88,14 +88,15 @@ on('update', async () => {
 
 const projectArg = argv => argv.slice(1).find(a => a.toLowerCase().endsWith('.editapp') && fs.existsSync(a))
 const authArg = argv => argv.find(a => typeof a === 'string' && a.startsWith(SCHEME + '://'))
-/** The browser hands the sign-in back through editapp://auth?code=... */
+/** editapp:// links: the browser handing a sign-in back, or an invite, template or creator link. */
 const gotAuth = u => { if (!u) return; if (win) { if (win.isMinimized()) win.restore(); win.focus(); win.webContents.send('auth', u) } else waiting = u }
 function create() {
   win = new BrowserWindow({ width: 1500, height: 920, minWidth: 1080, minHeight: 640, show: false, backgroundColor: '#121316', frame: false, title: 'EditApp', icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false, additionalArguments: ['--appv=' + app.getVersion()], spellcheck: false } })
   win.setMenu(null)
   win.once('ready-to-show', () => { if (!process.env.EDITAPP_TEST) win.maximize(); win.show() })
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  // links to our own pages open in the real browser; anything else goes nowhere
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/(editapp\.pages\.dev|github\.com\/JuneJune3\/editapp)(\/|$)/.test(url)) shell.openExternal(url); return { action: 'deny' } })
   win.webContents.on('will-navigate', e => e.preventDefault())
   win.webContents.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') win.reload() })      // the autosaved copy is offered on the home screen
   let hung = false; win.on('unresponsive', () => { hung = true }); win.on('responsive', () => { hung = false })
@@ -109,7 +110,10 @@ else {
   app.on('open-url', (e, u) => { e.preventDefault(); gotAuth(u) })
   app.whenReady().then(() => {
     protocol.handle('app', req => { const u = new URL(req.url), f = path.normalize(path.join(ROOT, decodeURIComponent(u.pathname))); if (f !== ROOT && !f.startsWith(ROOT + path.sep)) return new Response('', { status: 403 }); return net.fetch(pathToFileURL(f).toString()) })
-    session.defaultSession.setPermissionRequestHandler((_w, _p, cb) => cb(false))
+    // the page may use the microphone (for calls), show notifications, copy text and keep the screen on; nothing else
+    const may = (p, d) => p === 'media' ? !(d.mediaTypes || [d.mediaType]).includes('video') : ['notifications', 'clipboard-sanitized-write', 'screen-wake-lock'].includes(p), ours = u => String(u || '').startsWith('app://editapp')
+    session.defaultSession.setPermissionRequestHandler((w, p, cb, d) => cb(ours(w.getURL()) && may(p, d || {})))
+    session.defaultSession.setPermissionCheckHandler((_w, p, origin, d) => ours(origin) && may(p, d || {}))
     if (process.defaultApp) app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1] || '.')])
     else app.setAsDefaultProtocolClient(SCHEME)
     const p = projectArg(process.argv); if (p) { pending = key(p); projects.add(pending) }
