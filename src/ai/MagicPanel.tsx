@@ -33,8 +33,8 @@ export function TypeEdit() {
   }
   return <Sheet title="Edit by typing" back>
     {!log.length && <><p className="c-lead">Say what you want in your own words.</p><div className="ty-ideas">{IDEAS.map(i => <button key={i} disabled={busy} onClick={() => void run(i)}>{i}</button>)}</div></>}
-    {log.map((r, i) => <div key={i} className="ty"><p className="me">{r.ask}</p><div className="it">{r.say && <p>{r.say}</p>}{r.done.cant.map((x, j) => <p key={j} className="no">{x}</p>)}{r.done.open && <button className="c-b" onClick={() => go(r.done.open!)}>{r.done.open === 'captions' ? 'Add captions' : 'Remove pauses'}</button>}{r.done.did > 0 && i === log.length - 1 && <button className="c-link" onClick={() => { undo(); setLog(l => l.slice(0, -1)); toast('Undone.') }}>Undo it</button>}</div></div>)}
-    {busy && <div className="ty"><div className="it"><div className="ai-spin" /></div></div>}
+    {log.map((r, i) => <div key={i} className="ty"><p className="me">{r.ask}</p><div className="ty-it">{r.say && <p>{r.say}</p>}{r.done.cant.map((x, j) => <p key={j} className="no">{x}</p>)}{r.done.open && <button className="c-b" onClick={() => go(r.done.open!)}>{r.done.open === 'captions' ? 'Add captions' : 'Remove pauses'}</button>}{r.done.did > 0 && i === log.length - 1 && <button className="c-link" onClick={() => { undo(); setLog(l => l.slice(0, -1)); toast('Undone.') }}>Undo it</button>}</div></div>)}
+    {busy && <div className="ty"><div className="ty-it"><div className="ai-spin" /></div></div>}
     {err && <p className="ai-err" role="alert">{err}</p>}<div ref={end} />
     <form className="ty-in" onSubmit={e => { e.preventDefault(); void run() }}><input className="c-in" autoFocus value={text} maxLength={300} disabled={busy} placeholder="Shake it when the beat drops" aria-label="What should happen?" onChange={e => setText(e.target.value)} /><button className="c-b pri" aria-label="Do it" disabled={busy || !text.trim()}><Send size={16} /></button></form>
     <p className="c-note">One credit each time. Undo takes the whole change back.</p><CreditsLine />

@@ -81,7 +81,7 @@ describe('text presets', () => {
   })
 })
 
-import { apart, dayLabel, firstGuess, local, slots, whenLabel } from '../src/ai/schedtime'
+import { apart, BEST, bestSlots, calendarFile, dayLabel, firstGuess, local, onDay, slots, weeks, whenLabel } from '../src/ai/schedtime'
 describe('posting schedule', () => {
   it('puts the same gap between posts, in hours or days', () => {
     expect(apart(3, '2026-12-30T22:00', 3, 'h')).toEqual(['2026-12-30T22:00', '2026-12-31T01:00', '2026-12-31T04:00'])
@@ -96,6 +96,12 @@ describe('posting schedule', () => {
     expect(slots(2, [0, 1, 2, 3, 4, 5, 6], ['09:00'], ['2026-12-25T09:00'], new Date('2026-12-24T10:00'))).toEqual(['2026-12-26T09:00', '2026-12-27T09:00'])
     expect(slots(3, [], ['09:00'])).toEqual([]); expect(slots(3, [1], [''])).toEqual([])
   })
+  it('best times: one a day, in order, around what’s taken', () => {
+    for (const w of Object.values(BEST)) { expect(w).toHaveLength(7); expect(w.flat().every(t => /^\d\d:00$/.test(t))).toBe(true) }
+    const f = new Date('2026-12-25T17:00'); expect(bestSlots(3, 'youtube', 1, [], f)).toEqual(['2026-12-25T18:00', '2026-12-26T19:00', '2026-12-27T19:00']); expect(bestSlots(3, 'youtube', 2, ['2026-12-25T18:00'], f)).toEqual(['2026-12-25T19:00', '2026-12-26T11:00', '2026-12-26T19:00']); const l = bestSlots(40, 'tiktok', 3, [], f); expect(new Set(l).size).toBe(40); expect([...l].sort()).toEqual(l)
+  })
+  it('months are whole weeks that start on Monday', () => { for (let m = 0; m < 24; m++) { const w = weeks(2026, m), d = w.flat(); expect(d.length % 7).toBe(0); expect(new Date(d[0] + 'T12:00').getDay()).toBe(1); const y = 2026 + Math.floor(m / 12), k = String(m % 12 + 1).padStart(2, '0'), n = new Date(y, m % 12 + 1, 0).getDate(); expect(d.filter(x => x.startsWith(`${y}-${k}`))).toHaveLength(n); expect(new Set(d).size).toBe(d.length); expect(w.length).toBeLessThanOrEqual(6) } expect(onDay('2026-12-25T09:30', '2027-01-02')).toBe('2027-01-02T09:30'); expect(onDay(undefined, '2027-01-02')).toBe('2027-01-02T18:00') })
+  it('the calendar file can’t be broken by what someone types', () => { const f = calendarFile([{ id: 'k1', title: 'A, b; c\\ 🎬'.repeat(12), caption: 'one\ntwo\r\nBEGIN:VEVENT', at: '2026-12-25T18:00' }]), l = f.split('\r\n'); expect(l.every(x => new TextEncoder().encode(x).length <= 75)).toBe(true); expect(l.filter(x => x === 'BEGIN:VEVENT')).toHaveLength(1); expect(f.replace(/\r\n /g, '')).toContain('one\\ntwo\\nBEGIN:VEVENT'); expect(f).toMatch(/DTSTART:\d{8}T\d{6}Z/) })
   it('says days the way people do', () => {
     const now = new Date('2026-12-24T13:00'); expect(dayLabel('2026-12-24T18:00', now)).toBe('Today'); expect(dayLabel('2026-12-25T09:00', now)).toBe('Tomorrow'); expect(dayLabel('2026-12-28T09:00', now)).toMatch(/28/)
     expect(firstGuess(now)).toBe('2026-12-25T18:00')

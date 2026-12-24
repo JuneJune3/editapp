@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The curve and keyframe from the EditApp icon, in one color as Android wants it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="32" android:viewportHeight="32">
+    <path android:pathData="M4,24C11,24 11.7,9 17,9S21,24 28,24" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.6" android:strokeLineCap="round" />
+    <path android:pathData="M17,2.6L22,7.6L17,12.6L12,7.6Z" android:fillColor="#FFFFFFFF" />
+</vector>

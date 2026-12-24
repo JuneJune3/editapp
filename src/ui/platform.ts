@@ -32,12 +32,12 @@ export const desktop: Desktop | undefined = (globalThis as any).desktop
 if (desktop) io.files = { size: p => desktop.size(p), read: (p, s, e) => desktop.read(p, s, e) }
 
 /** Running inside the Android app. */
-interface Native { save(o: { name: string; mime: string }): Promise<{ id: number }>; write(o: { id: number; data: string }): Promise<void>; finish(o: { id: number; ok: boolean }): Promise<{ uri?: string }>; share(o: { uri: string; mime: string }): Promise<void>; awake(o: { on: boolean }): Promise<void> }
+interface Native { save(o: { name: string; mime: string }): Promise<{ id: number }>; write(o: { id: number; data: string }): Promise<void>; finish(o: { id: number; ok: boolean }): Promise<{ uri?: string }>; share(o: { uri: string; mime: string }): Promise<void>; awake(o: { on: boolean }): Promise<void>; remindState(): Promise<{ on: boolean }>; remindAsk(): Promise<{ on: boolean }>; remind(o: { list: { id: string; title: string; at: number }[] }): Promise<void> }
 export let native: Native | undefined
 export const isNative = !!(globalThis as any).Capacitor?.isNativePlatform?.()
 export const loadNative = async () => { if (isNative && !native) native = wrap((await import('@capacitor/core')).registerPlugin<Native>('EditAppNative')) }
 // a Capacitor plugin proxy answers to every name, including then(), so it must never be awaited itself
-const wrap = (p: Native): Native => ({ save: o => p.save(o), write: o => p.write(o), finish: o => p.finish(o), share: o => p.share(o), awake: o => p.awake(o) })
+const wrap = (p: Native): Native => ({ save: o => p.save(o), write: o => p.write(o), finish: o => p.finish(o), share: o => p.share(o), awake: o => p.awake(o), remindState: () => p.remindState(), remindAsk: () => p.remindAsk(), remind: o => p.remind(o) })
 /** Phone or small tablet: tighter memory limits and touch-first defaults. */
 export const isPhone = isNative || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900)
 export const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)

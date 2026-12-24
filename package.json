@@ -14,7 +14,7 @@
     "dev": "vite",
     "build": "tsc -p . && vite build",
     "start": "npm run build && electron .",
-    "test": "vitest run tests/unit.test.ts",
+    "test": "vitest run",
     "test:engine": "tsx tests/engine.run.ts",
     "test:ui": "tsx tests/ui.run.ts",
     "dist": "npm run build && electron-builder --win --publish never",

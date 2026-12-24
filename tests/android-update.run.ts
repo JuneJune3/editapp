@@ -26,6 +26,11 @@ try {
   await sh(`cmd jobscheduler run -f ${P} 72`); await wait(4000); ok('it doesn’t update while the app is open', (await version()) === was)
   await sh('input keyevent 3'); await wait(1500); console.log(await sh(`cmd jobscheduler run -f ${P} 72`)); ok('once the app is closed it installs itself, with nobody touching the phone', await until(async () => (await version()) === '9.9.9', 90000), await version()); await d.screenshot({ path: 'shots/update-2.png' })
   await wait(3000); ok('the old download is cleaned up', !(await sh(`run-as ${P} ls files/update`)).includes('EditApp.apk')); p = await start(); ok('the updated app opens and keeps its settings', !!(await p.waitForSelector('.m-choose, .m-home', { timeout: 60000 }))); ok('and knows it’s up to date', (await ask(p, 'updateCheck', '{ now: true }')).state === 'ok'); console.log('downloads', gets)
+  // reminders with the app closed
+  await sh(`pm grant ${P} android.permission.POST_NOTIFICATIONS`); ok('the phone may show reminders', (await ask(p, 'remindState')).on === true); await ask(p, 'remind', `{ list: [{ id: 'kabc1', title: 'My reveal', at: Date.now() + 12000 }, { id: 'kabc2', title: 'Later', at: Date.now() + 864e5 }] }`)
+  ok('two are planned', ((await sh('dumpsys alarm')).match(/app\.editapp\.mobile\.REMIND/g) ?? []).length >= 2); await sh('input keyevent 3'); await wait(1500); await sh(`am kill ${P}`); ok('the app is closed', !(await sh(`pidof ${P} || true`)))
+  ok('and it still says when to post', await until(async () => /My reveal/.test(await sh('dumpsys notification --noredact')), 60000)); ok('only the one that’s due', !/Later/.test(await sh('dumpsys notification --noredact'))); await sh('cmd statusbar expand-notifications'); await wait(1500); await d.screenshot({ path: 'shots/remind.png' }); await sh('cmd statusbar collapse')
+  p = await start()
   // links into the app
   await sh(`am start -a android.intent.action.VIEW -d "editapp://join/ABC123" ${P}`); await wait(1500); if (await p.$('.m-choose')) await p.click('text=Mobile style'); ok('an invite link opens in the app', await until(async () => !!(await p.$('.c-sheet')), 15000)); await d.screenshot({ path: 'shots/link.png' })
 } catch (e) { ok('ran to the end', false, e); await d.screenshot({ path: 'shots/update-stop.png' }).catch(() => {}) }

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Project } from '../core/types'
+import { doors } from '../cloud/links'
 import { online, whenBack } from '../cloud/net'
 import { me } from '../cloud/supa'
 import { getMedia } from '../ui/library'
@@ -102,7 +103,21 @@ function remind() {
   toast(text, false, { label: 'Post', run: () => reminders.open?.(due.length === 1 ? due[0].id : undefined) })
   if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') try { new Notification('EditApp', { body: text }).onclick = () => { window.focus(); reminders.open?.(due[0].id) } } catch { /* phones only allow these from a service worker */ }
 }
+// The Android app hands its plan to the phone, which rings also with EditApp closed.
+export interface PhoneReminders { can: boolean; on: boolean; ask(): Promise<void> }
+const usePhone = create<{ can: boolean; on: boolean }>(() => ({ can: false, on: false }))
+export const usePhoneReminders = (): PhoneReminders => ({ ...usePhone(), ask: async () => { const r = await native!.remindAsk(); usePhone.setState({ on: r.on }); if (!r.on) toast('Your phone keeps notifications from EditApp off. You can turn them on in its settings.') } })
+/** What the phone should ring for: planned, not posted, still to come, soonest first. */
+export const toRing = (clips: Clip[], now = Date.now()) => clips.filter(c => c.at && !c.posted && !c.wait).map(c => ({ id: c.id, title: c.title.slice(0, 120), at: new Date(c.at!).getTime() })).filter(c => c.at > now).sort((a, b) => a.at - b.at).slice(0, 60)
+let sent = ''
+async function handOver() { const list = toRing(useClips.getState().clips), k = JSON.stringify(list); if (k === sent) return; sent = k; await native!.remind({ list }).catch(() => { sent = '' }) }
+async function startPhone() {
+  if (!native) return; const see = async () => usePhone.setState({ can: true, on: (await native!.remindState()).on }); await see().catch(() => {})
+  let t = 0; const soon = () => { clearTimeout(t); t = window.setTimeout(() => void handOver(), 400) }; useClips.subscribe(soon); if (useClips.getState().ready) soon(); document.addEventListener('visibilitychange', () => { if (!document.hidden) void see().catch(() => {}) })
+}
+doors.clip = id => { const go = () => { if (clip(id)) reminders.open?.(id); else reminders.open?.() }; if (useClips.getState().ready) go(); else { const off = useClips.subscribe(s => { if (s.ready) { off(); go() } }) } }
 export function startPosting() {
+  void startPhone()
   whenBack(() => setTimeout(() => void catchUp(), 2500)); setTimeout(() => { if (online()) void catchUp() }, 6000)
   setTimeout(remind, 5000); setInterval(remind, 30e3)
 }

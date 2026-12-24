@@ -1,5 +1,6 @@
 package app.editapp.mobile;
 
+import android.Manifest;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -13,6 +14,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.yausername.ffmpeg.FFmpeg;
 import com.yausername.youtubedl_android.YoutubeDL;
 import com.yausername.youtubedl_android.YoutubeDLRequest;
@@ -26,7 +29,7 @@ import java.io.OutputStream;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** The few things a web page can't do by itself: save a video or photo to the gallery, share it, keep the screen on. */
-@CapacitorPlugin(name = "EditAppNative")
+@CapacitorPlugin(name = "EditAppNative", permissions = @Permission(alias = "notify", strings = { Manifest.permission.POST_NOTIFICATIONS }))
 public class EditAppNative extends Plugin {
     private static class Job { Uri uri; OutputStream out; String mime; }
     private final ConcurrentHashMap<Integer, Job> jobs = new ConcurrentHashMap<>();
@@ -103,6 +106,23 @@ public class EditAppNative extends Plugin {
         });
         call.resolve();
     }
+
+    // ---- Reminders to post (see Reminders) ----
+    @PluginMethod
+    public void remindState(PluginCall call) { call.resolve(new JSObject().put("on", Reminders.allowed(getContext()))); }
+    /** Android 13 and newer ask the person. Older ones, and anyone who said no before, get the settings page. */
+    @PluginMethod
+    public void remindAsk(PluginCall call) {
+        if (Reminders.allowed(getContext())) { remindState(call); return; }
+        if (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("notify") != com.getcapacitor.PermissionState.DENIED) { requestPermissionForAlias("notify", call, "asked"); return; }
+        startActivityForResult(call, new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()), "noted");
+    }
+    @PermissionCallback
+    private void asked(PluginCall call) { remindState(call); }
+    @com.getcapacitor.annotation.ActivityCallback
+    private void noted(PluginCall call, androidx.activity.result.ActivityResult r) { if (call != null) remindState(call); }
+    @PluginMethod
+    public void remind(PluginCall call) { Reminders.set(getContext(), call.getArray("list", new com.getcapacitor.JSArray())); call.resolve(); }
 
     // ---- Updates (see Updater) ----
     @Override
