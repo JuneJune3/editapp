@@ -33,10 +33,12 @@ export async function saveProject(as = false): Promise<boolean> {
     const path = as ? null : s.path
     if (desktop) {
       const got = await desktop.saveProject(JSON.stringify(s.project), path, safeName(s.project.name) + '.editapp'); if (!got) return false
+      // a project kept in the app stays there; the file is a copy to move or back up
+      if (s.lib) { toast('Saved a copy as a file'); return true }
       const name = got.split(/[\\/]/).pop()!.replace(/\.editapp$/i, '')
       if (name !== get().project.name) edit('Rename', p => { p.name = name })
       set({ path: got, lib: null, saved: get().project }); await remember(got, name)
-    } else { download(safeName(s.project.name) + '.editapp', new Blob([JSON.stringify(s.project)], { type: 'application/json' })); set({ saved: s.project }) }
+    } else { download(safeName(s.project.name) + '.editapp', new Blob([JSON.stringify(s.project)], { type: 'application/json' })); if (!s.lib) set({ saved: s.project }) }
     await setData('recovery', null); toast('Saved'); return true
   } catch (e) { fail(e); return false }
 }
