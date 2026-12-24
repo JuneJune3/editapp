@@ -4,7 +4,7 @@ import { io } from '../engine/media'
 import { preview } from './playback'
 import { desktop, getData, idb, setData } from './platform'
 import { fail, get, loadProject, set, toast, useS } from './store'
-import { forgetVersions } from './versions'
+import { forgetVersions } from './history'
 
 /** Projects kept inside the app and saved as you work. Both layouts share them. */
 export interface Item {

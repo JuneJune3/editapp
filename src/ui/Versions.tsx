@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { History, RotateCcw } from 'lucide-react'
 import { Sheet } from '../cloud/Cloud'
 import { fail, toast, undo, useS } from './store'
-import { keepVersion, restoreVersion, versions, type Version } from './versions'
+import { keepVersion, restoreVersion, versions, type Version } from './history'
 
 const ui = create<{ open: boolean }>(() => ({ open: false }))
 export const openVersions = () => ui.setState({ open: true })

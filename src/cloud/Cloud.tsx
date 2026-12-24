@@ -181,10 +181,10 @@ export function CloudUI() {
 
 /** The row for a home screen: get into someone's project, or start sharing your own. */
 export function SharedHome({ mobile }: { mobile?: boolean }) {
-  const who = useAcc(s => s.me)
+  const who = useAcc(s => s.me), on = useNet(s => s.on)
   return <div className={cx('c-home', mobile && 'm')}>
-    <button className="join" onClick={() => openPanel('join')}><UserPlus size={mobile ? 18 : 16} />Join a project</button>
-    <button onClick={() => openPanel('rooms')}><Users size={mobile ? 18 : 16} />{who ? 'My lobbies' : 'Edit with friends'}</button>
+    <button className="join" disabled={!on} onClick={() => openPanel('join')}><UserPlus size={mobile ? 18 : 16} />Join a project</button>
+    <button disabled={!on} onClick={() => openPanel('rooms')}><Users size={mobile ? 18 : 16} />{who ? 'My lobbies' : 'Edit with friends'}</button>
   </div>
 }
 export { useUI }

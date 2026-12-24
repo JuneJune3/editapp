@@ -265,3 +265,10 @@ describe('removing pauses', () => {
     expect([cap.in, cap.out]).toEqual([4.5, 5.5]); expect([over.in, over.out]).toEqual([1, 7.5]); expect([b.in, b.out]).toEqual([8.5, 12.5]); expect(song.out).toBe(20)
   })
 })
+
+import { readdirSync } from 'fs'
+it('no two files differ only in capitals (Windows and Mac can’t tell them apart)', () => {
+  const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(f => f.isDirectory() ? walk(`${d}/${f.name}`) : [`${d}/${f.name}`]), seen = new Map<string, string>(), bad: string[] = []
+  for (const f of walk('src').filter(f => /\.tsx?$/.test(f))) { const k = f.replace(/\.tsx?$/, '').toLowerCase(), o = seen.get(k); if (o) bad.push(`${o} and ${f}`); seen.set(k, f) }
+  expect(bad).toEqual([])
+})

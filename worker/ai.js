@@ -4,6 +4,7 @@
  *   POST /transcribe   body: base64 WAV (16 kHz mono, up to ~1 minute), header x-seconds   → { text, segments }
  *   POST /highlights   body: JSON { transcript, count, minSec, maxSec, want, dur }          → { clips }
  *   GET  /credits                                                                          → { daily, earned, per_day }
+ *   GET  /ice          helpers two devices need to find each other for a voice call (free) → { iceServers }
  * Credits are spent through a database function that only accepts this worker's secret
  * (WORKER_SECRET, set as an encrypted Cloudflare setting, never in this file).
  */
@@ -33,6 +34,16 @@ async function rpc(name, args, token = ANON) {
 const spend = (env, id, cost) => rpc('ai_spend', { p: id, cost, secret: env.WORKER_SECRET })
 const refund = (env, id, amount) => rpc('ai_refund', { p: id, amount, secret: env.WORKER_SECRET }).catch(() => {})
 
+/** STUN tells a device its own public address. When a relay key is set (TURN_KEY, TURN_TOKEN) strict networks work too. */
+const STUN = { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }
+async function ice(env) {
+  if (!env.TURN_KEY || !env.TURN_TOKEN) return [STUN]
+  try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: `Bearer ${env.TURN_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 14400 }) })
+    const j = await r.json(); return [STUN, ...(Array.isArray(j.iceServers) ? j.iceServers : j.iceServers ? [j.iceServers] : [])]
+  } catch { return [STUN] }
+}
+
 const SYSTEM = 'You are a short-form video editor. You always answer with JSON only: {"clips":[{"start":number,"end":number,"title":string,"reason":string,"caption":string}]}. You always return at least one clip when the transcript has any speech.'
 const clipSchema = {
   type: 'object',
@@ -57,6 +68,8 @@ export default {
     if (url.pathname === '/credits' && req.method === 'GET') {
       try { const [c] = await rpc('my_credits', {}, me.token); return json(c) } catch (e) { return fail(e.message, 500) }
     }
+
+    if (url.pathname === '/ice' && req.method === 'GET') return json({ iceServers: await ice(env) })
 
     if (url.pathname === '/transcribe' && req.method === 'POST') {
       const secs = Math.max(1, Math.min(120, Number(req.headers.get('x-seconds')) || 60))
