@@ -48,6 +48,10 @@ export async function startAccounts() {
   const s = supa()
   s.auth.onAuthStateChange((e, sess: Session | null) => {
     useAcc.setState({ me: person(sess?.user ?? null), ready: true, ...(e === 'SIGNED_IN' ? { busy: false } : {}) })
+    // Google hands its own access token only once, right after sign-in: keep it on this device for YouTube uploads
+    const pt = (sess as unknown as { provider_token?: string } | null)?.provider_token
+    if (pt && sess?.user?.app_metadata?.provider === 'google' || pt && sess?.user?.identities?.some(i => i.provider === 'google')) void setData('google-token', { t: pt, at: Date.now(), user: sess!.user.id })
+    if (e === 'SIGNED_OUT') void setData('google-token', null)
     // In a browser the sign-in comes back in the address; tidy it away once read.
     if (!own && e === 'SIGNED_IN' && (location.search.includes('code=') || location.hash.includes('access_token'))) clean()
   })
@@ -92,7 +96,11 @@ export async function grantScope(scopes: string) {
 /** The Google access token for calling Google APIs directly, if the session has one. */
 export async function providerToken(): Promise<string | null> {
   const { data } = await supa().auth.getSession()
-  return (data.session as unknown as { provider_token?: string })?.provider_token ?? null
+  const live = (data.session as unknown as { provider_token?: string })?.provider_token
+  if (live) return live
+  // Google's tokens last an hour; after that the person reconnects with one tap
+  const kept = await getData<{ t: string; at: number; user: string } | null>('google-token', null)
+  return kept && kept.user === data.session?.user.id && Date.now() - kept.at < 55 * 60e3 ? kept.t : null
 }
 
 export async function signOut() {
