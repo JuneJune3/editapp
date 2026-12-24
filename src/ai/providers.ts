@@ -3,6 +3,10 @@ import type { Asset } from '../core/types'
 import { extractWav, type ClipAudio } from './wav'
 import { transcribeAsset, transcriptLines, type Seg } from './transcribe'
 import { callAI, refreshCredits } from './builtin'
+import { ASK } from '../../worker/prompts.js'
+import { own } from './ask'
+import { chunkCaptions } from './captions'
+import { cutOut } from './words'
 
 export { sanitizeForTest, type FindOpts, type Highlight, type OnStage } from './pick'
 import { sanitize, type FindOpts, type Highlight, type OnStage } from './pick'
@@ -11,7 +15,7 @@ const brief = (o: FindOpts) =>
   `You are a short-form video editor. From this ${'${dur}'} audio, choose up to ${o.count} standalone moments that would make great vertical clips (TikTok / YouTube Shorts / Reels).` +
   ` Each should be ${o.minSec}-${o.maxSec} seconds, start and end on a natural sentence, and hook the viewer fast.` +
   (o.want ? ` The person is looking for: ${o.want}.` : '') +
-  ` Give start and end in seconds from the very beginning. Give a punchy title (no hashtags) and a one-line reason. Give a ready-to-post social caption with 2-4 relevant hashtags. Also give caption lines: short on-screen text with t = seconds from that clip's own start.`
+  ` Give start and end in seconds from the very beginning. Give a punchy title (no hashtags) and a one-line reason. Give a score from 1 to 99 for how likely a stranger is to keep watching; be strict and spread the scores out. Give a ready-to-post social caption with 2-4 relevant hashtags. Also give caption lines: short on-screen text with t = seconds from that clip's own start.`
 
 // ---- Gemini -------------------------------------------------------------
 const G = 'https://generativelanguage.googleapis.com'
@@ -20,7 +24,7 @@ const schema = {
   items: {
     type: 'object',
     properties: {
-      start: { type: 'number' }, end: { type: 'number' }, title: { type: 'string' }, reason: { type: 'string' }, caption: { type: 'string' },
+      start: { type: 'number' }, end: { type: 'number' }, title: { type: 'string' }, reason: { type: 'string' }, caption: { type: 'string' }, score: { type: 'number' },
       captions: { type: 'array', items: { type: 'object', properties: { t: { type: 'number' }, text: { type: 'string' } }, required: ['t', 'text'] } },
     },
     required: ['start', 'end', 'title'],
@@ -72,15 +76,7 @@ const OA = 'https://api.openai.com/v1'
 
 /** OpenAI picks moments from a transcript we already made. */
 async function openaiPick(k: AIKey, segs: Seg[], dur: number, o: FindOpts): Promise<Highlight[]> {
-  const prompt = brief(o).replace('${dur}', `${Math.round(dur)}s`) +
-    `\n\nReturn JSON: {"clips":[{"start":number,"end":number,"title":string,"reason":string,"caption":string}]}. Transcript with [seconds] timestamps:\n` + transcriptLines(segs).slice(0, 48000)
-  const cr = await fetch(`${OA}/chat/completions`, {
-    method: 'POST', headers: { Authorization: `Bearer ${k.key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: k.model, temperature: 0.4, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: prompt }] }),
-  })
-  const cj = await cr.json().catch(() => null)
-  if (!cr.ok) throw new Error(cj?.error?.message || `The model failed (${cr.status})`)
-  return sanitize(parseArray(cj?.choices?.[0]?.message?.content ?? '[]'), dur, o)
+  return sanitize(ASK.clips.read(await own(k, ASK.clips, { transcript: transcriptLines(segs), count: o.count, minSec: o.minSec, maxSec: o.maxSec, want: o.want, dur })), dur, o)
 }
 /** The built-in AI picks moments from a transcript. */
 async function builtinPick(segs: Seg[], dur: number, o: FindOpts): Promise<Highlight[]> {
@@ -88,9 +84,9 @@ async function builtinPick(segs: Seg[], dur: number, o: FindOpts): Promise<Highl
   void refreshCredits()
   return sanitize(r.clips ?? [], dur, o)
 }
-/** On-screen caption lines for a clip, from the transcript. */
-export function captionsFor(h: Highlight, segs: Seg[]) {
-  return segs.filter(s => s.start >= h.start - 0.3 && s.start < h.end).map(s => ({ t: Math.max(0, s.start - h.start), text: s.text.trim() })).filter(c => c.text)
+/** On-screen caption lines for a clip, from the transcript, with the time of every word. */
+export function captionsFor(h: Highlight, segs: Seg[]): NonNullable<Highlight['captions']> {
+  return chunkCaptions(cutOut(segs, [h.start, h.end]), 3).map(c => ({ t: Math.max(0, c.t0 - h.start), end: Math.min(h.end, c.t1) - h.start, text: c.text, words: c.words?.map(([p, q]) => [Math.max(0, p - h.start), Math.max(0, q - h.start)] as [number, number]) }))
 }
 
 // ---- shared -------------------------------------------------------------

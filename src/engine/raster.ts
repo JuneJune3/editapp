@@ -59,6 +59,15 @@ export function layoutText(l: Layer, comp: { w: number; h: number }, lt: number)
   const x0 = comp.w / 2 - W / 2, y0 = comp.h / 2 - H / 2 + size * 0.82
   return { lines: raw.map((s, i) => ({ s, w: ws[i], x: x0 + (d.align === 'center' ? (W - ws[i]) / 2 : d.align === 'right' ? W - ws[i] : 0), y: y0 + i * lead })), w: W, h: H, size, font, lead, track }
 }
+/** Which word is being said, and how long ago it started. Times that don't match the words any more (someone edited them) are spread out evenly. */
+export function litAt(l: Layer, lt: number, n: number): { i: number; since: number } {
+  let w = l.text!.words ?? []; if (!w.length || !n) return { i: -1, since: 0 }
+  if (w.length !== n) { const a = w[0][0], b = w.at(-1)![1], d = (b - a) / n; w = Array.from({ length: n }, (_, i) => [a + i * d, a + (i + 1) * d]) }
+  let i = -1; for (let k = 0; k < n; k++) if (lt >= w[k][0] - 1e-3) i = k
+  return { i, since: i >= 0 ? lt - w[i][0] : 0 }
+}
+/** Changes whenever the lit words would look different, so still moments don't have to be drawn again. */
+export const litKey = (l: Layer, lt: number) => { const d = l.text!; if (!d.lit || !d.words?.length) return ''; const { i, since } = litAt(l, lt, d.text.split(/\s+/).filter(Boolean).length); return i + (d.lit.mode === 'pop' && since < .14 ? ':' + since.toFixed(3) : '') }
 export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: number, k: number) {
   const lt = t - l.start, d = l.text!, L = layoutText(l, comp, lt)
   const fill = css(vec(l.p.fill, lt, [1, 1, 1])), sw = num(l.p.strokeW, lt), stroke = css(vec(l.p.stroke, lt, [0, 0, 0]))
@@ -68,7 +77,9 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
   const inOn = d.animIn !== 'None' && d.animInDur > 0, outOn = d.animOut !== 'None' && d.animOutDur > 0
   const tin = t - l.in, tout = l.out - t
   // a vertical gradient (and optional gloss band) in the glyph's own space, for chrome / holo / gold looks
+  let ink = ''   // the color of the word that's lit
   const paint = (py: number): string | CanvasGradient => {
+    if (ink) return ink
     if (!fillB) return fill
     const g = x.createLinearGradient(0, py - L.size * 0.95, 0, py + L.size * 0.12)
     g.addColorStop(0, fill)
@@ -81,6 +92,20 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
   const put = (s: string, px: number, py: number) => {
     if (d.mirror) { const a = x.globalAlpha, axis = py + L.size * 0.1; x.save(); x.globalAlpha = a * 0.28; x.translate(0, axis * 2); x.scale(1, -1); draw(s, px, py); x.restore() }
     draw(s, px, py)
+  }
+  if (d.lit && d.words?.length && !(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) {
+    const { i: on, since } = litAt(l, lt, d.text.split(/\s+/).filter(Boolean).length), lit = css(d.lit.color), mode = d.lit.mode; let i = 0
+    for (const n of L.lines) { let pre = ''; for (const p of n.s.split(/(\s+)/)) {
+      if (p.trim()) {
+        const px = n.x + textWidth(x, pre, L.track), w = textWidth(x, p, L.track), now = i === on, past = mode === 'fill' && i < on
+        if (now && mode === 'box') { const m = L.size * .14, r = L.size * .16; x.fillStyle = lit; x.beginPath(); x.roundRect(px - m, n.y - L.size * .86, w + m * 2, L.size * 1.1, r); x.fill() }
+        ink = (now && mode !== 'box') || past ? lit : ''
+        if (now && mode === 'pop') { const u = Math.min(1, since / .13), k = 1 + .16 * Math.sin(Math.min(1, u) * Math.PI * .72) / Math.sin(Math.PI * .72), cx = px + w / 2, cy = n.y - L.size * .35; x.save(); x.translate(cx, cy); x.scale(k, k); put(p, -w / 2, L.size * .35); x.restore() } else put(p, px, n.y)
+        ink = ''; i++
+      }
+      pre += p
+    } }
+    return
   }
   if (!(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) { for (const n of L.lines) put(n.s, n.x, n.y); return }
   const units: { s: string; x: number; y: number; w: number }[] = []

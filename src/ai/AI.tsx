@@ -13,7 +13,13 @@ import { refreshCredits, useCredits } from './builtin'
 import { useAcc } from '../cloud/supa'
 import { openPanel } from '../cloud/Cloud'
 import { findHighlights, testKey, type Highlight } from './providers'
+import { Score } from './score'
 import { buildClips } from './clips'
+import { brandLayers, loadBrand } from './brand'
+import { facesIn } from './follow'
+import type { Spot } from './track'
+import { TEXT_PRESETS } from '../core/textPresets'
+import { loadFont } from '../ui/persist'
 import { addClips } from './myclips'
 import { openClips, Planner } from './ClipsTab'
 import { makeFiles } from './posting'
@@ -112,7 +118,7 @@ function Finder() {
   const [len, setLen] = useState<[number, number]>([15, 45])
   const [want, setWant] = useState('')
   const [vertical, setVertical] = useState(true)
-  const [captions, setCaptions] = useState(true)
+  const [captions, setCaptions] = useState(true), [follow, setFollow] = useState(true)
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const [err, setErr] = useState('')
   const [schedule, setSchedule] = useState(true)
@@ -139,23 +145,30 @@ function Finder() {
     setErr(''); setStage({ kind: 'run', text: 'Reading the audio…' })
     try {
       const clips = await findHighlights(currentKey(), a, { count, minSec: len[0], maxSec: len[1], want: want.trim() }, t => setStage({ kind: 'run', text: t }))
-      setStage({ kind: 'done', clips, pick: clips.map(() => true) })
+      setStage({ kind: 'done', clips: clips.some(c => c.score) ? [...clips].sort((x, y) => (y.score ?? 0) - (x.score ?? 0)) : clips, pick: clips.map(() => true) })
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setStage({ kind: 'idle' }) }
   }
-  const make = () => {
-    if (stage.kind !== 'done' || !src) return
+  const make = async () => {
+    if (stage.kind !== 'done' || !src || !a) return
+    const back = stage
     const chosen = stage.clips.filter((_, i) => stage.pick[i])
     if (!chosen.length) return toast('Pick at least one clip.')
     try {
-      let ids: string[] = []
-      edit('Add AI clips', p => { ids = buildClips(p, src, chosen, { vertical, captions, fps: a?.fps && a.fps <= 60 ? Math.round(a.fps) : 30 }) })
+      let ids: string[] = []; const spots: (Spot[] | null)[] = [], brand = await loadBrand()
+      if (vertical && follow && a.w / a.h > .6) for (const [i, h] of chosen.entries()) {
+        setStage({ kind: 'run', text: `Following the speaker${chosen.length > 1 ? `, clip ${i + 1} of ${chosen.length}` : ''}…` })
+        // no face, or a device that can't look for one: the clip stays centered, as before
+        spots.push(await facesIn(a, h.start, Math.min(h.end, h.start + 90)).then(p => p[0]?.seen > .3 ? p[0].spots : null).catch(() => null))
+      }
+      const look = brand.look ? TEXT_PRESETS.find(p => p.id === brand.look) : undefined; if (look) await loadFont(look.font, look.weight, false); const extra = await brandLayers(brand)
+      edit('Add AI clips', p => { ids = buildClips(p, src, chosen, { vertical, captions, follow: spots, lit: { mode: 'pop', color: brand.colors[0] ?? [1, .85, .15] }, look, extra: extra ? c => extra(p, c) : undefined, fps: a?.fps && a.fps <= 60 ? Math.round(a.fps) : 30 }) })
       if (ids[0]) openComp(ids[0])
       shut()
       if (!keep || !ids.length) return toast(`Added ${ids.length} clip${ids.length === 1 ? '' : 's'} as new comps.`)
       const p = get().project
-      const saved = addClips(ids.map((id, i) => ({ comp: id, project: get().lib ?? undefined, from: p.name, title: chosen[i].title.slice(0, 100), caption: chosen[i].caption || chosen[i].title, w: p.comps[id].w, h: p.comps[id].h, dur: p.comps[id].dur, at: schedule ? times[i] : undefined })))
+      const saved = addClips(ids.map((id, i) => ({ comp: id, project: get().lib ?? undefined, from: p.name, score: chosen[i].score, why: chosen[i].reason, title: chosen[i].title.slice(0, 100), caption: chosen[i].caption || chosen[i].title, w: p.comps[id].w, h: p.comps[id].h, dur: p.comps[id].dur, at: schedule ? times[i] : undefined })))
       void makeFiles(saved); setTimeout(() => openClips(schedule ? 'plan' : 'all'), 300)
-    } catch (e) { fail(e) }
+    } catch (e) { fail(e); setStage(back) }
   }
 
   if (dl) return <Sheet title="Getting the video" foot={<button className="c-b" onClick={() => void cancelLink()}>Cancel</button>}><div className="ai-prog"><div className="ai-spin" /><p>{dl.text}{dl.pct != null && dl.pct > 0 ? ` ${Math.round(dl.pct)}%` : ''}</p>
@@ -164,11 +177,11 @@ function Finder() {
 
   if (stage.kind === 'run') return <Sheet title="Finding clips"><div className="ai-prog"><div className="ai-spin" /><p>{stage.text}</p><p className="c-note">This can take a minute on a long video.</p></div></Sheet>
 
-  if (stage.kind === 'done') return <Sheet title="Clips found" foot={<><button className="c-b" onClick={() => setStage({ kind: 'idle' })}>Back</button><button className="c-b pri" onClick={make}><Scissors size={15} />Create selected</button></>}>
+  if (stage.kind === 'done') return <Sheet title="Clips found" foot={<><button className="c-b" onClick={() => setStage({ kind: 'idle' })}>Back</button><button className="c-b pri" onClick={() => void make()}><Scissors size={15} />Create selected</button></>}>
     <p className="c-lead">Each becomes its own vertical comp you can tweak and export. Untick any you don't want.</p>
     <ul className="ai-clips">{stage.clips.map((c, i) => <li key={i} className={cx(!stage.pick[i] && 'off')} onClick={() => setStage(s => s.kind === 'done' ? { ...s, pick: s.pick.map((p, j) => j === i ? !p : p) } : s)}>
       <input type="checkbox" checked={stage.pick[i]} readOnly aria-label={c.title} />
-      <div><b>{c.title}</b>{c.caption ? <span>{c.caption}</span> : c.reason ? <span>{c.reason}</span> : null}</div>
+      {c.score ? <Score n={c.score} /> : null}<div><b>{c.title}</b>{c.reason && c.score ? <span>{c.reason}</span> : c.caption ? <span>{c.caption}</span> : c.reason ? <span>{c.reason}</span> : null}</div>
       <span className="tm">{fmtRange(c.start, c.end)}</span>
     </li>)}</ul>
     <div className="ai-mini" style={{ marginTop: 4 }}><label><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} /><Film size={14} />Save them to My clips</label>
@@ -210,6 +223,7 @@ function Finder() {
       </div>
       <div className="ai-mini">
         <label><input type="checkbox" checked={vertical} onChange={e => setVertical(e.target.checked)} />Vertical 9:16</label>
+        {vertical && <label title="The picture slides so the person talking stays in the middle"><input type="checkbox" checked={follow} onChange={e => setFollow(e.target.checked)} />Follow the speaker</label>}
         <label><input type="checkbox" checked={captions} onChange={e => setCaptions(e.target.checked)} />Auto captions</label>
       </div>
     </>}

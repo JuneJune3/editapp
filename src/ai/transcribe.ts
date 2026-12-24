@@ -2,10 +2,10 @@ import type { Asset } from '../core/types'
 import type { AIKey } from './key'
 import { extractWav } from './wav'
 import { callAI, refreshCredits } from './builtin'
+import { getData, setData } from '../ui/platform'
+import { cutOut, holes, type Seg, type Word } from './words'
 
-/** A stretch of speech. Times are seconds into the asset. Words carry their own times when the AI gives them. */
-export interface Word { start: number; end: number; word: string }
-export interface Seg { start: number; end: number; text: string; words?: Word[] }
+export type { Seg, Word }
 export type OnStage = (text: string) => void
 
 export function toBase64(b: Blob): Promise<string> {
@@ -15,8 +15,16 @@ export function toBase64(b: Blob): Promise<string> {
 /** Transcript lines with their times, the form the AI reads when choosing moments. */
 export const transcriptLines = (segs: Seg[]) => segs.map(s => `[${s.start.toFixed(1)}] ${s.text}`).join('\n')
 
-/** Listen to an asset's speech with whichever AI the person picked. */
+interface Kept { segs: Seg[]; heard: [number, number][] }
+/** What's said in a file. It's kept on this device, so nothing is listened to twice and credits are spent once. */
 export async function transcribeAsset(k: AIKey, a: Asset, on: OnStage, range: [number, number] = [0, a.dur]): Promise<Seg[]> {
+  const slot = 'script-' + a.id, kept = await getData<Kept>(slot, { segs: [], heard: [] }); let { segs, heard } = kept
+  for (const h of holes(heard, range)) { const got = await listen(k, a, on, h); segs = [...segs.filter(s => s.end <= h[0] + .05 || s.start >= h[1] - .05), ...got].sort((x, y) => x.start - y.start); heard = [...heard, h]; await setData(slot, { segs, heard } satisfies Kept) }
+  return cutOut(segs, range)
+}
+/** What's already known, without asking the AI. */
+export const knownScript = async (a: Asset): Promise<Seg[] | null> => { const k = await getData<Kept | null>('script-' + a.id, null); return k && !holes(k.heard, [0, a.dur]).length ? k.segs : null }
+async function listen(k: AIKey, a: Asset, on: OnStage, range: [number, number]): Promise<Seg[]> {
   const segs = k.provider === 'builtin' ? await builtin(a, on, range) : k.provider === 'openai' ? await openai(k, a, on, range) : await gemini(k, a, on, range)
   return segs.filter(s => s.text).sort((x, y) => x.start - y.start)
 }

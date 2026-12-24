@@ -27,7 +27,12 @@ export interface TextDoc {
   gloss?: boolean
   /** draw a faded upside-down reflection under each line, for slide-mirror looks */
   mirror?: boolean
+  /** when each word is said, from the layer's start. With `lit`, words light up as they're said */
+  words?: [number, number][]
+  lit?: Lit | null
 }
+/** color: the word changes color. box: a colored box sits behind it. pop: it also jumps up a little. fill: words stay lit once said, like karaoke. */
+export interface Lit { mode: 'color' | 'box' | 'pop' | 'fill'; color: number[] }
 export interface ShapeDoc { kind: string; pts?: MaskPoint[]; closed?: boolean }
 
 export interface Layer {
@@ -50,6 +55,8 @@ export interface Layer {
   masks: Mask[]
   text?: TextDoc
   shape?: ShapeDoc
+  /** what the clip's voice sounds like; see engine/voicefx.ts */
+  voice?: string
   size?: [number, number]
   /** on the mobile layout's main track, where clips stay end to end */
   main?: boolean

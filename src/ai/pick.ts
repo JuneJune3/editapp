@@ -8,7 +8,9 @@ export interface Highlight {
   /** A ready-to-post social caption with a few hashtags. */
   caption?: string
   /** Caption lines, t in seconds from the clip's own start. */
-  captions?: { t: number; text: string }[]
+  captions?: { t: number; text: string; end?: number; /** when each word is said, from the clip's start */ words?: [number, number][] }[]
+  /** 1 to 99: how likely a stranger is to keep watching, in the AI's opinion */
+  score?: number
 }
 
 export interface FindOpts { count: number; minSec: number; maxSec: number; want: string }
@@ -31,7 +33,7 @@ export function sanitize(raw: any[], dur: number, o: FindOpts): Highlight[] {
     const caps = Array.isArray(h.captions) ? h.captions
       .map((c: any) => ({ t: clamp(Number(c.t) || 0, 0, e - s), text: String(c.text || '').trim() }))
       .filter((c: any) => c.text).sort((a: any, b: any) => a.t - b.t) : undefined
-    out.push({ start: s, end: e, title: String(h.title || 'Clip').trim().slice(0, 100), reason: h.reason ? String(h.reason).slice(0, 200) : undefined, caption: h.caption ? String(h.caption).slice(0, 300) : undefined, captions: caps })
+    out.push({ start: s, end: e, title: String(h.title || 'Clip').trim().slice(0, 100), reason: h.reason ? String(h.reason).slice(0, 200) : undefined, caption: h.caption ? String(h.caption).slice(0, 300) : undefined, captions: caps, score: Number(h.score) >= 1 ? Math.min(99, Math.round(Number(h.score))) : undefined })
   }
   return out.sort((a, b) => a.start - b.start).slice(0, o.count)
 }

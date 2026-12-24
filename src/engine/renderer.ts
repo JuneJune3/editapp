@@ -5,7 +5,7 @@ import { apply, ident, invert, lookAt, mul, ortho, perspective, rotX, rotY, rotZ
 import { GL, type RT, type Tex } from './gl'
 import { blur, COPY, RUN, type FxCtx, type P } from './fxrun'
 import { available, FrameProvider, type Frame } from './media'
-import { canvas, css, drawMasks, drawShape, drawText } from './raster'
+import { canvas, css, drawMasks, drawShape, drawText, litKey } from './raster'
 
 const DRAW = `uniform float op,edge; void main(){ o=se(tex,uv,edge)*op; }`
 const MODES: BlendMode[] = ['normal', 'add', 'screen', 'multiply', 'overlay', 'softLight', 'hardLight', 'lighten', 'darken', 'colorDodge', 'colorBurn', 'difference', 'exclusion', 'subtract', 'hue', 'saturation', 'color', 'luminosity']
@@ -179,7 +179,7 @@ export class Renderer {
       const lt = t - l.start, sc = vec(l.p.scale, lt, [100, 100]), k = Math.min(3, s * Math.max(1, Math.min(3, Math.ceil(Math.max(Math.abs(sc[0]), Math.abs(sc[1])) / 100))), 4096 / Math.max(c.w, c.h))
       const moving = l.type === 'text' && l.text && ((l.text.animIn !== 'None' && t - l.in < l.text.animInDur) || (l.text.animOut !== 'None' && l.out - t < l.text.animOutDur))
       const vals = Object.keys(l.p).filter(n => !XFORM.has(n)).map(n => JSON.stringify(evalProp(l.p[n], lt))).join()
-      const sig = `${k}|${c.w}x${c.h}|${moving ? t : ''}|${vals}|${JSON.stringify(l.text ?? l.shape)}|${fontRev}`
+      const sig = `${k}|${c.w}x${c.h}|${moving ? t : l.text ? litKey(l, lt) : ''}|${vals}|${JSON.stringify(l.text ?? l.shape)}|${fontRev}`
       const old = this.rasters.get(path + l.id)
       if (old && old.sig === sig) { old.used = g.tick; return { tex: old.tex, w, h, own: null } }
       const { c: cv, x } = canvas(c.w * k, c.h * k)

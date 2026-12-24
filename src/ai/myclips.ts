@@ -7,6 +7,8 @@ export interface Clip {
   /** the edit it was made from, and the project that's in */
   comp: string; project?: string; from: string
   title: string; caption: string; made: string
+  /** the AI's guess at how strong it is, 1 to 99, and why */
+  score?: number; why?: string
   w: number; h: number; dur: number
   /** size of the finished video; 0 until it's made */
   bytes: number; thumb?: string

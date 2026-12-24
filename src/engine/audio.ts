@@ -1,8 +1,9 @@
 import type { Asset, Comp, Layer, Project } from '../core/types'
 import { num, sourceTime } from '../core/anim'
 import { available, block, RATE } from './media'
+import { GRAIN, VOICES } from './voicefx'
 
-interface Voice { a: Asset; src: (t: number) => number; gain: (t: number) => number }
+interface Voice { a: Asset; src: (t: number) => number; gain: (t: number) => number; /** a voice effect */ fx?: string }
 /** Flatten nested comps into a list of audible sources, each a function of root time. */
 export function voices(p: Project, c: Comp, map: (t: number) => number = t => t, g: (t: number) => number = () => 1, depth = 0): Voice[] {
   if (depth > 8) return []
@@ -10,7 +11,7 @@ export function voices(p: Project, c: Comp, map: (t: number) => number = t => t,
   for (const l of c.layers) {
     if (!l.audio || (solo && !l.solo)) continue
     const gain = (t: number) => { const k = map(t); return k >= l.in && k < l.out ? g(t) * fade(l, k) * Math.max(0, num(l.p.volume, k - l.start, 100)) / 100 : 0 }
-    if (l.asset) { const a = p.assets[l.asset]; if (a?.hasAudio && available(a)) o.push({ a, gain, src: t => sourceTime(l, map(t), a.dur) }) }
+    if (l.asset) { const a = p.assets[l.asset]; if (a?.hasAudio && available(a)) o.push({ a, gain, src: t => sourceTime(l, map(t), a.dur), fx: l.voice || undefined }) }
     else if (l.comp) { const k = p.comps[l.comp]; if (k) o.push(...voices(p, k, t => sourceTime(l, map(t), k.dur), gain, depth + 1)) }
   }
   return o
@@ -22,7 +23,16 @@ function fade(l: Layer, t: number) {
 const SEG = 240
 /** Mix n samples starting at comp time t0. */
 export async function mix(vs: Voice[], t0: number, n: number): Promise<[Float32Array, Float32Array]> {
-  const L = new Float32Array(n), R = new Float32Array(n)
+  const L = new Float32Array(n), R = new Float32Array(n), plain = vs.filter(v => !v.fx || !VOICES[v.fx])
+  await add(plain, t0, n, L, R)
+  // a voice effect needs to hear a moment from before, so its filters and echoes don't click between two pieces of sound
+  for (const v of vs) { const fx = v.fx ? VOICES[v.fx] : undefined; if (!fx) continue; const pre = Math.round(fx.pre * RATE), l = new Float32Array(n + pre), r = new Float32Array(n + pre); if (!(await add([v], t0 - pre / RATE, n + pre, l, r, fx.pitch))) continue; for (const [b, o] of [[l, L], [r, R]] as const) { fx.run(b, RATE, t0 - pre / RATE); for (let i = 0; i < n; i++) o[i] += b[i + pre] } }
+  for (const b of [L, R]) for (let i = 0; i < n; i++) { const x = b[i], a = Math.abs(x); if (a > 0.9) b[i] = Math.sign(x) * (0.9 + 0.1 * Math.tanh((a - 0.9) * 10)) }
+  return [L, R]
+}
+/** Add these sounds to L and R. Says whether there was anything to hear. */
+async function add(vs: Voice[], t0: number, n: number, L: Float32Array, R: Float32Array, pitch = 1): Promise<boolean> {
+  let heard = false
   for (const v of vs) {
     const segs = Math.ceil(n / SEG), pos = new Float64Array(segs + 1), gn = new Float32Array(segs + 1)
     let any = false
@@ -32,8 +42,9 @@ export async function mix(vs: Voice[], t0: number, n: number): Promise<[Float32A
       pos[i] = v.src(t)
     }
     if (!any) continue
-    const want = new Set<number>()
-    for (let i = 0; i < segs; i++) if (gn[i] > 0 || gn[i + 1] > 0) for (const x of [pos[i], pos[i + 1]]) if (x >= -0.1 && x <= v.a.dur + 0.1) want.add(Math.max(0, Math.floor(x)))
+    heard = true
+    const want = new Set<number>(), near = pitch === 1 ? 0 : GRAIN
+    for (let i = 0; i < segs; i++) if (gn[i] > 0 || gn[i + 1] > 0) for (const x of near ? [pos[i], pos[i + 1], pos[i] - near, pos[i + 1] + near] : [pos[i], pos[i + 1]]) if (x >= -0.1 && x <= v.a.dur + 0.1) want.add(Math.max(0, Math.floor(x)))
     const list = [...want].sort((a, b) => a - b), full = new Set<number>()
     for (let i = 0; i < list.length; i++) { full.add(list[i]); if (list[i + 1] - list[i] <= 4) for (let k = list[i]; k < list[i + 1]; k++) full.add(k) }
     const bl = new Map<number, [Float32Array, Float32Array]>()
@@ -43,17 +54,21 @@ export async function mix(vs: Voice[], t0: number, n: number): Promise<[Float32A
       const d = (pos[i + 1] - pos[i]) / SEG
       if (Math.abs(d) < 1e-9) continue                 // freeze frame is silent
       for (let k = 0, j = i * SEG; k < SEG && j < n; k++, j++) {
-        const s = pos[i] + d * k
-        if (s < 0 || s >= v.a.dur) continue
-        const b = bl.get(Math.floor(s)); if (!b) continue
-        const x = (s - Math.floor(s)) * RATE, q = Math.floor(x), f = x - q, q2 = Math.min(RATE - 1, q + 1), g = gn[i] + (gn[i + 1] - gn[i]) * k / SEG
-        L[j] += (b[0][q] + (b[0][q2] - b[0][q]) * f) * g
-        R[j] += (b[1][q] + (b[1][q2] - b[1][q]) * f) * g
+        const s0 = pos[i] + d * k, g = gn[i] + (gn[i + 1] - gn[i]) * k / SEG
+        // a higher or lower voice at the same speed: two short pieces of sound slide past each other, one fading in as the other fades out
+        for (let tap = 0; tap < (near ? 2 : 1); tap++) {
+          let s = s0, w = g
+          if (near) { const u = (t0 + j / RATE) * (pitch - 1) / GRAIN + tap / 2, ph = u - Math.floor(u); s = s0 + (ph - .5) * GRAIN; w = g * (.5 - .5 * Math.cos(2 * Math.PI * ph)) }
+          if (s < 0 || s >= v.a.dur) continue
+          const b = bl.get(Math.floor(s)); if (!b) continue
+          const x = (s - Math.floor(s)) * RATE, q = Math.floor(x), f = x - q, q2 = Math.min(RATE - 1, q + 1)
+          L[j] += (b[0][q] + (b[0][q2] - b[0][q]) * f) * w
+          R[j] += (b[1][q] + (b[1][q2] - b[1][q]) * f) * w
+        }
       }
     }
   }
-  for (const b of [L, R]) for (let i = 0; i < n; i++) { const x = b[i], a = Math.abs(x); if (a > 0.9) b[i] = Math.sign(x) * (0.9 + 0.1 * Math.tanh((a - 0.9) * 10)) }
-  return [L, R]
+  return heard
 }
 
 /** Live playback. Its clock is the sound card, so picture follows sound. */

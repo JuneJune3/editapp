@@ -3,6 +3,7 @@
  * Every request is from a signed-in person, and costs AI credits from their daily allowance:
  *   POST /transcribe   body: base64 WAV (16 kHz mono, up to ~1 minute), header x-seconds   → { text, segments }
  *   POST /highlights   body: JSON { transcript, count, minSec, maxSec, want, dur }          → { clips }
+ *   POST /write        body: JSON { kind: hook | moments | edit, … }                        → { out }   see prompts.js
  *   GET  /credits                                                                          → { daily, earned, per_day }
  *   GET  /ice          helpers two devices need to find each other for a voice call (free) → { iceServers }
  *   /plus/*, /stripe   EditApp Plus, the monthly plan: see pay.js
@@ -10,6 +11,7 @@
  * (WORKER_SECRET, set as an encrypted Cloudflare setting, never in this file).
  */
 import { pay } from './pay.js'
+import { ASK, readJSON } from './prompts.js'
 
 let SUPA = 'https://dkvcuzqrjramglugridj.supabase.co'
 const ANON = 'sb_publishable_7ZzMmbkmlpEc9bes5-CpvA_6w9Zyl6d'
@@ -47,19 +49,6 @@ async function ice(env) {
   } catch { return [STUN] }
 }
 
-const SYSTEM = 'You are a short-form video editor. You always answer with JSON only: {"clips":[{"start":number,"end":number,"title":string,"reason":string,"caption":string}]}. You always return at least one clip when the transcript has any speech.'
-const clipSchema = {
-  type: 'object',
-  properties: {
-    clips: {
-      type: 'array',
-      minItems: 1,
-      items: { type: 'object', properties: { start: { type: 'number' }, end: { type: 'number' }, title: { type: 'string' }, reason: { type: 'string' }, caption: { type: 'string' } }, required: ['start', 'end', 'title', 'reason', 'caption'] },
-    },
-  },
-  required: ['clips'],
-}
-
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors })
@@ -94,23 +83,16 @@ export default {
       } catch (e) { await refund(env, me.id, cost); return fail('The AI couldn’t transcribe that piece. Your credits were given back.', 502) }
     }
 
-    if (url.pathname === '/highlights' && req.method === 'POST') {
-      const b = await req.json().catch(() => null)
-      if (!b?.transcript) return fail('No transcript was sent.')
-      const count = Math.max(1, Math.min(10, b.count | 0 || 5)), minSec = Math.max(5, b.minSec | 0 || 15), maxSec = Math.max(minSec + 5, b.maxSec | 0 || 45)
+    if ((url.pathname === '/highlights' || url.pathname === '/write') && req.method === 'POST') {
+      const b = await req.json().catch(() => null), kind = url.pathname === '/highlights' ? 'clips' : b?.kind, q = Object.hasOwn(ASK, kind ?? '') ? ASK[kind] : null
+      if (!q) return fail('That isn’t something the AI does.')
+      if (!(kind === 'edit' ? b.ask : kind === 'hook' ? b.text : b.transcript)) return fail(kind === 'edit' ? 'Say what you want first.' : 'No transcript was sent.')
       try { await spend(env, me.id, 1) } catch (e) { return fail(e.message, 402) }
-      const prompt = `Below is a transcript of a ${Math.round(b.dur || 0)} second video, each line starting with its time in seconds.
-Choose up to ${count} standalone moments that would make great vertical clips (TikTok, YouTube Shorts, Reels). Each must be ${minSec}-${maxSec} seconds long (join several consecutive lines to reach that length), start and end on a natural sentence boundary, and hook the viewer in the first seconds.${b.want ? ` The person is looking for: ${String(b.want).slice(0, 200)}.` : ''}
-For each give start and end (seconds from the very beginning, taken from the line times), a punchy title without hashtags, a one-line reason, and a ready-to-post caption with 2-4 relevant hashtags.
-
-Transcript:
-${String(b.transcript).slice(0, 60000)}`
       try {
-        const r = await env.AI.run(LLM, { messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }], response_format: { type: 'json_schema', json_schema: clipSchema }, max_tokens: 2048, temperature: 0.4 })
-        let out = r.response
-        if (typeof out === 'string') { try { out = JSON.parse(out) } catch { out = { clips: [] } } }
-        return json({ clips: Array.isArray(out?.clips) ? out.clips : [] })
-      } catch (e) { await refund(env, me.id, 1); return fail('The AI couldn’t pick moments this time. Your credit was given back.', 502) }
+        const r = await env.AI.run(LLM, { messages: [{ role: 'system', content: q.system }, { role: 'user', content: q.prompt(b) }], response_format: { type: 'json_schema', json_schema: q.schema }, max_tokens: 2048, temperature: kind === 'hook' ? 0.8 : 0.4 })
+        const got = readJSON(r.response); if (!got) throw new Error('no answer')
+        const out = q.read(got); return json(kind === 'clips' ? { clips: out } : { out })
+      } catch (e) { await refund(env, me.id, 1); return fail('The AI couldn’t do that this time. Your credit was given back.', 502) }
     }
 
     return fail('Not found', 404)

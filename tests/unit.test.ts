@@ -270,3 +270,64 @@ it('no two files differ only in capitals (Windows and Mac can’t tell them apar
   for (const f of walk('src').filter(f => /\.tsx?$/.test(f))) { const k = f.replace(/\.tsx?$/, '').toLowerCase(), o = seen.get(k); if (o) bad.push(`${o} and ${f}`); seen.set(k, f) }
   expect(bad).toEqual([])
 })
+
+import { cutsFor, cutOut, fillers, findWords, holes, type Word } from '../src/ai/words'
+import { findDrop, pulseKeys } from '../src/ai/beatfx'
+import { render, SOUNDS } from '../src/ai/sounds'
+import { VOICES } from '../src/engine/voicefx'
+import { mix } from '../src/engine/audio'
+import { Follower, linkFaces, smooth, thin } from '../src/ai/track'
+import { ASK, readJSON } from '../worker/prompts.js'
+const said = (s: string, gap = .1): Word[] => s.split(' ').map((word, i) => ({ start: i * (.3 + gap), end: i * (.3 + gap) + .3, word }))
+describe('editing by words', () => {
+  it('only listens to what nobody has heard yet', () => {
+    expect(holes([], [0, 90])).toEqual([[0, 90]]); expect(holes([[0, 60]], [0, 90])).toEqual([[60, 90]]); expect(holes([[20, 40], [0, 21]], [0, 90])).toEqual([[40, 90]]); expect(holes([[0, 90]], [10, 50])).toEqual([]); expect(holes([[0, 89.5]], [0, 90])).toEqual([])
+  })
+  it('finds ums and doubled words, but not on purpose ones', () => {
+    const w = said('So um this is the the best, best trick uh ever'); expect(fillers(w).map(i => w[i].word)).toEqual(['um', 'the', 'uh'])
+  })
+  it('takes struck words out and leaves the others whole', () => {
+    const w = said('one two three four'), c = cutsFor(w, new Set([1, 2])); expect(c).toHaveLength(1); expect(c[0][0]).toBeGreaterThanOrEqual(w[0].end); expect(c[0][1]).toBeLessThanOrEqual(w[3].start); expect(c[0][1] - c[0][0]).toBeGreaterThan(.7)
+    expect(cutsFor(w, new Set([0, 3]))).toHaveLength(2)
+  })
+  it('finds phrases, also while typing', () => { const w = said('Wait for it, wait for me'); expect(findWords(w, 'wait for')).toEqual([0, 3]); expect(findWords(w, 'for it')).toEqual([1]); expect(findWords(w, 'WAI')).toEqual([0, 3]); expect(findWords(w, '')).toEqual([]) })
+  it('cuts a sentence at the edge of a clip', () => { const s = { start: 0, end: 4, text: 'a b c d', words: said('a b c d', .7) }; expect(cutOut([s], [.9, 2.5]).map(x => x.text)).toEqual(['b c']) })
+})
+describe('beat effects', () => {
+  it('go up on the beat and settle before the next one', () => { const k = pulseKeys([1, 1.2, 3], 0, 10, .5); expect(k.every((x, i) => !i || x.t > k[i - 1].t)).toBe(true); expect(k.filter(x => x.v === 10).map(x => x.t)).toEqual([1, 1.2, 3]); expect(k.at(-1)).toMatchObject({ v: 0, t: 3.5 }) })
+  it('finds the drop', () => {
+    const r = 8000, x = new Float32Array(r * 24).map((_, i) => { const t = i / r, loud = t >= 12 ? .8 : .12; return Math.sin(t * 2 * Math.PI * 60) * loud * Math.exp(-(t % .5) * 6) + Math.sin(t * 2 * Math.PI * 900) * loud * .3 }), beats = Array.from({ length: 48 }, (_, i) => i * .5); expect(findDrop(x, r, beats)).toBeCloseTo(12, 1); expect(findDrop(x.map(() => 0), r, beats)).toBeNull()
+  })
+})
+describe('sounds', () => {
+  it('are all there, clean, and loudest where they should land', () => { for (const [k, s] of Object.entries(SOUNDS)) { const x = render(k); expect(x.every(v => Number.isFinite(v) && Math.abs(v) <= 1), k).toBe(true); expect(Math.max(...x), k).toBeGreaterThan(.3); expect(Math.abs(x[x.length - 1]), k).toBeLessThan(.02); if (k === 'whoosh' || k === 'swish') { const n = Math.floor(x.length / 20), e = Array.from({ length: 20 }, (_, i) => x.slice(i * n, i * n + n).reduce((a, v) => a + v * v, 0)), top = (e.indexOf(Math.max(...e)) + .5) / 20 * s.dur; expect(Math.abs(top - s.at), k).toBeLessThan(.08) } } })
+})
+/** How often a sound goes up through zero in a second: its pitch. */
+const hz = (x: Float32Array, r: number) => { let n = 0; for (let i = 1; i < x.length; i++) if (x[i - 1] < 0 && x[i] >= 0) n++; return n / (x.length / r) }
+describe('voice effects', () => {
+  const r = 48000
+  it('leave no clicks between pieces of sound', () => { for (const [k, v] of Object.entries(VOICES)) { const p = Math.round(v.pre * r), s = (a: number, n: number) => Float32Array.from({ length: n }, (_, i) => Math.sin(2 * Math.PI * 220 * (a + i) / r) * .4), at = 60000, one = s(at - p, p + 9600), two = s(at + 4800 - p, p + 4800); v.run(one, r, (at - p) / r); v.run(two, r, (at + 4800 - p) / r); let far = 0; for (let i = 0; i < 4800; i++) far = Math.max(far, Math.abs(one[p + 4800 + i] - two[p + i])); expect(far, k).toBeLessThan(.02) } })
+  it('stay in range', () => { for (const [k, v] of Object.entries(VOICES)) { const x = Float32Array.from({ length: r }, (_, i) => Math.sin(2 * Math.PI * 180 * i / r) * .6); v.run(x, r, 0); expect(x.every(q => Number.isFinite(q) && Math.abs(q) < 2.2), k).toBe(true) } })
+})
+void mix; void hz
+describe('following', () => {
+  const f = (x: number, y: number, w = 60) => ({ x: x - w / 2, y: y - w / 2, w, h: w, score: .9, pts: [[x - 10, y - 8], [x + 10, y - 8], [x, y], [x - 8, y + 10], [x + 8, y + 10]] as [number, number][] })
+  it('keeps two people apart, also when one is missed now and then', () => {
+    const p = linkFaces(Array.from({ length: 40 }, (_, i) => ({ t: i / 10, faces: [...(i % 7 === 3 ? [] : [f(100 + i * 6, 200, 80)]), f(500 - i * 2, 120, 50)].sort(() => (i % 2 ? 1 : -1)) }))); expect(p).toHaveLength(2); expect(p[0].spots.every(s => Math.abs(s.x - (100 + s.t * 60)) < 1)).toBe(true); expect(p[1].spots).toHaveLength(40)
+  })
+  it('smooths without falling behind something that moves', () => { const s = smooth(Array.from({ length: 60 }, (_, i) => ({ t: i / 20, x: i * 10 + (i % 2 ? 4 : -4), y: 50, w: 40, h: 40, a: 0 })), .2); expect(Math.max(...s.map((q, i) => Math.abs(q.x - i * 10)))).toBeLessThan(2.5) })
+  it('needs few keyframes for a straight line and more for a bend', () => { const l = Array.from({ length: 100 }, (_, i) => ({ t: i, v: i * 3 })), b = l.map(x => ({ t: x.t, v: Math.sin(x.t / 12) * 100 })); expect(thin(l, x => [x.v], 1)).toHaveLength(2); const k = thin(b, x => [x.v], 2); expect(k.length).toBeGreaterThan(8); expect(k.length).toBeLessThan(40) })
+  it('follows a patch through noise and a change of light', () => {
+    let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, tex = Array.from({ length: 256 }, () => rnd() * 200), back = Array.from({ length: 200 * 120 }, () => 90 + rnd() * 30)
+    const g = (cx: number, cy: number, lum: number) => { const d = Float32Array.from(back, v => v * lum); for (let j = -12; j < 12; j++) for (let i = -12; i < 12; i++) { const X = Math.round(cx) + i, Y = Math.round(cy) + j; if (X >= 0 && Y >= 0 && X < 200 && Y < 120) d[Y * 200 + X] = tex[(Math.floor((j + 12) / 3) * 8 + Math.floor((i + 12) / 3)) % 256] * lum } return { w: 200, h: 120, d } }
+    const t = new Follower(g(40, 60, 1), { x: 40, y: 60, w: 26, h: 26 }); let far = 0; for (let i = 1; i < 60; i++) { const X = 40 + i * 2, Y = 60 + Math.sin(i / 8) * 25, r = t.step(g(X, Y, 1 - i * .006)); far = Math.max(far, Math.hypot(r.x - Math.round(X), r.y - Math.round(Y))) } expect(far).toBeLessThan(3)
+  })
+  it('says so when there is nothing to hold on to', () => { expect(() => new Follower({ w: 50, h: 50, d: new Float32Array(2500).fill(80) }, { x: 25, y: 25, w: 20, h: 20 })).toThrow(/flat color/) })
+})
+describe('answers from the AI', () => {
+  it('are read even when wrapped in words, and never carry anything extra', () => {
+    expect(readJSON('Sure! ```json\n{"hooks":["A"]}\n```')).toEqual({ hooks: ['A'] }); expect(readJSON('no')).toBeNull()
+    expect(ASK.edit.read({ steps: [{ do: 'zoom', at: 'BEATS', amount: 2, evil: 1 }, { do: 'rm -rf' }, null], say: 'Done' })).toEqual({ steps: [{ do: 'zoom', at: 'beats', seconds: 0, amount: 2, words: '' }], say: 'Done' })
+    expect(ASK.moments.read({ moments: [{ t: '3', emoji: '🔥', zoom: 1 }, { t: 'x' }] })).toEqual([{ t: 3, emoji: '🔥', zoom: true }]); expect(ASK.hook.read({ hooks: ['  a  b ', '', 3] })).toEqual(['a b', '3'])
+  })
+})

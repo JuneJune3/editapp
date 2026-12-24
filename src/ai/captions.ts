@@ -1,10 +1,10 @@
-import type { Comp, Layer } from '../core/types'
+import type { Comp, Layer, Lit } from '../core/types'
 import { mkLayer, pr } from '../core/factory'
 import { stylize, type TextPreset } from '../core/textPresets'
-import type { Seg, Word } from './transcribe'
+import type { Seg, Word } from './words'
 
 /** One caption on screen. Times are seconds into the source clip. */
-export interface Cap { t0: number; t1: number; text: string }
+export interface Cap { t0: number; t1: number; text: string; /** when each word is said */ words?: [number, number][] }
 
 const spread = (s: Seg): Word[] => { const ws = s.text.split(/\s+/).filter(Boolean), d = (s.end - s.start) / Math.max(1, ws.length); return ws.map((w, i) => ({ start: s.start + i * d, end: s.start + (i + 1) * d, word: w })) }
 
@@ -18,7 +18,7 @@ export function chunkCaptions(segs: Seg[], maxWords = 3): Cap[] {
   for (const s of segs) {
     const words = (s.words?.length ? s.words : spread(s)).filter(w => w.word)
     let cur: Word[] = []
-    const flush = () => { if (cur.length) out.push({ t0: cur[0].start, t1: cur[cur.length - 1].end, text: cur.map(w => w.word).join(' ').replace(/\s+([,.!?;:])/g, '$1') }); cur = [] }
+    const flush = () => { if (cur.length) { const text = cur.map(w => w.word).join(' ').replace(/\s+([,.!?;:])/g, '$1'), n = text.split(/\s+/).filter(Boolean).length; out.push({ t0: cur[0].start, t1: cur[cur.length - 1].end, text, ...(n === cur.length ? { words: cur.map(w => [w.start, w.end] as [number, number]) } : {}) }) } cur = [] }
     for (const w of words) {
       if (cur.length && (cur.length >= maxWords || w.start - cur[cur.length - 1].end > 0.6)) flush()
       cur.push(w)
@@ -37,7 +37,13 @@ export function chunkCaptions(segs: Seg[], maxWords = 3): Cap[] {
   return out.filter(c => c.text.trim() && c.t1 - c.t0 > 0.05)
 }
 
-export interface CapOpts { pos: 'bottom' | 'middle' | 'top'; size: number }
+export interface CapOpts { pos: 'bottom' | 'middle' | 'top'; size: number; lit?: Lit | null }
+/** Light the words of a caption up as they're said. `at` turns a time in the sound into a time on the timeline. */
+export function lightUp(l: Layer, cap: Cap, lit: Lit | null | undefined, at: (t: number) => number) {
+  if (!lit) return
+  const n = l.text!.text.split(/\s+/).filter(Boolean).length, w = cap.words?.length === n ? cap.words : Array.from({ length: n }, (_, i) => [cap.t0 + (cap.t1 - cap.t0) * i / n, cap.t0 + (cap.t1 - cap.t0) * (i + 1) / n] as [number, number])
+  l.text!.words = w.map(([a, b]) => [Math.round((at(a) - l.start) * 1000) / 1000, Math.round((at(b) - l.start) * 1000) / 1000]); l.text!.lit = lit; l.text!.animIn = 'None'
+}
 
 /** Caption layers over a clip. Source times become comp times through the clip's start and speed. */
 export function buildCaptions(c: Comp, src: Layer, caps: Cap[], look: TextPreset, o: CapOpts): Layer[] {
@@ -56,6 +62,7 @@ export function buildCaptions(c: Comp, src: Layer, caps: Cap[], look: TextPreset
     l.text!.animOut = 'None'
     l.p.pos = pr([c.w / 2, Math.round(y), 0])
     l.p.size = pr(o.size)
+    lightUp(l, cap, o.lit, t => src.start + t / sp)
     out.push(l)
   }
   return out

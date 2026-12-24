@@ -11,6 +11,7 @@ import { getData, setData } from '../ui/platform'
 import { fail, get, openComp, set, toast } from '../ui/store'
 import { clipFile, dropClips, patchClip, planClips, useClips, type Clip } from './myclips'
 import { canShare, makeFiles, openPlace, PLACES, reminders, saveClip, shareClip, stopMaking, upload, useMaking, type Place } from './posting'
+import { Score } from './score'
 import { apart, dayLabel, firstGuess, local, slots, whenLabel, type Unit } from './schedtime'
 import { connectYouTube, disconnectYouTube, openYouTube, useYouTube, youtubeState } from './youtube'
 import './clipstab.css'
@@ -91,6 +92,7 @@ function One({ c, done }: { c: Clip; done: () => void }) {
     <div className="k1">
       <div className="k1-v" style={{ aspectRatio: `${c.w} / ${c.h}` }}>{url ? <video src={url} controls playsInline poster={c.thumb} /> : here ? <div className="k1-w"><div className="ai-spin" />Making the video, {Math.round(making.done * 100)}%</div> : <div className="k1-w">{bad ? <><TriangleAlert size={22} />{bad}</> : 'The video isn’t made yet.'}<button className="c-b pri" onClick={() => void makeFiles([c.id])}><RefreshCw size={15} />Make the video</button></div>}</div>
       <div className="k1-f">
+        {c.score && <p className="k1-s"><Score n={c.score} /><span>{c.why || 'The AI’s guess at how likely people are to keep watching.'}</span></p>}
         <label>Title<input className="c-in" value={c.title} maxLength={100} onChange={e => patchClip(c.id, { title: e.target.value })} /></label>
         <label>Caption<textarea className="c-in" rows={3} maxLength={4900} value={c.caption} placeholder="What it says under the video" onChange={e => patchClip(c.id, { caption: e.target.value })} /></label>
         {!c.posted && <label>Posts at<span className="k1-at"><input className="c-in" type="datetime-local" value={c.at ?? ''} onChange={e => patchClip(c.id, { at: e.target.value || undefined, told: false })} />{c.at && <button className="c-b" onClick={() => patchClip(c.id, { at: undefined })}>Clear</button>}</span></label>}
@@ -138,7 +140,7 @@ export function ClipsView({ onFind }: { onFind: () => void }) {
     <div className="k-bar"><div className="m-seg" role="group" aria-label="Show">{([['all', 'All', clips.length], ['plan', 'Schedule', open.length]] as const).map(([k, t, n]) => <button key={k} aria-pressed={tab === k} onClick={() => ui.setState({ tab: k })}>{t}{n > 0 && <em>{n}</em>}</button>)}</div><span className="sp" />
       {free.length > 0 && <button className="c-b" onClick={() => ui.setState({ plan: free.map(c => c.id) })}><CalendarClock size={15} />Plan posts</button>}<button className="c-b" disabled={!on} onClick={onFind}><Scissors size={15} />Find clips</button></div>
     {making.id && <div className="k-making" role="status"><div className="ai-spin" /><div><b>Saving {now?.title ?? 'a clip'}</b><span>{making.left > 1 ? `${making.left} to go. You can keep editing.` : 'You can keep editing.'}</span><div className="pbar"><i style={{ width: `${making.done * 100}%` }} /></div></div><button className="c-b" onClick={stopMaking}>Stop</button></div>}
-    {tab === 'all' ? <ul className="k-grid">{clips.map(c => <li key={c.id}><button onClick={() => ui.setState({ one: c.id })} aria-label={`Open ${c.title}`}><span className="k-pic">{c.thumb ? <img src={c.thumb} alt="" loading="lazy" /> : making.id === c.id ? <em>{Math.round(making.done * 100)}%</em> : <Film size={24} />}{c.dur > 0 && <i>{len(c.dur)}</i>}{c.posted && <u><Check size={13} /></u>}</span><b>{c.title}</b><span className={cx('k-s', late(c) && 'late', making.bad[c.id] && 'late')}>{making.bad[c.id] ? 'Couldn’t be made' : c.bytes ? state(c) : making.id === c.id ? 'Saving' : 'Not made yet'}</span></button></li>)}</ul>
+    {tab === 'all' ? <ul className="k-grid">{clips.map(c => <li key={c.id}><button onClick={() => ui.setState({ one: c.id })} aria-label={`Open ${c.title}`}><span className="k-pic">{c.thumb ? <img src={c.thumb} alt="" loading="lazy" /> : making.id === c.id ? <em>{Math.round(making.done * 100)}%</em> : <Film size={24} />}{c.dur > 0 && <i>{len(c.dur)}</i>}{c.posted ? <u><Check size={13} /></u> : c.score ? <Score n={c.score} /> : null}</span><b>{c.title}</b><span className={cx('k-s', late(c) && 'late', making.bad[c.id] && 'late')}>{making.bad[c.id] ? 'Couldn’t be made' : c.bytes ? state(c) : making.id === c.id ? 'Saving' : 'Not made yet'}</span></button></li>)}</ul>
       : <><YouTubeBar due={open} />
         {!plan.length ? <div className="k-none"><CalendarClock size={28} /><p>Nothing is planned yet. Pick when your clips post, or how far apart.</p><button className="c-b pri" onClick={() => ui.setState({ plan: free.map(c => c.id) })}><CalendarClock size={15} />Plan posts</button></div> : <>
           <ul className="k-plan">{open.map(row)}</ul>

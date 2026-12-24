@@ -2,7 +2,7 @@ import type { Asset, Project } from '../core/types'
 import { bumpFonts } from '../engine/renderer'
 import { available } from '../engine/media'
 import { preview } from './playback'
-import { flush, openNew, saveLib, startLibrary } from './library'
+import { flush, getMedia, openNew, saveLib, startLibrary } from './library'
 import { desktop, download, getData, isPhone, loadNative, pickFiles, safeName, setData } from './platform'
 import { edit, fail, get, loadProject, set, toast, useS } from './store'
 import type { Preset } from '../core/presets'
@@ -20,7 +20,7 @@ export async function openProject(path?: string) {
     let text: string | null = null, p: string | null = null
     if (desktop) { const r = await desktop.openProject(path); if (!r) return; text = r.text; p = r.path } else { const [f] = await pickFiles('.editapp', false); if (!f) return; text = await f.text() }
     let j: unknown; try { j = JSON.parse(text!) } catch { throw new Error('That project file is damaged and can’t be opened.') }
-    const proj = check(j); if (!desktop || get().mode === 'mobile') { proj.id = 'p' + Date.now().toString(36); openNew(proj) } else loadProject(proj, p); if (p) await remember(p, get().project.name)
+    const proj = check(j); await getMedia(proj); if (!desktop || get().mode === 'mobile') { proj.id = 'p' + Date.now().toString(36); openNew(proj) } else loadProject(proj, p); if (p) await remember(p, get().project.name)
     void usedFonts()
     const lost = Object.values(get().project.assets).filter((a: Asset) => !available(a)).length
     if (lost) toast(`${lost} media ${lost === 1 ? 'file needs' : 'files need'} relinking in the Project panel`, true)

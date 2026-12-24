@@ -23,8 +23,8 @@ let chain: Promise<unknown> = Promise.resolve()
 const index = (f: (l: Item[]) => Item[]) => { const r = chain.then(async () => { await setData('library', f(await getData<Item[]>('library', []))); ping() }); chain = r.catch(() => {}); return r }
 
 export async function putMedia(id: string, b: Blob) { if (!desktop) await idb('media', 'readwrite', s => s.put(b, id)) }
-/** Load the clips this device keeps for a project (web and phone; the desktop reads files where they are). */
-export async function getMedia(p: Project) { if (desktop) return; for (const id of Object.keys(p.assets)) if (!io.blobs.has(id)) { const b = await idb<Blob | undefined>('media', 'readonly', s => s.get(id)).catch(() => undefined); if (b) io.blobs.set(id, b) } }
+/** Load the clips this device keeps for a project. The desktop reads files where they are, and only keeps the ones the app made itself, like cut-outs and sounds. */
+export async function getMedia(p: Project) { for (const [id, a] of Object.entries(p.assets)) if (!io.blobs.has(id) && !(desktop && a.path)) { const b = await idb<Blob | undefined>('media', 'readonly', s => s.get(id)).catch(() => undefined); if (b) io.blobs.set(id, b) } }
 
 export async function shot(size = 240): Promise<string | undefined> {
   const v = preview.view; if (!v || v.width < 2) return

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { AudioLines, Calendar, ChevronLeft, CloudOff, Film, Gauge, GraduationCap, Link2, MicOff, Music2, ScanFace, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
+import { AudioLines, Calendar, ChevronLeft, CloudOff, Film, Gauge, GraduationCap, Heading, Link2, MessageSquareText, Mic, MicOff, MicVocal, Music2, ScanFace, Scissors, Search, Smile, Sparkles, TextSelect, Type, UserRoundX, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { cloneLayer, comp, edit, editComp, fail, findBeats, get, importMedia, openComp, placeAssets, set, toast, useS, velocityOnBeats } from '../ui/store'
 import { useNet } from '../cloud/net'
@@ -9,7 +9,8 @@ import { RATE } from '../engine/media'
 import { cutPauses, pauses, steady } from './silence'
 import { uid } from '../core/anim'
 import { mkLayer, pr } from '../core/factory'
-import { previewStyle, stylize, TEXT_PRESETS } from '../core/textPresets'
+import { previewStyle, rgb, stylize, TEXT_PRESETS } from '../core/textPresets'
+import { useBrand } from './brand'
 import type { Asset, Layer } from '../core/types'
 import { detectBeats, monoOf } from '../engine/audio'
 import { aiReady, currentKey, useAI } from './key'
@@ -19,21 +20,24 @@ import { transcribeAsset } from './transcribe'
 import { buildCaptions, chunkCaptions } from './captions'
 import { buildBeatEdit } from './beatcut'
 import { Track } from './TrackPanel'
+import { EditWords, FindSaid } from './WordsPanel'
+import { BeatFx, Sfx, VoiceFx } from './BeatPanel'
+import { Hook, Lyrics, Moments, TypeEdit } from './MagicPanel'
 import { attachMask, makeMask, subjectInFront } from './cutout'
 import { linkSupported } from './link'
 import { loadFont, usedFonts } from '../ui/persist'
 import './ai.css'
 
-export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence' | 'track'
+export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence' | 'track' | 'words' | 'find' | 'beatfx' | 'sfx' | 'voice' | 'type' | 'hook' | 'moments' | 'lyrics'
 const ui = create<{ open: boolean; panel: ToolPanel }>(() => ({ open: false, panel: 'home' }))
 export const openTools = (panel: ToolPanel = 'home') => ui.setState({ open: true, panel })
 export const shut = () => ui.setState({ open: false })
-const go = (panel: ToolPanel) => ui.setState({ panel })
+export const go = (panel: ToolPanel) => ui.setState({ panel })
 
-export function Sheet({ title, children, foot, back }: { title: string; children: React.ReactNode; foot?: React.ReactNode; back?: boolean }) {
+export function Sheet({ title, children, foot, back, wide }: { title: string; children: React.ReactNode; foot?: React.ReactNode; back?: boolean; wide?: boolean }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [])
   return <div className="c-veil" onPointerDown={e => { if (e.target === e.currentTarget) shut() }}>
-    <div className="c-sheet ai-tools" role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => e.stopPropagation()}>
+    <div className={cx('c-sheet ai-tools', wide && 'big')} role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => e.stopPropagation()}>
       <header>{back && <button className="x" aria-label="Back" onClick={() => go('home')}><ChevronLeft size={18} /></button>}<h2>{title}</h2><button className="x" aria-label="Close" onClick={shut}><X size={18} /></button></header>
       <div className="c-body">{children}</div>
       {foot && <footer>{foot}</footer>}
@@ -41,38 +45,56 @@ export function Sheet({ title, children, foot, back }: { title: string; children
 }
 
 function Home() {
-  const on = useNet(s => s.on), card = (I: any, name: string, what: string, run: () => void, tag?: string, off?: boolean) => <button className="ai-card" disabled={off} onClick={run}><I size={20} /><span><b>{name}{tag && <em>{tag}</em>}</b><small>{what}</small></span></button>
-  return <Sheet title="AI tools">
+  const on = useNet(s => s.on), card = (I: any, name: string, what: string, run: () => void, tag?: string, off?: boolean) => <button className="ai-card" disabled={off} onClick={run}><I size={20} /><span><b>{name}</b>{tag && <em className="tag">{tag}</em>}<small>{what}</small></span></button>
+  return <Sheet title="AI tools" wide>
     {on ? <CreditsLine /> : <p className="c-off"><CloudOff size={15} />You're offline. The ones that say “Free” or “On device” still work.</p>}
-    <div className="ai-cards">
+    <button className="ai-ask" disabled={!on} onClick={() => go('type')}><MessageSquareText size={19} /><span>Edit by typing</span><em>“Shake it when the beat drops”</em></button>
+    <h3 className="ai-h">Clips</h3><div className="ai-cards two">
       {card(Scissors, 'Find clips', 'Pick the best short moments from a long video', () => { shut(); openAIClips() }, 'Uses AI', !on)}
-      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link, get the best clips', () => { shut(); openAIClips() }, 'Uses AI', !on)}
-      {card(AudioLines, 'Auto captions', 'Word-by-word captions in any text look', () => go('captions'), 'Uses AI', !on)}
-      {card(Music2, 'Cut to the beat', 'Your clips, cut on the beats of a song', () => go('beat'), 'Free')}
-      {card(Gauge, 'Auto velocity', 'Speeds up on every beat, slows down in between', () => go('velocity'), 'Free')}
-      {card(MicOff, 'Remove pauses', 'Cuts the silent bits out of someone talking', () => go('silence'), 'On device')}
-      {card(GraduationCap, 'Learn from an edit', 'See the cuts, beats and effects in an edit you like', () => { shut(); openLook() }, 'On device')}
-      {card(ScanFace, 'Face and object tracking', 'Stick things to a face, hide it, or keep it in frame', () => go('track'), 'On device')}
-      {card(UserRoundX, 'Remove background', 'Cut out the person or subject', () => go('cutout'), 'On device')}
-      {card(Type, 'Text behind subject', 'Words that sit behind the person', () => go('cutout'), 'On device')}
+      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link', () => { shut(); openAIClips() }, 'Uses AI', !on)}
       {card(Film, 'My clips', 'Every clip you’ve saved, ready to post', () => { shut(); openClips() })}
-      {card(Calendar, 'Posting schedule', 'Choose when they post, or how far apart', () => { shut(); openSchedule() })}
+      {card(Calendar, 'Posting schedule', 'When they post, or how far apart', () => { shut(); openSchedule() })}
     </div>
+    <h3 className="ai-h">Words</h3><div className="ai-cards two">
+      {card(AudioLines, 'Auto captions', 'Each word lights up as it’s said', () => go('captions'), 'Uses AI', !on)}
+      {card(TextSelect, 'Edit by words', 'Strike words out and the video closes up', () => go('words'), 'Uses AI')}
+      {card(Heading, 'Opening line', 'A first line that makes people stay', () => go('hook'), 'Uses AI', !on)}
+      {card(Smile, 'Emojis and zooms', 'On the moments that deserve it', () => go('moments'), 'Uses AI', !on)}
+      {card(Search, 'Search your clips', 'Jump to where someone says it', () => go('find'), 'Uses AI')}
+      {card(MicVocal, 'Lyric video', 'A song’s words, in time', () => go('lyrics'), 'Uses AI', !on)}
+      {card(MicOff, 'Remove pauses', 'Cuts out the silent bits', () => go('silence'))}
+    </div>
+    <h3 className="ai-h">Beat and sound</h3><div className="ai-cards two">
+      {card(Music2, 'Cut to the beat', 'Your clips, cut on the beats of a song', () => go('beat'))}
+      {card(Zap, 'Beat effects', 'Zooms, shakes and light on every beat', () => go('beatfx'))}
+      {card(Gauge, 'Auto velocity', 'Fast on the beat, slow in between', () => go('velocity'))}
+      {card(Volume2, 'Sound effects', 'Whooshes and hits on your cuts', () => go('sfx'))}
+      {card(Mic, 'Voice effects', 'Deep, robot, radio, or cleaned up', () => go('voice'))}
+    </div>
+    <h3 className="ai-h">People and things</h3><div className="ai-cards two">
+      {card(ScanFace, 'Face and object tracking', 'Stick things to it, hide it, or follow it', () => go('track'))}
+      {card(UserRoundX, 'Remove background', 'Cut out the person or subject', () => go('cutout'))}
+      {card(Type, 'Text behind subject', 'Words that sit behind the person', () => go('cutout'))}
+      {card(GraduationCap, 'Learn from an edit', 'See how an edit you like was made', () => { shut(); openLook() })}
+    </div>
+    <p className="c-note">Everything without “Uses AI” runs on your device, for free.</p>
     <p className="c-note"><a href="#" style={{ color: 'var(--ac2)' }} onClick={e => { e.preventDefault(); go('settings') }}>Choose which AI is used</a></p>
   </Sheet>
 }
 
+type LitPick = 'pop' | 'color' | 'box' | 'fill' | 'off'
+const HUES = [[1, .85, .15], [.45, 1, .5], [.35, .85, 1], [1, .45, .75], [1, .42, .27]]
 const CAPTION_LOOKS = ['caption', 'punch', 'title', 'clean', 'neon', 'kinetic', 'chrome', 'comic']
 const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
 const clock = (s: number) => `${Math.floor(s / 60)}:${two(s % 60)}`
 
 /** Layers in the open comp that have speech to caption. */
-const talkers = () => { const s = get(), c = comp(); return c.layers.filter(l => l.asset && s.project.assets[l.asset]?.hasAudio && (l.type === 'video' || l.type === 'audio')) }
+export const talkers = () => { const s = get(), c = comp(); return c.layers.filter(l => l.asset && s.project.assets[l.asset]?.hasAudio && (l.type === 'video' || l.type === 'audio')) }
 
 function Captions() {
   useS(s => s.project); useS(s => s.comp); const sel = useS(s => s.sel), layers = talkers()
   const [src, setSrc] = useState<string>(layers.find(l => sel.includes(l.id))?.id ?? layers[0]?.id ?? '')
-  const [look, setLook] = useState('caption'), [words, setWords] = useState(3), [pos, setPos] = useState<'bottom' | 'middle' | 'top'>('bottom')
+  const [look, setLook] = useState('caption'), [lit, setLit] = useState<LitPick>('pop'), brand = useBrand(s => s.b), [hue, setHue] = useState(0), hues = [...brand.colors, ...HUES].slice(0, 6), [words, setWords] = useState(3), [pos, setPos] = useState<'bottom' | 'middle' | 'top'>('bottom')
   const [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState('')
   const run = async () => {
     const s = get(), c = comp(), l = c.layers.find(x => x.id === src), a = l?.asset ? s.project.assets[l.asset] : undefined
@@ -86,7 +108,7 @@ function Captions() {
       const p = TEXT_PRESETS.find(x => x.id === look)!
       await loadFont(p.font, p.weight, false)
       let made = 0
-      editComp('Auto captions', k => { const src2 = k.layers.find(x => x.id === src)!; const ls = buildCaptions(k, src2, chunkCaptions(segs, words), p, { pos, size: Math.round(Math.min(k.w, k.h) / 11) }); made = ls.length; k.layers.unshift(...ls) })
+      editComp('Auto captions', k => { const src2 = k.layers.find(x => x.id === src)!; const ls = buildCaptions(k, src2, chunkCaptions(segs, words), p, { pos, size: Math.round(Math.min(k.w, k.h) / 11), lit: lit === 'off' ? null : { mode: lit, color: hues[hue] } }); made = ls.length; k.layers.unshift(...ls) })
       toast(`Added ${made} captions. Tap one to edit its words.`); shut()
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(null) }
   }
@@ -96,6 +118,7 @@ function Captions() {
     {!layers.length ? <p className="c-lead">Add a clip with talking in it first. Captions follow what's said.</p> : <>
       <div className="ai-field"><label>Clip</label><ul className="ai-src">{layers.map(l => <li key={l.id}><button className={cx(src === l.id && 'on')} onClick={() => setSrc(l.id)}><AudioLines size={15} /><span>{l.name}</span><span className="dur">{clock(l.in)}–{clock(l.out)}</span></button></li>)}</ul></div>
       <div className="ai-field"><label>Look</label><div className="ai-looks">{CAPTION_LOOKS.map(id => { const p = TEXT_PRESETS.find(x => x.id === id)!; return <button key={id} className={cx(look === id && 'on')} onClick={() => setLook(id)} title={p.name}><b style={previewStyle(p)}>Aa</b><span>{p.name}</span></button> })}</div></div>
+      <div className="ai-field"><label>As words are said</label><div className="ai-seg">{([['pop', 'Pop'], ['color', 'Color'], ['box', 'Box'], ['fill', 'Fill up'], ['off', 'Nothing']] as const).map(([k, n]) => <button key={k} className={cx(lit === k && 'on')} onClick={() => setLit(k)}>{n}</button>)}</div>{lit !== 'off' && <div className="hues" role="radiogroup" aria-label="Color">{hues.map((h, i) => <button key={i} role="radio" aria-checked={hue === i} aria-label={`Color ${i + 1}`} style={{ background: rgb(h) }} onClick={() => setHue(i)} />)}</div>}</div>
       <div className="ai-row">
         <div className="ai-field" style={{ flex: 1 }}><label>Words at a time</label><div className="ai-seg">{[1, 2, 3, 4].map(n => <button key={n} className={cx(words === n && 'on')} onClick={() => setWords(n)}>{n}</button>)}</div></div>
         <div className="ai-field" style={{ flex: 1.3 }}><label>Where</label><div className="ai-seg">{(['top', 'middle', 'bottom'] as const).map(p => <button key={p} className={cx(pos === p && 'on')} onClick={() => setPos(p)}>{p[0].toUpperCase() + p.slice(1)}</button>)}</div></div>
@@ -224,6 +247,8 @@ function Cutout() {
   </Sheet>
 }
 
+const PANELS: Partial<Record<ToolPanel, () => React.JSX.Element>> = { track: Track, words: EditWords, find: FindSaid, beatfx: BeatFx, sfx: Sfx, voice: VoiceFx, type: TypeEdit, hook: Hook, moments: Moments, lyrics: Lyrics }
+
 export function Tools() {
   const open = ui(s => s.open), panel = ui(s => s.panel), ready = useAI(s => s.ready)
   if (!open || !ready) return null
@@ -233,6 +258,6 @@ export function Tools() {
   if (panel === 'velocity') return <Velocity />
   if (panel === 'silence') return <Silence />
   if (panel === 'cutout') return <Cutout />
-  if (panel === 'track') return <Track />
+  const P = PANELS[panel]; if (P) return <P />
   return <Home />
 }
