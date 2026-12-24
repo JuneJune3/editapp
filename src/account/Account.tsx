@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { ArrowLeft, BadgeCheck, ChevronRight, CircleUser, Gift, Inbox, LogOut, Settings as Gear, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, ChevronRight, CircleUser, Eye, EyeOff, Gift, Inbox, KeyRound, LogOut, Settings as Gear, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react'
 import { refreshCredits, useCredits } from '../ai/builtin'
 import { CopyBtn, Face, openSignIn, shareLink } from '../cloud/Cloud'
 import { unread, usePals } from '../cloud/friends'
 import { SITE } from '../cloud/linkparse'
+import { doors } from '../cloud/links'
 import { leaveRoom } from '../cloud/room'
-import { signOut, useAcc } from '../cloud/supa'
+import { justProved, MIN_PASSWORD, setPassword, signOut, useAcc } from '../cloud/supa'
 import { openChallenge } from '../community/Challenge'
 import { openInbox } from '../community/Inbox'
 import { openTemplates } from '../templates/Templates'
@@ -21,9 +22,10 @@ import './account.css'
 
 /** Your account: who you are, your friends, and how the app behaves. */
 export type AccountTab = 'me' | 'friends' | 'settings'
-export const useAccount = create<{ open: boolean; tab: AccountTab; add: string }>(() => ({ open: false, tab: 'me', add: '' }))
+export const useAccount = create<{ open: boolean; tab: AccountTab; add: string; pw: boolean }>(() => ({ open: false, tab: 'me', add: '', pw: false }))
 export const openAccount = (tab: AccountTab = 'me', add = '') => useAccount.setState({ open: true, tab, add })
-export const closeAccount = () => useAccount.setState({ open: false, add: '' })
+export const closeAccount = () => useAccount.setState({ open: false, add: '', pw: false })
+doors.password = () => useAccount.setState({ open: true, tab: 'me', add: '', pw: true })
 
 function EditProfile({ p, done }: { p: Profile; done: () => void }) {
   const [name, setName] = useState(p.name), [user, setUser] = useState(p.username), [bio, setBio] = useState(p.bio), [err, setErr] = useState(''), [busy, setBusy] = useState(false)
@@ -36,22 +38,39 @@ function EditProfile({ p, done }: { p: Profile; done: () => void }) {
     <div className="ac-btns"><button type="button" className="c-b" onClick={done}>Cancel</button><button className="c-b pri" disabled={busy || !name.trim() || user.length < 3}>{busy ? 'Saving…' : 'Save'}</button></div></form>
 }
 
+/** Add a password to an account that came from Google or Discord, or change it. */
+function Password({ p, done }: { p: Profile; done: () => void }) {
+  const [next, setNext] = useState(''), [old, setOld] = useState(''), [see, setSee] = useState(false), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [proved, setProved] = useState<boolean | null>(null)
+  useEffect(() => { void justProved().then(setProved) }, [])
+  const ask = p.password && proved === false
+  const save = async () => { setBusy(true); setErr(''); try { await setPassword(next, p.email!, ask ? old : undefined); await loadProfile(); done(); toast(p.password ? 'Your password is changed.' : `Done. You can now sign in with ${p.email} and your password too.`) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) } }
+  return <form className="ac-form" onSubmit={e => { e.preventDefault(); void save() }}>
+    <h4>{p.password ? 'Change your password' : 'Add a password'}</h4>
+    <p>{p.password ? 'You can always sign in with Google or Discord too.' : <>Then you can sign in with <b>{p.email}</b> and this password. Google or Discord keeps working too.</>}</p>
+    <input type="email" name="email" autoComplete="username" value={p.email ?? ''} readOnly hidden />
+    {ask && <label>Current password<input className="c-in" type="password" autoComplete="current-password" value={old} onChange={e => setOld(e.target.value)} /><small>Forgot it? Sign out, sign in with Google or Discord, and come back here.</small></label>}
+    <label>New password<span className="ac-see"><input className="c-in" type={see ? 'text' : 'password'} autoComplete="new-password" minLength={MIN_PASSWORD} maxLength={72} value={next} onChange={e => setNext(e.target.value)} /><button type="button" className="x" aria-label={see ? 'Hide password' : 'Show password'} onClick={() => setSee(!see)}>{see ? <EyeOff size={17} /> : <Eye size={17} />}</button></span><small>At least {MIN_PASSWORD} characters. Don’t reuse one from another site.</small></label>
+    {err && <p className="ac-err" role="alert">{err}</p>}
+    <div className="ac-btns"><button type="button" className="c-b" onClick={done}>Cancel</button><button className="c-b pri" disabled={busy || proved === null || next.length < MIN_PASSWORD || (ask && !old)}>{busy ? 'Saving…' : 'Save password'}</button></div></form>
+}
+
 /** Only there when Plus is for sale, or you already have it. */
 function Plus() {
   const { offer, plan } = usePlus(), [busy, setBusy] = useState(false), [sure, setSure] = useState(false)
-  const has = plan?.status === 'active' || plan?.status === 'late'; if (!offer || (!offer.sale && !has)) return null
+  const has = plan?.status === 'active' || plan?.status === 'late' || !!plan?.gift; if (!offer || (!offer.sale && !has)) return null
   const act = (f: () => Promise<unknown>, say = '') => async () => { setBusy(true); try { await f(); setSure(false); if (say) toast(say) } catch (e) { fail(e) } finally { setBusy(false) } }
   const day = plan?.until ? new Date(plan.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : ''
-  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{plan?.status === 'active' ? <b>On</b> : !has && <b>{money(offer.cents)}<small> a month</small></b>}</header>
+  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{plan?.status === 'active' || plan?.gift ? <b>On</b> : !has && <b>{money(offer.cents)}<small> a month</small></b>}</header>
     {plan?.status === 'late' ? <><p>Your last payment didn’t go through, so Plus is paused. Add a card that works and it comes back on.</p><div className="ac-btns"><button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button><button className="c-b pri" disabled={busy} onClick={act(getPlus)}>Update card</button></div></>
       : plan?.status === 'active' ? <><p>{plan.ending ? `Cancelled. You keep ${offer.credits} AI credits a day until ${day}.` : `${offer.credits} AI credits every day. Renews on ${day}.`}</p><div className="ac-btns">{plan.ending ? <button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(false), 'Plus stays on.')}>Keep Plus</button> : !sure && <button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button>}</div></>
+      : plan?.gift ? <p>{offer.credits} AI credits every day, for free. It doesn’t run out and there’s nothing to pay.</p>
       : <><p>{offer.credits} AI credits every day instead of 30. It also helps keep EditApp free. Everything else stays free for everyone.</p><div className="ac-btns"><small>Cancel any time.</small><button className="c-b pri" disabled={busy} onClick={act(getPlus)}>{busy ? 'Opening…' : 'Get Plus'}</button></div></>}
     {sure && has && <div className="ac-sure"><p>{plan?.status === 'late' ? 'Cancel Plus? You won’t be charged again.' : `Cancel Plus? You won’t be charged again, and you keep it until ${day}.`}</p><div className="ac-btns"><button className="c-b" onClick={() => setSure(false)}>Go back</button><button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(true), 'Plus is cancelled.')}>Cancel Plus</button></div></div>}
   </section>
 }
 
 function Me() {
-  const who = useAcc(s => s.me), { p, admin } = useProfile(), credits = useCredits(s => s.c), ending = useSettings(s => s.ending), [edit, setEdit] = useState(false), [bye, setBye] = useState(false), [busy, setBusy] = useState(false)
+  const who = useAcc(s => s.me), { p, admin } = useProfile(), credits = useCredits(s => s.c), ending = useSettings(s => s.ending), [edit, setEdit] = useState(false), [bye, setBye] = useState(false), [busy, setBusy] = useState(false), pw = useAccount(s => s.pw), setPw = (v: boolean) => useAccount.setState({ pw: v })
   useEffect(() => { if (who) { void loadProfile().catch(() => {}); void refreshCredits().catch(() => {}); void loadPlus().catch(() => {}) } }, [who?.id])
   if (!who) return <div className="ac-out"><CircleUser size={40} /><h3>You're not signed in</h3><p>Everything on this device works without an account. Sign in to edit with friends, call and text them, use templates and free AI credits, and open your projects anywhere.</p><button className="c-b pri" onClick={openSignIn}>Sign in</button></div>
   const invite = p ? `${SITE}/hi/${p.invite}` : ''
@@ -70,7 +89,9 @@ function Me() {
     {p && <section className="ac-card"><header><Users size={17} /><h4>Invite friends</h4></header>
       <p>You and a new friend both get 20 credits when they sign up with your link.{p.joined > 0 ? ` ${p.joined} ${p.joined === 1 ? 'person has' : 'people have'} joined with it.` : ''}</p>
       <div className="ac-link"><code>{invite.replace('https://', '')}</code><CopyBtn text={invite} label="Copy" /><button className="c-b pri" onClick={() => void shareLink('Edit videos with me on EditApp', invite)}>Share</button></div></section>}
+    {pw && p?.email && <Password p={p} done={() => setPw(false)} />}
     <section className="ac-list">
+      {p?.email && !pw && <button onClick={() => setPw(true)}><KeyRound size={17} />{p.password ? 'Change your password' : 'Add a password'}<ChevronRight size={16} /></button>}
       {admin && <button onClick={() => { closeAccount(); openInbox() }}><Inbox size={17} />Things to review<ChevronRight size={16} /></button>}
       <button onClick={async () => { await leaveRoom(false); await signOut(); closeAccount(); toast('Signed out. Your projects are still on this device.') }}><LogOut size={17} />Sign out</button>
       <button className="bad" onClick={() => setBye(!bye)}><Trash2 size={17} />Delete my account</button>

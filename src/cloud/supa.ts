@@ -110,6 +110,29 @@ export async function finish(url: string) {
   finally { useAcc.setState({ busy: false }) }
 }
 
+// ---- a password next to Google or Discord. Accounts still start with one of those, so nobody has to confirm an address or get reset emails.
+export const MIN_PASSWORD = 8
+const saysPassword = (e: { message: string; code?: string }) => e.code === 'invalid_credentials' || /invalid login/i.test(e.message) ? 'That email and password don’t match. If you never added a password, sign in with Google or Discord.'
+  : e.code === 'weak_password' || /weak|at least|should contain/i.test(e.message) ? 'That password is too easy to guess. Try a longer one.' : e.code === 'same_password' || /different from the old/i.test(e.message) ? 'That’s the password you already have.'
+  : /rate|too many/i.test(e.message) ? 'Too many tries. Wait a few minutes.' : /fetch|network/i.test(e.message) ? 'You’re offline, or the connection dropped. Try again in a moment.' : e.message
+export async function signInPassword(email: string, password: string) {
+  useAcc.setState({ busy: true })
+  try { const { error } = await supa().auth.signInWithPassword({ email: email.trim(), password }); if (error) throw new Error(saysPassword(error)) } finally { useAcc.setState({ busy: false }) }
+}
+/** True for a while after coming in through Google or Discord: proof enough to replace a forgotten password. */
+export async function justProved(): Promise<boolean> {
+  try { const t = (await supa().auth.getSession()).data.session?.access_token, c = JSON.parse(atob(t!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { amr?: { method: string; timestamp: number }[] }; return !!c.amr?.some(m => m.method === 'oauth' && Date.now() / 1000 - m.timestamp < 15 * 60) } catch { return false }
+}
+/** Add a password, or change it. `old` is checked first, without touching the session that's open. */
+export async function setPassword(next: string, email: string, old?: string) {
+  if (old !== undefined) {
+    const side = createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'check' } })
+    const { error } = await side.auth.signInWithPassword({ email, password: old }); if (error) throw new Error(error.code === 'invalid_credentials' || /invalid login/i.test(error.message) ? 'That’s not your current password.' : saysPassword(error))
+    await side.auth.signOut({ scope: 'local' }).catch(() => {})
+  }
+  const { error } = await supa().auth.updateUser({ password: next }); if (error) throw new Error(saysPassword(error))
+}
+
 /** Ask Google for an extra permission (e.g. uploading to YouTube) on top of sign-in. */
 export async function grantScope(scopes: string) {
   if (googleDirect()) return goTo(await googleUrl('yt'))

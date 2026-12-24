@@ -24,6 +24,7 @@
 .ac-form label{display:grid;gap:5px;font-weight:620;color:var(--mut);font-size:12px}.ac-form small{font-weight:400}
 .ac-form .c-in{font-size:14px;color:var(--tx);font-weight:400;resize:none}
 .ac-at{position:relative;display:block}.ac-at i{position:absolute;left:11px;top:9px;font-style:normal;color:var(--mut);font-size:14px}.ac-at .c-in{padding-left:27px}
+.ac-see{position:relative;display:block}.ac-see .c-in{width:100%;padding-right:42px}.ac-see .x{position:absolute;right:3px;top:50%;transform:translateY(-50%)}.ac-form h4{font-size:14px;color:var(--tx)}.ac-form>p:not(.ac-err){color:var(--mut);line-height:1.5}.ac-form>p b{color:var(--tx);font-weight:620;overflow-wrap:anywhere}
 .ac-err{color:#ff8e7a}
 .ac-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .ac-card{background:var(--p1);border-radius:13px;padding:14px 15px;display:grid;gap:9px}

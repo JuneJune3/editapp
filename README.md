@@ -23,7 +23,7 @@ The app asks which one you want on first start. Switch any time from the menu; b
 
 ## Editing together
 
-Sign in with Google or Discord, open a project and pick **Together**. You get a 6-letter code, a link and a QR code; anyone who uses one joins the same timeline, on a computer or a phone. Up to 5 people, everyone can change anything, and you see each other's cursors and playheads.
+Sign in with Google or Discord (you can add a password afterwards), open a project and pick **Together**. You get a 6-letter code, a link and a QR code; anyone who uses one joins the same timeline, on a computer or a phone. Up to 5 people, everyone can change anything, and you see each other's cursors and playheads.
 
 - **Friends, messages and calls**: add someone by username, text them, or call them while you edit. Sound goes straight between the devices. Messages and calls arrive while EditApp is open.
 - **Parts and notes**: give people a stretch of the edit, and leave notes at a moment on the timeline.

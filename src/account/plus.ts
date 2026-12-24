@@ -5,14 +5,14 @@ import { desktop, isNative } from '../ui/platform'
 
 /** EditApp Plus. Paying happens on our own page in the browser; the app only opens it and shows how the plan stands. */
 export interface Offer { sale: boolean; cents: number; credits: number }
-export interface Plan { status: 'none' | 'active' | 'late' | 'ended'; until: string | null; ending: boolean }
+export interface Plan { status: 'none' | 'active' | 'late' | 'ended'; until: string | null; ending: boolean; gift: boolean }
 export interface Shop { key: boolean; on: boolean; cents: number; credits: number; pk: string; live: boolean; ready: boolean | null }
 export const usePlus = create<{ offer: Offer | null; plan: Plan | null }>(() => ({ offer: null, plan: null }))
 export const money = (cents: number) => (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 
 export async function loadPlus() {
   const who = me(); if (!who) return usePlus.setState({ plan: null })
-  const [o, p] = await Promise.all([supa().rpc('plus_offer'), supa().from('plus').select('status, until, ending').maybeSingle()])
+  const [o, p] = await Promise.all([supa().rpc('plus_offer'), supa().from('plus').select('status, until, ending, gift').maybeSingle()])
   usePlus.setState({ ...(Array.isArray(o.data) && o.data[0] ? { offer: o.data[0] as Offer } : {}), ...(p.error ? {} : { plan: (p.data as Plan | null) ?? null }) })
 }
 const post = <T,>(path: string, body: object = {}) => callAI<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })

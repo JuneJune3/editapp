@@ -38,6 +38,7 @@
 .c-ways{display:grid;gap:9px}
 .c-ways button{display:flex;align-items:center;justify-content:center;gap:10px;height:46px;border-radius:10px;background:var(--p3);font-size:14px;font-weight:650}
 .c-ways button:hover:not(:disabled){background:#383d47}
+.c-pw{display:grid;gap:9px;border-top:1px solid var(--ln);padding-top:13px}.c-pw .c-in{height:44px;font-size:15px}.c-pw .c-b{height:42px;justify-content:center}.c-alt{justify-self:center;padding:4px}
 
 .c-code{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:14px;border-radius:11px;background:var(--bg);border:1px dashed var(--ln2);font-size:27px;font-weight:800;letter-spacing:.2em;color:var(--ac2)}
 .c-code:hover{border-color:var(--ac)}

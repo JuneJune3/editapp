@@ -8,7 +8,7 @@ import { leaveRoom } from '../cloud/room'
 import { getData, setData } from '../ui/platform'
 import { fail, toast } from '../ui/store'
 
-export interface Profile { id: string; name: string; username: string; bio: string; reach: 'friends' | 'nobody'; invite: string; mine: string; joined: number; invited: boolean; made_at: string }
+export interface Profile { id: string; name: string; username: string; bio: string; reach: 'friends' | 'nobody'; invite: string; mine: string; joined: number; invited: boolean; made_at: string; email: string | null; password: boolean }
 export const useProfile = create<{ p: Profile | null; admin: boolean }>(() => ({ p: null, admin: false }))
 export async function loadProfile() {
   if (!me()) return useProfile.setState({ p: null, admin: false })
@@ -43,6 +43,12 @@ const POLICY = '2026-12-24'
 async function tellChanges() {
   const p = useProfile.getState().p; if (!p || await getData('policy', '') === POLICY) return
   await setData('policy', POLICY)
-  if (p.made_at < POLICY) toast('New: projects are kept in your account now, so you can open them anywhere. Settings turns that off, and the privacy page says what we keep.', false, { label: 'Read it', run: () => window.open('https://editapp.pages.dev/privacy.html', '_blank') })
+  if (Date.parse(p.made_at) < Date.parse(POLICY + 'T03:00:00Z')) toast('New: projects are kept in your account now, so you can open them anywhere. Settings turns that off, and the privacy page says what we keep.', false, { label: 'Read it', run: () => window.open('https://editapp.pages.dev/privacy.html', '_blank') })
 }
-export function startProfile() { useProfile.subscribe((a, b) => { if (a.p && !b.p) void tellChanges() }); void loadProfile().catch(() => {}); useAcc.subscribe((a, b) => { if (a.me?.id !== b.me?.id) void loadProfile().catch(() => {}) }) }
+/** Right after someone signs up, once: they can have a password as well as Google or Discord. */
+async function offerPassword() {
+  const p = useProfile.getState().p; if (!p?.email || p.password || Date.now() - +new Date(p.made_at) > 15 * 60e3 || await getData('pw-asked', '') === p.id) return
+  await setData('pw-asked', p.id)
+  toast('You’re in! You can also add a password, to sign in without Google or Discord.', false, { label: 'Add one', run: () => doors.password?.('') })
+}
+export function startProfile() { useProfile.subscribe((a, b) => { if (a.p && !b.p) { void tellChanges(); void offerPassword() } }); void loadProfile().catch(() => {}); useAcc.subscribe((a, b) => { if (a.me?.id !== b.me?.id) void loadProfile().catch(() => {}) }) }

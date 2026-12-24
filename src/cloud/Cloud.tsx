@@ -10,7 +10,7 @@ import { linkTo } from './linkparse'
 import { doors, follow, forgetAfter, useAfter } from './links'
 import { useNet } from './net'
 import { QR } from './QR'
-import { me, signIn, useAcc, type Provider } from './supa'
+import { me, signIn, useAcc, type Provider, signInPassword } from './supa'
 import { codeIn, colorOf, DEVICE, dropRoom, joinByCode, leaveRoom, listRooms, openRoom, quitRoom, shareThis, useRoom, type Shared } from './room'
 import { openTeam } from './Team'
 import { useVoice } from './voice'
@@ -47,7 +47,20 @@ const GoogleMark = () => <svg viewBox="0 0 48 48" width="18" height="18" aria-hi
 const DiscordMark = () => <svg viewBox="0 0 24 18" width="19" height="19" aria-hidden="true" fill="#5865F2"><path d="M20.3 1.6A19.8 19.8 0 0 0 15.4.1l-.3.5c1.6.4 3 1 4.4 1.8a16.9 16.9 0 0 0-14.9 0A16 16 0 0 1 9 .6L8.7.1A19.7 19.7 0 0 0 3.7 1.6C.6 6.2-.3 10.8.2 15.3a19.9 19.9 0 0 0 6 3l1.2-2c-.7-.2-1.3-.5-1.9-.9l.4-.3a14.2 14.2 0 0 0 12.3 0l.4.3c-.6.4-1.3.7-2 .9l1.3 2a19.8 19.8 0 0 0 6-3c.6-5.2-.8-9.8-3.6-13.7zM8 12.6c-1.2 0-2.1-1.1-2.1-2.4S6.8 7.8 8 7.8s2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4zm8 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4z" /></svg>
 
 
+function WithPassword() {
+  const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), busy = useAcc(s => s.busy), on = useNet(s => s.on)
+  const go = async () => { setErr(''); try { await signInPassword(email, pw) } catch (e) { setErr((e as Error).message) } }
+  return <form className="c-pw" onSubmit={e => { e.preventDefault(); void go() }}>
+    <input className="c-in" type="email" name="email" autoComplete="username" placeholder="Email" aria-label="Email" autoCapitalize="none" value={email} onChange={e => setEmail(e.target.value)} />
+    <input className="c-in" type="password" name="password" autoComplete="current-password" placeholder="Password" aria-label="Password" value={pw} onChange={e => setPw(e.target.value)} />
+    {err && <p className="ac-err" role="alert">{err}</p>}
+    <button className="c-b pri" disabled={busy || !on || !email.includes('@') || !pw}>Sign in</button>
+    <p className="c-note">Forgot it? Sign in with Google or Discord above, then change it under your account.</p>
+  </form>
+}
+
 function SignIn() {
+  const [typed, setTyped] = useState(false)
   const busy = useAcc(s => s.busy), on = useNet(s => s.on), go = useAfter(s => s.go)
   const start = async (p: Provider) => { try { await signIn(p) } catch (e) { fail(e) } }
   return <Sheet title="Sign in">
@@ -56,8 +69,9 @@ function SignIn() {
       <button disabled={busy || !on} onClick={() => start('google')}><GoogleMark />Continue with Google</button>
       <button disabled={busy || !on} onClick={() => start('discord')}><DiscordMark />Continue with Discord</button>
     </div>
+    {typed ? <WithPassword /> : <button className="c-link c-alt" onClick={() => setTyped(true)}>Use your email and password</button>}
     {!on && <p className="c-note">You're offline. Signing in needs a connection.</p>}
-    {busy && <p className="c-note">Finishing in your browser. Come back here when it's done. <button className="c-link" onClick={() => useAcc.setState({ busy: false })}>Start over</button></p>}
+    {busy && !typed && <p className="c-note">Finishing in your browser. Come back here when it's done. <button className="c-link" onClick={() => useAcc.setState({ busy: false })}>Start over</button></p>}
     <p className="c-note">We get your name and email from them. Your projects are kept in your account so you can open them anywhere; your clips stay on your device. <a href="https://editapp.pages.dev/privacy.html" target="_blank" rel="noreferrer">What we keep</a></p>
   </Sheet>
 }

@@ -4,7 +4,7 @@ import { readLink, type Go } from './linkparse'
 import { finish, me, useAcc } from './supa'
 
 /** What to do once a link into the app is opened. The screens fill this in. */
-export const doors: Partial<Record<Go['to'], (id: string) => void>> = {}
+export const doors: Partial<Record<Go['to'] | 'password', (id: string) => void>> = {}
 /** Set while we're waiting for someone to sign in before following a link. */
 export const useAfter = create<{ go: Go | null }>(() => ({ go: null }))
 const needsAccount: Go['to'][] = ['join', 'friend', 'invite']
