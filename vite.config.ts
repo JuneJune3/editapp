@@ -13,7 +13,8 @@ const offline = () => ({
   name: 'offline', apply: 'build' as const,
   writeBundle(_o: unknown, bundle: Record<string, unknown>) {
     const pub = (d: string): string[] => readdirSync(join('public', d), { withFileTypes: true }).flatMap(f => f.isDirectory() ? pub(join(d, f.name)) : [join(d, f.name).replace(/\\/g, '/')])
-    const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html'), ...pub('')].filter(f => !/\.woff$|\.map$/.test(f) && !f.startsWith('ai/'))   // the background-removal model (19 MB) loads only when used, id = createHash('sha1').update(Object.keys(bundle).sort().join() + JSON.stringify(files)).digest('hex').slice(0, 12)
+    const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html'), ...pub('')].filter(f => !/\.woff$|\.map$/.test(f) && !f.startsWith('ai/'))   // the background-removal model (19 MB) loads only when used
+    const id = createHash('sha1').update(Object.keys(bundle).sort().join() + JSON.stringify(files)).digest('hex').slice(0, 12)
     writeFileSync('site/app/sw.js', `const C='editapp-${id}',F=${JSON.stringify(files)};
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('editapp-')&&n!==C).map(n=>caches.delete(n))))));
