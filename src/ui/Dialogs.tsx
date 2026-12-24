@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { canEncodeVideo } from 'mediabunny'
-import { ArrowRight, Download, Ellipsis, FolderOpen, History, Image as ImageIcon, LayoutTemplate, Scissors, Smartphone, Sparkles, Trophy } from 'lucide-react'
+import { ArrowRight, Download, Ellipsis, FolderOpen, History, Image as ImageIcon, LayoutTemplate, Scissors, Smartphone, Sparkles, Trophy, GraduationCap } from 'lucide-react'
 import { mkProject, mkComp } from '../core/factory'
 import type { Comp } from '../core/types'
 import { four } from '../engine/renderer'
@@ -22,6 +22,7 @@ import { startClipping } from '../ai/AI'
 import { openTemplates } from '../templates/Templates'
 import { useNet } from '../cloud/net'
 import { openChallenge } from '../community/Challenge'
+import { openLook } from '../ideas/Look'
 import { exportStill, startPhoto, type StillKind } from './photo'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', 'Portrait photo', 3, 4], ['2:3', 'Pinterest', 2, 3], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['3:2', 'Photo', 3, 2], ['21:9', 'Cinema', 21, 9]]
@@ -50,7 +51,7 @@ export function Home() {
   return <main className="home">
     <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
       <div className="ctas"><button className="clipcta" disabled={!on} onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={() => void startPhoto()}><ImageIcon size={18} />Edit a photo</button><button className="photocta" disabled={!on} onClick={openChallenge}><Trophy size={18} />Weekly challenge</button></div>
-      <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { openNew(sampleProject()); void usedFonts() }}><Sparkles size={16} />Explore the example</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
+      <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a project</button><button onClick={() => { openNew(sampleProject()); void usedFonts() }}><Sparkles size={16} />Explore the example</button><button onClick={openLook}><GraduationCap size={16} />Learn from an edit</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
       <SharedHome />
       {desktop && upd.state === 'new' && <div className="rec upd"><Download size={16} /><div><b>Version {upd.version} is out</b><span>You have {VERSION}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => void installUpdate()}>Get it</button></div>}
       {rec && <div className="rec"><History size={16} /><div><b>Unsaved work from {new Date(rec.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</b><span>“{rec.project.name}” wasn’t saved before the app closed.</span></div><button className="b2 pri" onClick={() => { try { recover(rec) } catch (e) { fail(e) } }}>Restore</button><button className="b2" onClick={() => { void setData('recovery', null); setRec(null) }}>Discard</button></div>}

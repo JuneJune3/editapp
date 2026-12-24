@@ -12,6 +12,7 @@ import { CallUI } from '../account/CallUI'
 import { Challenge, openChallenge } from '../community/Challenge'
 import { Inbox } from '../community/Inbox'
 import { openVersions, Versions } from './Versions'
+import { Look, openLook } from '../ideas/Look'
 import { AIClips, openAIClips } from '../ai/AI'
 import { openTools, Tools as AITools } from '../ai/Tools'
 import { FillSlots, openTemplates, shareAsTemplate, Templates } from '../templates/Templates'
@@ -49,7 +50,7 @@ const MENUS: [string, () => Item[]][] = [
   ['Comp', () => [{ label: 'New comp…', key: 'Ctrl+N', run: () => set({ dialog: 'newcomp' }) }, { label: 'Comp settings…', key: 'Ctrl+K', run: () => set({ dialog: 'comp' }) }, '-', { label: 'Trim comp to work area', run: () => editComp('Trim comp', c => { const [a, b] = c.work; for (const l of c.layers) { l.start -= a; l.in -= a; l.out -= a } c.markers = c.markers.map(m => ({ ...m, t: m.t - a })).filter(m => m.t >= 0 && m.t < b - a); c.dur = b - a; c.work = [0, c.dur] }) }, { label: 'Fit comp to layers', off: !comp().layers.length, run: () => editComp('Fit comp', c => { const v = c.layers.filter(l => l.type !== 'adjust' && l.type !== 'camera'), e = Math.max(...(v.length ? v : c.layers).map(l => l.out)); c.dur = Math.max(.2, e); c.work = [0, c.dur] }) }]],
   ['Layer', () => [{ label: 'New', sub: newItems() }, '-', ...layerItems()]],
   ['Animate', () => [{ label: 'Easy ease', key: 'F9', off: !get().keys.length, run: () => easeKeys([.33, 0, .67, 1]) }, { label: 'Show animated properties', key: 'U', run: () => twirlTo('anim') }, { label: 'Graph editor', key: 'Shift+F3', check: get().graph, run: () => set(s => ({ graph: !s.graph })) }, '-', { label: 'Find beats in song', run: () => findBeats('beats') }, { label: 'Find hits in song', run: () => findBeats('hits') }, { label: 'Add marker', key: 'M', run: () => addMarker() }]],
-  ['AI', () => [{ label: 'AI tools…', run: () => openTools() }, '-', { label: 'Find clips…', run: openAIClips }, { label: 'Auto captions…', run: () => openTools('captions') }, { label: 'Cut to the beat…', run: () => openTools('beat') }, { label: 'Remove background…', run: () => openTools('cutout') }, { label: 'Text behind subject…', run: () => openTools('cutout') }, '-', { label: 'Posting schedule…', run: openSchedule }, { label: 'Choose your AI…', run: () => openTools('settings') }]],
+  ['AI', () => [{ label: 'AI tools…', run: () => openTools() }, { label: 'Learn from an edit…', run: openLook }, '-', { label: 'Find clips…', run: openAIClips }, { label: 'Auto captions…', run: () => openTools('captions') }, { label: 'Cut to the beat…', run: () => openTools('beat') }, { label: 'Remove background…', run: () => openTools('cutout') }, { label: 'Text behind subject…', run: () => openTools('cutout') }, '-', { label: 'Posting schedule…', run: openSchedule }, { label: 'Choose your AI…', run: () => openTools('settings') }]],
   ['Together', () => [{ label: 'Share this project…', off: !useNet.getState().on, run: () => openPanel('share') }, { label: 'Join a project…', off: !useNet.getState().on, run: () => openPanel('join') }, { label: 'My lobbies…', off: !useNet.getState().on, run: () => openPanel('rooms') }, '-', { label: 'Chat', run: () => openTeam('chat') }, { label: 'Notes on the timeline', key: 'Shift+N', run: () => openTeam('notes') }, { label: 'Split the edit into parts', run: () => openTeam('parts') }, '-', { label: 'Friends…', run: () => openAccount('friends') }]],
   ['Help', () => [{ label: 'Keyboard shortcuts', key: 'F1', run: () => set({ dialog: 'keys' }) }, { label: 'About EditApp', run: () => set({ dialog: 'about' }) }]],
 ]
@@ -99,7 +100,7 @@ function keyup(e: KeyboardEvent) { if (e.code === 'Space' && document.body.datas
 function Over() {
   const toasts = useS(s => s.toasts)
   return <><div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.text}{t.act && <button onClick={() => { set(s => ({ toasts: s.toasts.filter(x => x.id !== t.id) })); t.act!.run() }}>{t.act.label}</button>}</div>)}</div>
-    <Dialogs /><MenuHost /><Team /><AIClips /><Schedule /><AITools /><Challenge /><Inbox /><Versions /><Account /><Templates /><FillSlots /><CloudUI /><CallUI /></>
+    <Dialogs /><MenuHost /><Look /><Team /><AIClips /><Schedule /><AITools /><Challenge /><Inbox /><Versions /><Account /><Templates /><FillSlots /><CloudUI /><CallUI /></>
 }
 
 export function App() {

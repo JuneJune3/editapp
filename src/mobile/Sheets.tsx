@@ -12,6 +12,7 @@ import { exportStill, type StillKind } from '../ui/photo'
 import { four, layerSize } from '../engine/renderer'
 import { Color, cx, drag, Num, Slider } from '../ui/bits'
 import { clipShape, SIZES } from '../ui/Dialogs'
+import { isHint, showIt, useHint } from '../ui/hint'
 import { addFontFile, FONTS, loadFont, usedFonts } from '../ui/persist'
 import { desktop, download, native, safeName } from '../ui/platform'
 import { preview, useTime } from '../ui/playback'
@@ -38,7 +39,7 @@ function Row({ l, r, name, p, q, t }: { l: Layer; r: PropRef; name: string; p: P
 }
 const rows = (l: Layer, names: string[], t: number) => names.filter(n => l.p[n] && shownProps(l).includes(n)).map(n => { const m = meta(n), lim: Record<string, [number, number]> = { size: [10, 600], strokeW: [0, 60], w: [0, 2000], h: [0, 2000], track: [-100, 600], lead: [50, 250], round: [0, 300], zoom: [200, 4000], aperture: [0, 200], focus: [100, 5000] }; return <Row key={n} l={l} t={t} r={{ layer: l.id, group: 'p', name: n }} name={PROP_NAMES[n]} p={l.p[n]} q={{ ...m, min: lim[n]?.[0] ?? m.min, max: lim[n]?.[1] ?? m.max }} /> })
 const Chips = ({ v, on, items }: { v: string; on: (v: string) => void; items: [string, string][] }) => <div className="m-chips" role="tablist">{items.map(([k, n]) => <button key={k} role="tab" aria-selected={v === k} onClick={() => on(k)}>{n}</button>)}</div>
-const Tile = ({ img, name, on, active }: { img?: string; name: string; on: () => void; active?: boolean }) => <button className={cx('m-tile', active && 'on')} onClick={on}>{img ? <img src={`./fx/${img}.jpg`} alt="" loading="lazy" draggable={false} /> : <span className="none" />}<span>{name}</span></button>
+const Tile = ({ img, name, on, active, hint }: { img?: string; name: string; on: () => void; active?: boolean; hint?: boolean }) => <button className={cx('m-tile', active && 'on', hint && 'lookhere')} ref={hint ? showIt : undefined} onClick={on}>{img ? <img src={`./fx/${img}.jpg`} alt="" loading="lazy" draggable={false} /> : <span className="none" />}<span>{name}</span></button>
 
 // ---- curve box ----------------------------------------------------------
 function CurveBox({ e, on }: { e: Ease; on: (e: Ease) => void }) {
@@ -79,11 +80,11 @@ function SpeedCurve({ l }: { l: Layer }) {
     <div className="m-btns"><button onClick={() => near >= 0 ? near > 0 && near < k.length - 1 && editLayers('Remove point', [l.id], x => { x.p.speed.k!.splice(near, 1) }) : editLayers('Add point', [l.id], x => { const n = setKey(x.p.speed as Prop, lt, Math.round(P(lt))); n.k!.forEach(q => { q.e ??= LINEAR }); x.p.speed = n })}>{near >= 0 ? <Trash2 size={14} /> : <Plus size={14} />}{near >= 0 ? 'Remove point' : 'Add point here'}</button><button onClick={() => applyVelocity([])}><RotateCcw size={14} />Back to 1x</button></div></>
 }
 function SpeedSheet() {
-  const l = useSel(), [tab, setTab] = useState(() => useM.getState().sheet?.a ?? (l?.p.speed?.k ? 'curve' : 'normal')), beats = useS(s => s.project.comps[s.comp].markers.length); if (!l?.p.speed) return null
+  const h = useHint(x => x.use), l = useSel(), [tab, setTab] = useState(() => useM.getState().sheet?.a ?? (l?.p.speed?.k ? 'curve' : 'normal')), beats = useS(s => s.project.comps[s.comp].markers.length); if (!l?.p.speed) return null
   const v = num(l.p.speed, 0, 100), lg = Math.log10(Math.max(10, Math.abs(v)) / 100)
   return <Panel title="Speed"><Chips v={tab} on={setTab} items={[['normal', 'Normal'], ['curve', 'Curve'], ['beat', 'Beat sync']]} />
     {tab === 'normal' && <><div className="m-row2"><span>Speed</span><div className="c"><input type="range" aria-label="Speed" min={-1} max={1} step={.01} value={l.p.speed.k ? 0 : lg} style={{ '--f': `${(lg + 1) * 50}%` } as any} onChange={e => { const n = Math.round(100 * Math.pow(10, +e.target.value)); setSpeed(l.id, (v < 0 ? -1 : 1) * (Math.abs(n - 100) < 5 ? 100 : n)) }} onPointerUp={endMerge} /><b>{(Math.abs(l.p.speed.k ? 100 : v) / 100).toFixed(2)}x</b></div></div><div className="m-btns">{[25, 50, 100, 150, 200, 400].map(n => <button key={n} aria-pressed={!l.p.speed.k && Math.abs(v) === n} onClick={() => { setSpeed(l.id, n); endMerge() }}>{n / 100}x</button>)}</div></>}
-    {tab === 'curve' && <>{l.p.speed.k ? <SpeedCurve l={l} /> : null}<div className="m-strip">{VELOCITY.map(q => <button key={q.id} className="m-vel" onClick={() => applyVelocity(q.pts)}><svg viewBox="0 0 60 32"><path d={(q.pts.length ? q.pts : [[0, 100], [1, 100]]).map(([x, y], i, A) => { const X = 2 + x * 56, Y = 30 - Math.min(27, Math.sqrt(y / 520) * 27); if (!i) return `M${X} ${Y}`; const x0 = 2 + A[i - 1][0] * 56, y0 = 30 - Math.min(27, Math.sqrt(A[i - 1][1] / 520) * 27), m = (x0 + X) / 2; return `C${m} ${y0} ${m} ${Y} ${X} ${Y}` }).join('')} /></svg>{q.name}</button>)}</div></>}
+    {tab === 'curve' && <>{l.p.speed.k ? <SpeedCurve l={l} /> : null}<div className="m-strip">{VELOCITY.map(q => <button key={q.id} className={cx('m-vel', isHint(h, 'velocity', q.id) && 'lookhere')} onClick={() => applyVelocity(q.pts)}><svg viewBox="0 0 60 32"><path d={(q.pts.length ? q.pts : [[0, 100], [1, 100]]).map(([x, y], i, A) => { const X = 2 + x * 56, Y = 30 - Math.min(27, Math.sqrt(y / 520) * 27); if (!i) return `M${X} ${Y}`; const x0 = 2 + A[i - 1][0] * 56, y0 = 30 - Math.min(27, Math.sqrt(A[i - 1][1] / 520) * 27), m = (x0 + X) / 2; return `C${m} ${y0} ${m} ${Y} ${X} ${Y}` }).join('')} /></svg>{q.name}</button>)}</div></>}
     {tab === 'beat' && <><p className="m-note">{beats ? `${beats} beats are marked. Sync makes the clip fast on each beat and slow in between.` : 'Finds the beats in your song and marks them on the timeline.'}</p><div className="m-btns lg"><button className={cx(!beats && 'pri')} onClick={() => findBeats('beats')}><Music2 size={15} />{beats ? 'Find again' : 'Find beats'}</button><button onClick={() => findBeats('hits')}><Activity size={15} />Strong hits</button></div><div className="m-btns lg"><button className={cx(!!beats && 'pri')} disabled={!beats} onClick={beatSync}><Zap size={15} />Sync speed</button><button disabled={!beats} onClick={splitAtBeats}><Scissors size={15} />Cut on beats</button></div></>}
     {l.type === 'video' && <div className="m-row2 bool"><span>Smooth slow motion</span><div className="c"><button className={cx('m-sw', l.interp === 'flow' && 'on')} role="switch" aria-checked={l.interp === 'flow'} aria-label="Smooth slow motion" onClick={() => editLayers('Smooth slow motion', [l.id], x => { x.interp = x.interp === 'flow' ? 'none' : 'flow' })}><i /></button></div><span className="m-dia" /></div>}
   </Panel>
@@ -91,9 +92,10 @@ function SpeedSheet() {
 
 // ---- effects, looks, transitions ----------------------------------------
 function EffectsSheet() {
-  const l = useSel(), [tab, setTab] = useState('Presets'), cats = CATS.filter(c => c !== 'Transition' && c !== 'Keying')
+  const l = useSel(), h = useHint(x => x.use), [tab, setTab] = useState('Presets'), cats = CATS.filter(c => c !== 'Transition' && c !== 'Keying')
+  useEffect(() => { if (h?.group === 'effect') setTab(EFFECTS.find(e => e.type === h.id)?.cat ?? 'Presets'); if (h?.group === 'preset') setTab('Presets') }, [h])
   return <Panel tall title={l && !['audio', 'camera'].includes(l.type) ? 'Effects on this clip' : 'Effects'} right={l && l.effects.some(e => !e.tr) && <button className="t" onClick={() => open('fxlist')}>Edit</button>}><Chips v={tab} on={setTab} items={['Presets', ...cats].map(c => [c, c])} /><div className="m-grid">
-    {tab === 'Presets' ? PRESETS.map(p => <Tile key={p.id} img={'p-' + p.id} name={p.name} on={() => { if (!selected().some(l => !['audio', 'null', 'camera'].includes(l.type))) addLayerFor('adjust'); applyPreset(p); toast(`Added ${p.name}`) }} />) : EFFECTS.filter(e => e.cat === tab).map(e => <Tile key={e.type} img={e.type} name={e.name} on={() => { const r = addFx(e.type); open('fx', { a: r.l, id: r.e }) }} />)}</div></Panel>
+    {tab === 'Presets' ? PRESETS.map(p => <Tile key={p.id} img={'p-' + p.id} name={p.name} hint={isHint(h, 'preset', p.id)} on={() => { if (!selected().some(l => !['audio', 'null', 'camera'].includes(l.type))) addLayerFor('adjust'); applyPreset(p); toast(`Added ${p.name}`) }} />) : EFFECTS.filter(e => e.cat === tab).map(e => <Tile key={e.type} img={e.type} name={e.name} hint={isHint(h, 'effect', e.type)} on={() => { const r = addFx(e.type); open('fx', { a: r.l, id: r.e }) }} />)}</div></Panel>
 }
 function FxSheet({ lid, eid }: { lid: string; eid: string }) {
   const l = useS(s => s.project.comps[s.comp].layers.find(l => l.id === lid)), t = useTime(), e = l?.effects.find(e => e.id === eid), d = e && FX[e.type]; if (!l || !e || !d) return null
@@ -115,11 +117,11 @@ function AdjustSheet() {
   return <Panel title="Adjust" right={e && <button aria-label="Reset" onClick={() => { for (const q of FX.grade.params) oneFx('grade', { [q.id]: 0 }) }}><RotateCcw size={17} /></button>}>{e && l && FX.grade.params.map(q => <Row key={q.id} l={l} t={t} r={{ layer: l.id, group: 'fx', item: e.id, name: q.id }} name={q.name} p={e.p[q.id]} q={q} />)}</Panel>
 }
 function TransitionSheet({ a, b }: { a: string; b: string }) {
-  const c = useS(s => s.project.comps[s.comp]), A = c.layers.find(l => l.id === a), B = c.layers.find(l => l.id === b), id = B?.effects.find(e => e.tr === 'in')?.trId ?? A?.effects.find(e => e.tr === 'out')?.trId, tr = TRANSITIONS.find(t => t.id === id), [d, setD] = useState(.3); if (!A || !B) return null
+  const c = useS(s => s.project.comps[s.comp]), A = c.layers.find(l => l.id === a), B = c.layers.find(l => l.id === b), id = B?.effects.find(e => e.tr === 'in')?.trId ?? A?.effects.find(e => e.tr === 'out')?.trId, tr = TRANSITIONS.find(t => t.id === id), [d, setD] = useState(.3), h = useHint(x => x.use); if (!A || !B) return null
   const play = () => { set({ time: snapT(Math.max(0, B.in - .6)) }); if (!get().playing) preview.toggle(); setTimeout(() => { if (get().playing && useM.getState().sheet?.n === 'transition') { preview.pause(); set({ time: snapT(B.in) }) } }, 1400) }
   return <Panel title="Transition" right={tr && <button className="t" onClick={() => { const m = mains(); for (let i = 1; i < m.length; i++) setTransition(m[i - 1].id, m[i].id, tr, d); toast('Added to every cut') }}>Use on all</button>}>
     {tr && <div className="m-row2"><span>Length</span><div className="c"><Slider v={d} min={.1} max={1.5} step={.05} label="Length" on={v => { setD(v); setTransition(a, b, tr, v) }} /><b>{d.toFixed(2)}s</b></div></div>}
-    <div className="m-grid sm"><Tile name="None" active={!tr} on={() => setTransition(a, b, null)} />{TRANSITIONS.map(t => <Tile key={t.id} img={t.id} name={t.name} active={t.id === id} on={() => { setTransition(a, b, t, d); endMerge(); play() }} />)}</div></Panel>
+    <div className="m-grid sm"><Tile name="None" active={!tr} on={() => setTransition(a, b, null)} />{TRANSITIONS.map(t => <Tile key={t.id} img={t.id} name={t.name} active={t.id === id} hint={isHint(h, 'transition', t.id)} on={() => { setTransition(a, b, t, d); endMerge(); play() }} />)}</div></Panel>
 }
 
 // ---- text and shapes ----------------------------------------------------

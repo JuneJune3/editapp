@@ -66,7 +66,7 @@ export async function remove(id: string, everywhere = true) {
   if (desktop) return
   const used = new Set<string>(); for (const i of await list()) { const p = await getData<Project | null>('proj-' + i.id, null); for (const a of Object.keys(p?.assets ?? {})) used.add(a) }
   const rec = await getData<{ project: Project } | null>('recovery', null); for (const a of Object.keys(rec?.project?.assets ?? {})) used.add(a)
-  for (const k of await idb<IDBValidKey[]>('media', 'readonly', s => s.getAllKeys())) if (!used.has(String(k))) { await idb('media', 'readwrite', s => s.delete(k)); io.blobs.delete(String(k)) }
+  for (const k of await idb<IDBValidKey[]>('media', 'readonly', s => s.getAllKeys())) if (!used.has(String(k)) && !/^(study|later)-/.test(String(k))) { await idb('media', 'readwrite', s => s.delete(k)); io.blobs.delete(String(k)) }
 }
 let timer: ReturnType<typeof setTimeout> | undefined
 export const flush = async () => { clearTimeout(timer); const s = get(); if (s.lib && s.project !== s.saved) await saveLib().catch(fail) }

@@ -49,7 +49,6 @@ export const TRANSITIONS: Transition[] = [
   { id: 't-shake', name: 'Shake', dur: 0.3, out: [{ type: 'transform', k: { x: [[1, 0], [0.8, 70], [0.6, -60], [0.4, 45], [0.2, -30], [0, 0]], y: [[0.9, 30], [0.7, -40], [0.5, 35], [0.3, -25], [0, 0]] } }], in: [{ type: 'transform', k: { x: [[1, 0], [0.8, -70], [0.6, 60], [0.4, -45], [0.2, 30], [0, 0]], y: [[0.9, -30], [0.7, 40], [0.5, -35], [0.3, 25], [0, 0]] } }] },
   { id: 't-burn', name: 'Burn away', dur: 0.4, out: [{ type: 'burn', k: { p: [[1, 0, IO], [0, 100]] } }], in: [] },
   { id: 't-lens', name: 'Lens pop', dur: 0.35, out: [{ type: 'lens', k: { amt: [[1, 0, IN], [0, 1.6]] } }], in: [{ type: 'lens', k: { amt: [[0, 1.6, OUT], [1, 0]] } }] },
-  { id: 't-burn', name: 'Burn', dur: 0.6, out: [{ type: 'burn', k: { p: [[1, 0, IO], [0, 100]] } }], in: [] },
   { id: 't-fade', name: 'Fade to black', dur: 0.4, out: [{ type: 'exposure', k: { e: [[1, 0], [0, -10]] } }], in: [{ type: 'exposure', k: { e: [[0, -10], [1, 0]] } }] },
 ]
 

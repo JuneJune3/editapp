@@ -22,28 +22,28 @@ export function parseTime(s: string): number | null {
 let plugin: any
 const nat = async () => plugin ??= (await import('@capacitor/core')).registerPlugin<any>('EditAppNative')
 
-/** Download, import, and give back the new asset's id. */
-export async function fetchLink(url: string, range: [number, number] | null, quality: number, on: (p: LinkProgress) => void): Promise<string> {
+/** Download a link. Windows gives back where the file is, Android gives back the file itself. */
+export async function grabLink(url: string, range: [number, number] | null, quality: number, on: (p: LinkProgress) => void): Promise<string | File> {
   if (!looksLikeLink(url)) throw new Error('Paste a YouTube or Twitch link.')
-  let ids: string[] = []
   if ((desktop as any)?.clipFetch) {
     const d = desktop as any, off = d.onClip((m: any) => {
       if (m.stage === 'tool') on({ text: m.text + '… (first time only)', done: m.done, total: m.total })
       else if (m.text) on({ text: m.text, pct: m.pct, eta: m.eta, speed: m.speed })
     })
-    try { const path: string = await d.clipFetch(url.trim(), range, quality); on({ text: 'Adding it to your project…' }); ids = await importMedia([path], false) } finally { off() }
-  } else if (isNative) {
-    const p = await nat(), h = await p.addListener('clipProgress', (m: any) => on({ text: m.text, pct: m.pct, eta: m.eta >= 0 ? m.eta : undefined }))
-    try {
-      const r: { path: string; name: string } = await p.clipFetch({ url: url.trim(), from: range?.[0], to: range?.[1], quality })
-      on({ text: 'Adding it to your project…' })
-      const { Capacitor } = await import('@capacitor/core')
-      const blob = await (await fetch(Capacitor.convertFileSrc(r.path))).blob()
-      ids = await importMedia([new File([blob], r.name, { type: 'video/mp4' })], false)
-      void p.clipDone({ path: r.path })
-    } finally { void h.remove() }
-  } else throw new Error('Link downloads work in the Windows and Android apps.')
-  const id = ids.find(i => get().project.assets[i]?.kind === 'video')
+    try { return await d.clipFetch(url.trim(), range, quality) as string } finally { off() }
+  }
+  if (!isNative) throw new Error('Link downloads work in the Windows and Android apps.')
+  const p = await nat(), h = await p.addListener('clipProgress', (m: any) => on({ text: m.text, pct: m.pct, eta: m.eta >= 0 ? m.eta : undefined }))
+  try {
+    const r: { path: string; name: string } = await p.clipFetch({ url: url.trim(), from: range?.[0], to: range?.[1], quality })
+    const { Capacitor } = await import('@capacitor/core'), blob = await (await fetch(Capacitor.convertFileSrc(r.path))).blob()
+    void p.clipDone({ path: r.path }); return new File([blob], r.name, { type: 'video/mp4' })
+  } finally { void h.remove() }
+}
+/** Download, import, and give back the new asset's id. */
+export async function fetchLink(url: string, range: [number, number] | null, quality: number, on: (p: LinkProgress) => void): Promise<string> {
+  const got = await grabLink(url, range, quality, on); on({ text: 'Adding it to your project…' })
+  const ids = await importMedia([got] as string[] | File[], false), id = ids.find(i => get().project.assets[i]?.kind === 'video')
   if (!id) throw new Error('The download finished but the video couldn’t be opened.')
   return id
 }

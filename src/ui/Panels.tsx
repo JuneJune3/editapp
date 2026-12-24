@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Clapperboard, FileAudio, FileVideo, FolderPlus, Image as ImageIcon, Link, Music2, Scissors, Search, Activity, Trash2, TriangleAlert, Upload, Zap } from 'lucide-react'
 import { CATS, EFFECTS } from '../core/effects'
 import { PRESETS, presetFrom, TRANSITIONS, VELOCITY, type Preset } from '../core/presets'
@@ -9,6 +9,7 @@ import { contentBox } from '../engine/raster'
 import { layerSize, localMatrix } from '../engine/renderer'
 import { available } from '../engine/media'
 import { Btn, cx, popup } from './bits'
+import { isHint, showIt, useHint } from './hint'
 import { exportPreset, importPreset, savePresets } from './persist'
 import { addEffect, applyPreset, applyTransition, applyVelocity, beatSync, comp, edit, editLayers, findBeats, get, importMedia, openComp, placeAssets, placeComp, relink, removeAsset, removeComp, selected, set, setKeyAt, splitAtBeats, toast, useS } from './store'
 import { pr } from '../core/factory'
@@ -48,20 +49,22 @@ const Curve = ({ pts }: { pts: [number, number][] }) => { const P = (pts.length 
 
 type LibTab = 'fx' | 'presets' | 'trans' | 'speed'
 export function Library() {
+  const hint = useHint(), box = useRef<HTMLDivElement>(null)
+  useEffect(() => { const h = hint.use; if (!h) return; setQ(''); setTab(({ effect: 'fx', preset: 'presets', transition: 'trans', velocity: 'speed' } as const)[h.group]); setShut({}); const t = setTimeout(() => showIt(box.current?.querySelector('.lookhere') ?? null), 60); return () => clearTimeout(t) }, [hint.at])
   const [tab, setTab] = useState<LibTab>('fx'), [q, setQ] = useState(''), [shut, setShut] = useState<Record<string, boolean>>({}), mine = useS(s => s.userPresets), beats = useS(s => s.project.comps[s.comp].markers.length)
   const w = q.trim().toLowerCase(), m = (s: string) => w.split(/\s+/).every(x => s.toLowerCase().includes(x))
   const run = (p: Preset) => applyPreset(p)
   const group = (name: string, kids: React.ReactNode[]) => kids.length > 0 && <div key={name} className="grp"><button className="gh" aria-expanded={!shut[name]} onClick={() => setShut({ ...shut, [name]: !shut[name] })}>{name}<i>{kids.length}</i></button>{(!shut[name] || w) && kids}</div>
-  const fxItem = (e: typeof EFFECTS[number]) => <button key={e.type} className="li" draggable title={e.hint} onDragStart={x => x.dataTransfer.setData('ea/newfx', e.type)} onDoubleClick={() => addEffect(e.type)} onKeyDown={x => { if (x.key === 'Enter') addEffect(e.type) }}><b className="fxi">fx</b>{e.name}</button>
-  const pItem = (p: Preset) => <button key={p.id} className="li" draggable onDragStart={x => x.dataTransfer.setData('ea/preset', p.id)} onDoubleClick={() => run(p)} onKeyDown={x => { if (x.key === 'Enter') run(p) }} onContextMenu={e => { e.preventDefault(); popup([{ label: 'Apply', run: () => run(p) }, { label: 'Save as file to share…', run: () => exportPreset(p) }, p.user && '-', p.user && { label: 'Delete', run: () => savePresets(mine.filter(x => x.id !== p.id)) }], e.clientX, e.clientY) }}><Zap size={12} />{p.name}</button>
+  const fxItem = (e: typeof EFFECTS[number]) => <button key={e.type} className={cx('li', isHint(hint.use, 'effect', e.type) && 'lookhere')} draggable title={e.hint} onDragStart={x => x.dataTransfer.setData('ea/newfx', e.type)} onDoubleClick={() => addEffect(e.type)} onKeyDown={x => { if (x.key === 'Enter') addEffect(e.type) }}><b className="fxi">fx</b>{e.name}</button>
+  const pItem = (p: Preset) => <button key={p.id} className={cx('li', isHint(hint.use, 'preset', p.id) && 'lookhere')} draggable onDragStart={x => x.dataTransfer.setData('ea/preset', p.id)} onDoubleClick={() => run(p)} onKeyDown={x => { if (x.key === 'Enter') run(p) }} onContextMenu={e => { e.preventDefault(); popup([{ label: 'Apply', run: () => run(p) }, { label: 'Save as file to share…', run: () => exportPreset(p) }, p.user && '-', p.user && { label: 'Delete', run: () => savePresets(mine.filter(x => x.id !== p.id)) }], e.clientX, e.clientY) }}><Zap size={12} />{p.name}</button>
   const everything = !!w
-  return <div className="lib">
+  return <div className="lib" ref={box}>
     <div className="find"><Search size={13} /><input id="fxsearch" value={q} placeholder="Search effects and presets" onChange={e => setQ(e.target.value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } if (e.key === 'Enter') { const f = EFFECTS.find(x => m(x.name)) ?? EFFECTS.find(x => m(`${x.name} ${x.tags ?? ''}`)); if (f) addEffect(f.type) } }} /></div>
     {!everything && <div className="tabs" role="tablist">{([['fx', 'Effects'], ['presets', 'Presets'], ['trans', 'Transitions'], ['speed', 'Velocity']] as [LibTab, string][]).map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>}
     <div className="scroll">
       {(everything || tab === 'fx') && CATS.map(c => group(c, EFFECTS.filter(e => e.cat === c && m(`${e.name} ${e.cat} ${e.tags ?? ''}`)).map(fxItem)))}
       {(everything || tab === 'presets') && <>{group('My presets', mine.filter(p => m(p.name)).map(pItem))}{['Shakes', 'Moves', 'Hits', 'Looks'].map(c => group(c, PRESETS.filter(p => p.cat === c && m(`${p.name} ${c}`)).map(pItem)))}</>}
-      {(everything || tab === 'trans') && group('Transitions', TRANSITIONS.filter(t => m(`${t.name} transition`)).map(t => <button key={t.id} className="li" onDoubleClick={() => applyTransition(t)} onKeyDown={x => { if (x.key === 'Enter') applyTransition(t) }}><Scissors size={12} />{t.name}</button>))}
+      {(everything || tab === 'trans') && group('Transitions', TRANSITIONS.filter(t => m(`${t.name} transition`)).map(t => <button key={t.id} className={cx('li', isHint(hint.use, 'transition', t.id) && 'lookhere')} onDoubleClick={() => applyTransition(t)} onKeyDown={x => { if (x.key === 'Enter') applyTransition(t) }}><Scissors size={12} />{t.name}</button>))}
       {!everything && tab === 'trans' && <p className="note">Double-click one to put it on the cut nearest the playhead.</p>}
       {!everything && tab === 'speed' && <div className="vel">
         <h4>1. Mark the beats</h4>
@@ -70,7 +73,7 @@ export function Library() {
         <h4>2. Match your clip to them</h4>
         <div className="row"><button className="b2 pri" onClick={beatSync}><Zap size={13} />Sync speed to beats</button><button className="b2" onClick={splitAtBeats}><Scissors size={13} />Cut on beats</button></div>
         <h4>Speed curves</h4>
-        <div className="vg">{VELOCITY.map(v => <button key={v.id} onClick={() => applyVelocity(v.pts)}><Curve pts={v.pts} />{v.name}</button>)}</div>
+        <div className="vg">{VELOCITY.map(v => <button key={v.id} className={cx(isHint(hint.use, 'velocity', v.id) && 'lookhere')} onClick={() => applyVelocity(v.pts)}><Curve pts={v.pts} />{v.name}</button>)}</div>
       </div>}
       {!everything && tab === 'presets' && <div className="row pad"><button className="b2" onClick={() => { const l = selected()[0]; if (!l?.effects.length) return toast('Select a layer that has effects first'); set({ dialog: 'savepreset' }) }}>Save as preset</button><button className="b2" onClick={importPreset}><Upload size={13} />Open preset file</button></div>}
       {everything && !EFFECTS.some(e => m(`${e.name} ${e.cat} ${e.tags ?? ''}`)) && !PRESETS.some(p => m(`${p.name} ${p.cat}`)) && !TRANSITIONS.some(t => m(`${t.name} transition`)) && <p className="note">Nothing matches “{q}”.</p>}

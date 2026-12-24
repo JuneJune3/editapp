@@ -71,7 +71,7 @@ const made = new Set()
 on('reveal', p => { if (made.has(p)) shell.showItemInFolder(p) })
 on('getData', async k => {
   let s; try { s = await fsp.readFile(dataFile(k), 'utf8') } catch { return null }
-  try { if (k.startsWith('proj-')) allowProject(JSON.parse(s)); if (k === 'recovery') { const r = JSON.parse(s); allowProject(r && r.project); if (r && r.path) projects.add(key(r.path)) } if (k === 'recent') for (const r of JSON.parse(s) || []) if (r && r.path) projects.add(key(r.path)) } catch { return null }
+  try { if (k.startsWith('proj-')) allowProject(JSON.parse(s)); if (k === 'recovery') { const r = JSON.parse(s); allowProject(r && r.project); if (r && r.path) projects.add(key(r.path)) } if (k === 'studies') for (const r of JSON.parse(s) || []) if (r && r.path) allow(r.path); if (k === 'recent') for (const r of JSON.parse(s) || []) if (r && r.path) projects.add(key(r.path)) } catch { return null }
   return s
 })
 on('setData', async (k, v) => { if (v == null) await fsp.rm(dataFile(k), { force: true }); else await atomic(dataFile(k), v) })
