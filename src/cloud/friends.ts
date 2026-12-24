@@ -29,7 +29,7 @@ export const answerFriend = async (id: string, yes: boolean) => { untoast('asked
 export const dropFriend = async (id: string) => { await rpc('drop_friend', { p: id }); usePals.setState(s => ({ open: s.open === id ? null : s.open })); await refreshPals() }
 export const blockPerson = async (id: string, yes = true) => { await rpc('block_person', { p: id, yes }); usePals.setState(s => ({ open: s.open === id ? null : s.open })); await refreshPals() }
 export const blocked = () => rpc<{ id: string; name: string; username: string }[]>('my_blocks')
-export async function report(kind: 'template' | 'entry' | 'person', target: string, why: string) {
+export async function report(kind: 'template' | 'entry' | 'person' | 'battle', target: string, why: string) {
   const { error } = await supa().from('reports').insert({ kind, target, why: why.trim().slice(0, 500) })
   if (error && !/duplicate/i.test(error.message)) throw plain(error)
 }

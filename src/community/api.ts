@@ -2,7 +2,7 @@ import { exportMp4 } from '../engine/exporter'
 import type { Project } from '../core/types'
 import { me, supa } from '../cloud/supa'
 import { plain } from '../cloud/net'
-import { usedFonts } from '../ui/persist'
+import { fontsOf } from '../ui/persist'
 import { still, type Creator, type Template } from '../templates/api'
 
 /** The weekly challenge: one theme a week, one video per person, everyone votes. */
@@ -26,18 +26,21 @@ export async function vote(id: string): Promise<{ votes: number; mine: boolean }
 /** When this week's voting ends: Monday 00:00 UTC. */
 export const ends = (t: Theme) => +new Date(t.week + 'T00:00:00Z') + 7 * 864e5
 
-export async function enter(t: Theme, p: Project, compId: string, title: string, on: (s: string) => void): Promise<Entry> {
-  const u = me(); if (!u) throw new Error('Sign in first.')
-  const c = p.comps[compId], len = Math.min(c.dur, LONGEST + .9); await usedFonts()
-  // the file has to stay under 8 MB, so longer edits get a lower bitrate
-  const mbps = Math.min(4, 7.2 * 8 / len - .27), short = mbps < 1.2 ? 480 : 720
+/** A copy of an edit that's small enough to send: longer ones get a lower bitrate. */
+export async function smallCopy(p: Project, compId: string, longest: number, mb: number, on: (s: string) => void): Promise<{ video: Blob; cover: Blob; len: number }> {
+  const c = p.comps[compId], len = Math.min(c.dur, longest); await fontsOf(p)
+  const mbps = Math.min(4, mb * .87 * 8 / len - .27), short = mbps < 1.2 ? 480 : 720
   on('Making your video…')
   const r = await exportMp4(p, { comp: compId, height: Math.min(short, Math.min(c.w, c.h)), fps: Math.min(30, c.fps), mbps, range: [0, len], samples: 4 }, (d, n) => on(`Making your video… ${Math.round(d / n * 100)}%`)).done
   if (!r.ok || !r.blob) throw new Error('The video couldn’t be made.')
-  if (r.blob.size > 8.3e6) throw new Error('The video came out too big. Try a shorter edit.')
-  const cover = await still(p, compId, Math.min(len / 2, 1.5)), st = supa().storage.from('entries'), name = `${u.id}/${t.id}`
+  if (r.blob.size > mb * 1e6) throw new Error('The video came out too big. Try a shorter edit.')
+  return { video: r.blob, cover: await still(p, compId, Math.min(len / 2, 1.5)), len }
+}
+export async function enter(t: Theme, p: Project, compId: string, title: string, on: (s: string) => void): Promise<Entry> {
+  const u = me(); if (!u) throw new Error('Sign in first.')
+  const c = p.comps[compId], { video, cover, len } = await smallCopy(p, compId, LONGEST + .9, 8.3, on), st = supa().storage.from('entries'), name = `${u.id}/${t.id}`
   on('Uploading…')
-  for (const [e, b, type] of [['mp4', r.blob, 'video/mp4'], ['jpg', cover, 'image/jpeg']] as const) { const { error } = await st.upload(`${name}.${e}`, b, { contentType: type, upsert: false }); err(error) }
+  for (const [e, b, type] of [['mp4', video, 'video/mp4'], ['jpg', cover, 'image/jpeg']] as const) { const { error } = await st.upload(`${name}.${e}`, b, { contentType: type, upsert: false }); err(error) }
   const url = (e: string) => st.getPublicUrl(`${name}.${e}`).data.publicUrl
   const { data, error } = await supa().from('entries').insert({ challenge: t.id, title: title.trim().slice(0, 60), video: url('mp4'), thumb: url('jpg'), w: c.w, h: c.h, dur: len }).select('*').single()
   if (error) { await st.remove([`${name}.mp4`, `${name}.jpg`]).catch(() => {}); err(error) }
@@ -50,9 +53,37 @@ export interface CreatorPage { person: string; name: string; username: string; a
 export async function creatorPage(handle: string): Promise<CreatorPage | null> { const { data, error } = await supa().rpc('creator_page', { handle }); err(error); return data as CreatorPage | null }
 
 // ---- the app owner's list of things to look at ------------------------------------------------------
-export interface Reported { kind: 'template' | 'entry' | 'person'; target: string; n: number; why: string | null; name: string }
+export interface Reported { kind: 'template' | 'entry' | 'person' | 'battle'; target: string; n: number; why: string | null; name: string }
 export interface InboxT { creators: Creator[]; entries: Entry[]; reports: Reported[] }
 export async function inbox(): Promise<InboxT> { const { data, error } = await supa().rpc('owner_inbox'); err(error); if (!data) throw new Error('Only the app owner can see this.'); return data as InboxT }
 export async function reviewEntry(id: string, ok: boolean) { const { error } = await supa().rpc('review_entry', { e: id, ok }); err(error) }
 export async function settle(r: Reported, hide: boolean) { const { error } = await supa().rpc('settle_report', { k: r.kind, t: r.target, hide }); err(error) }
 export async function setTheme(title: string, about: string, next: boolean) { const { error } = await supa().rpc('set_theme', { t: title, a: about, next }); err(error) }
+
+// ---- the creators people use most --------------------------------------------------------------------
+export interface Top { person: string; name: string; username: string; month: number; total: number; best: { id: string; name: string; thumb: string | null } }
+export async function topCreators(): Promise<Top[]> { const { data, error } = await supa().rpc('top_creators'); err(error); return (data ?? []) as Top[] }
+
+// ---- clip battles --------------------------------------------------------------------------------------
+export interface Side { id: string; name: string; username: string; clip: { title: string; w: number; h: number; dur: number } | null }
+export interface Battle { id: string; theme: string; made: string; ends: string | null; hidden: boolean; a: Side; b: Side; mine: 'a' | 'b' | null; votes: [number, number] | null }
+export const BATTLE_LONGEST = 30
+const file = (b: string, who: string, e: 'mp4' | 'jpg') => `${b}/${who}.${e}`, box = () => supa().storage.from('battles')
+export async function battles(): Promise<{ wins: number; list: Battle[] }> {
+  const { data, error } = await supa().rpc('my_battles'); err(error)
+  // files nobody can see any more go away by themselves
+  void supa().rpc('old_battle_files').then(({ data }) => { if (data?.length) void box().remove(data as string[]) })
+  return data as { wins: number; list: Battle[] }
+}
+async function sendIn(id: string, p: Project, compId: string, on: (s: string) => void) {
+  const who = me()!.id, c = p.comps[compId], { video, cover, len } = await smallCopy(p, compId, BATTLE_LONGEST + .9, 5.9, on); on('Uploading…')
+  await box().remove([file(id, who, 'mp4'), file(id, who, 'jpg')]).catch(() => {})
+  for (const [e, b, type] of [['jpg', cover, 'image/jpeg'], ['mp4', video, 'video/mp4']] as const) { const { error } = await box().upload(file(id, who, e), b, { contentType: type, upsert: false }); err(error) }
+  const { error } = await supa().rpc('enter_battle', { battle: id, title: c.name === 'Main' ? p.name : c.name, w: c.w, h: c.h, dur: len }); err(error)
+}
+export async function startBattle(friend: string, theme: string, p: Project, compId: string, on: (s: string) => void) { const { data, error } = await supa().rpc('start_battle', { friend, about: theme }); err(error); await sendIn(data as string, p, compId, on) }
+export const answerBattle = sendIn
+export async function voteBattle(id: string, pick: 'a' | 'b' | null) { const { error } = await supa().rpc('vote_battle', { battle: id, pick }); err(error) }
+export async function dropBattle(id: string) { const who = me()!.id; await box().remove([file(id, who, 'mp4'), file(id, who, 'jpg')]).catch(() => {}); const { error } = await supa().rpc('drop_battle', { battle: id }); err(error) }
+/** Battle videos aren't public, so they're fetched as the signed-in person and only when asked for. */
+export async function battleFile(id: string, who: string, e: 'mp4' | 'jpg'): Promise<Blob> { const { data, error } = await box().download(file(id, who, e)); if (error || !data) throw plain(new Error('That clip couldn’t be loaded.')); return data }

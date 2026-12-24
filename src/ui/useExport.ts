@@ -1,3 +1,4 @@
+import { countToday } from './streak'
 import { useRef, useState } from 'react'
 import { refreshCredits } from '../ai/builtin'
 import { online } from '../cloud/net'
@@ -30,7 +31,7 @@ export function useExport(box = 220) {
         const t = performance.now(); if (t - last < 140 && d < n) return; last = t; setSt({ d, n, f })
         const c = cv.current; if (c) { const s = box / Math.max(src.width, src.height); c.width = src.width * s; c.height = src.height * s; c.getContext('2d')!.drawImage(src, 0, 0, c.width, c.height) }
       }, w ? { write: (b, p) => desktop!.write(w!.id, b, p), close: () => desktop!.close(w!.id, true), abort: () => desktop!.close(w!.id, false) } : undefined)
-      const r = await job.current.done; if (!r.ok) return setSt(null)
+      const r = await job.current.done; if (!r.ok) return setSt(null); countToday()
       if (native && r.blob) {
         setRes({ uri: (await saveVideo(name, r.blob)).uri, name })
       } else setRes({ blob: r.blob, path: w?.path, name })

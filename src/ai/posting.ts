@@ -7,6 +7,7 @@ import { getMedia } from '../ui/library'
 import { fontsOf } from '../ui/persist'
 import { desktop, download, getData, native, safeName } from '../ui/platform'
 import { saveVideo } from '../ui/save'
+import { countToday } from '../ui/streak'
 import { fail, get, toast } from '../ui/store'
 import { addClips, clip, clipFile, keepFile, patchClip, useClips, type Clip } from './myclips'
 import { canUpload, renderComp, uploadToYouTube, youtubeState } from './youtube'
@@ -16,7 +17,7 @@ import { whenLabel } from './schedtime'
 export const useMaking = create<{ id: string | null; done: number; left: number; bad: Record<string, string> }>(() => ({ id: null, done: 0, left: 0, bad: {} }))
 const line: string[] = []; let stop = false, running = false
 /** The edit a clip was made from, also when its project isn't the open one. */
-async function source(c: Clip): Promise<Project> {
+export async function source(c: Clip): Promise<Project> {
   const p = get().project; if (p.comps[c.comp]) return p
   const far = c.project ? await getData<Project | null>('proj-' + c.project, null) : null
   if (!far?.comps?.[c.comp]) throw new Error('The project this clip came from isn’t on this device any more.')
@@ -39,6 +40,7 @@ export async function makeFiles(ids: string[]) {
       } catch (e) { useMaking.setState(s => ({ bad: { ...s.bad, [id]: (e as Error).message } })) }
     }
   } finally { running = false; line.length = 0; useMaking.setState({ id: null, done: 0, left: 0 }); void native?.awake({ on: false }) }
+  if (made) countToday()
   if (made && !stop) toast(made === 1 ? 'Your clip is saved.' : `${made} clips are saved.`)
 }
 export const stopMaking = () => { stop = true }

@@ -32,6 +32,7 @@ export async function deleteAccount() {
     const { data } = await supa().from(b).select('id' + (b === 'entries' ? ', challenge' : '')).eq(b === 'entries' ? 'person' : 'creator', who.id)
     const names = ((data ?? []) as unknown as { id: string; challenge?: number }[]).flatMap(x => ['mp4', 'jpg'].map(e => `${who.id}/${b === 'entries' ? x.challenge : x.id}.${e}`)); if (names.length) await supa().storage.from(b).remove(names)
   }
+  const { data: clips } = await supa().rpc('old_battle_files', { everything: true }); if (clips?.length) await supa().storage.from('battles').remove(clips as string[])
   const { error } = await supa().rpc('delete_me'); if (error) throw plain(error)
   await signOut()
 }

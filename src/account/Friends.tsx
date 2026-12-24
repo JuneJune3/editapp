@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Ellipsis, Phone, Search, Send, UserPlus, Users } from 'lucide-react'
+import { ArrowLeft, Ellipsis, Phone, Search, Send, Swords, UserPlus, Users } from 'lucide-react'
 import { callFriend, useCall } from '../cloud/call'
 import { Face } from '../cloud/Cloud'
 import { doors } from '../cloud/links'
 import { addFriend, answerFriend, blocked, blockPerson, dropFriend, isOn, joinCode, openTalk, pal, refreshPals, report, sendDm, unsend, usePals, watching, type Dm, type Pal } from '../cloud/friends'
+import { openBattles } from '../community/Challenge'
 import { useNet } from '../cloud/net'
 import { joinByCode } from '../cloud/room'
 import { me } from '../cloud/supa'
@@ -45,7 +46,7 @@ function Talk({ id }: { id: string }) {
   let prev = ''
   return <section className="fr-talk">
     <header><button className="x back" aria-label="Back to friends" onClick={() => void openTalk(null)}><ArrowLeft size={19} /></button><Face id={p.id} name={p.name} size={32} on={isOn(p)} /><div><b>{p.name}{p.supporter && <Fan />}</b><span>{lastSeen(p) || '@' + p.username}</span></div>
-      <button className="x call" aria-label={`Call ${p.name}`} title="Voice call" disabled={!on || call.state !== 'idle'} onClick={() => void callFriend({ id: p.id, name: p.name })}><Phone size={17} /></button><button className="x" aria-label="More" onClick={more}><Ellipsis size={18} /></button></header>
+      <button className="x" aria-label={`Clip battle with ${p.name}`} title="Clip battle" disabled={!on || p.status !== 'friends'} onClick={() => { closeAccount(); openBattles(p.id) }}><Swords size={17} /></button><button className="x call" aria-label={`Call ${p.name}`} title="Voice call" disabled={!on || call.state !== 'idle'} onClick={() => void callFriend({ id: p.id, name: p.name })}><Phone size={17} /></button><button className="x" aria-label="More" onClick={more}><Ellipsis size={18} /></button></header>
     <div className="fr-msgs" ref={box}>{!msgs ? <p className="c-note">Loading…</p> : !msgs.length ? <p className="c-note">This is the start of your conversation with {p.name}.</p> : msgs.map(m => { const d = day(m.at), head = d !== prev; prev = d; return <div key={m.id}>{head && <h5>{d}</h5>}<Bubble m={m} id={id} /></div> })}</div>
     <form onSubmit={e => { e.preventDefault(); void send() }}><input className="c-in" value={text} maxLength={2000} disabled={!on} placeholder={on ? 'Message' : 'You’re offline'} aria-label={`Message ${p.name}`} onChange={e => setText(e.target.value)} /><button className="x" aria-label="Send" disabled={!text.trim() || !on}><Send size={17} /></button></form>
   </section>

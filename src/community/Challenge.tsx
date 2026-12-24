@@ -9,10 +9,14 @@ import { useAcc } from '../cloud/supa'
 import { cx, popup } from '../ui/bits'
 import { fail, get, toast, useS } from '../ui/store'
 import { challenge, ends, enter, entries, leaveChallenge, LONGEST, PRIZES, vote, winners, type Entry, type Theme } from './api'
+import { Battles, TopList } from './Battles'
 import './community.css'
 
-const ui = create<{ open: boolean }>(() => ({ open: false }))
-export const openChallenge = () => ui.setState({ open: true })
+type Tab = 'week' | 'battles' | 'top'
+const ui = create<{ open: boolean; tab: Tab; friend: string }>(() => ({ open: false, tab: 'week', friend: '' }))
+export const openChallenge = () => ui.setState({ open: true, tab: 'week', friend: '' })
+/** Straight to the battles, with a friend already picked if there is one. */
+export const openBattles = (friend = '') => ui.setState({ open: true, tab: 'battles', friend })
 const shut = () => ui.setState({ open: false })
 const left = (ms: number) => ms <= 0 ? 'ending now' : ms > 48 * 36e5 ? `${Math.ceil(ms / 864e5)} days left` : ms > 2 * 36e5 ? `${Math.round(ms / 36e5)} hours left` : `${Math.max(1, Math.round(ms / 6e4))} minutes left`
 
@@ -42,7 +46,7 @@ function Page() {
   const like = async (e: Entry) => { if (!who) return openSignIn(); try { const r = await vote(e.id); setList(l => l!.map(x => x.id === e.id ? { ...x, votes: r.votes } : x)); setVotes(v => r.mine ? [...v, e.id] : v.filter(x => x !== e.id)) } catch (x) { fail(x) } }
   const more = (ev: React.MouseEvent, e: Entry) => popup([{ label: 'Report this video', run: () => { if (!who) return openSignIn(); void report('entry', e.id, 'Reported from the challenge').then(() => toast('Thanks. It’ll be looked at.')).catch(fail) } }], ev.clientX, ev.clientY)
   const card = (e: Entry) => <li key={e.id}><Clip e={e} /><div><Face id={e.person} name={e.person_name} size={24} /><span><b>{e.title || 'Untitled'}</b><small>{e.person_name}</small></span>{e.person !== who?.id && <button className="x" aria-label="More" onClick={ev => more(ev, e)}><Ellipsis size={16} /></button>}<button className={cx('ch-like', votes.includes(e.id) && 'on')} disabled={e.person === who?.id || e.challenge !== t?.id} aria-pressed={votes.includes(e.id)} aria-label={`${votes.includes(e.id) ? 'Take back your vote' : 'Vote'}, ${e.votes} so far`} onClick={() => void like(e)}><Heart size={16} fill={votes.includes(e.id) ? 'currentColor' : 'none'} />{e.votes}</button></div></li>
-  return <Sheet title="Weekly challenge" onClose={shut} wide>
+  return <>
     {err ? <p className="ai-err">{on ? err : 'You’re offline. The challenge needs a connection.'} <button className="c-link" onClick={() => void load()}>Try again</button></p> : !t ? <div className="ai-prog"><div className="ai-spin" /></div> : <>
       <section className="ch-top"><Trophy size={26} /><div><h3>{t.title}</h3><p>{t.about}</p><span><Clock size={13} />{left(ends(t) - Date.now())}</span></div><ol>{PRIZES.map((n, i) => <li key={n}><b>{['1st', '2nd', '3rd'][i]}</b>{n} credits</li>)}</ol></section>
       {!who ? <p className="ch-tip"><button className="c-b pri" onClick={openSignIn}>Sign in to enter or vote</button></p>
@@ -51,6 +55,10 @@ function Page() {
       {!list ? <div className="ai-prog"><div className="ai-spin" /></div> : live.length ? <ul className="ch-list">{live.map(card)}</ul> : <p className="ch-tip">Nobody has entered yet. The first one always gets noticed.</p>}
       {!!last?.list.length && <><h3 className="c-h">Last week’s winners <span>{last.theme.title}</span></h3><ul className="ch-list">{last.list.map(card)}</ul></>}
     </>}
-  </Sheet>
+  </>
 }
-export const Challenge = () => ui(s => s.open) ? <Page /> : null
+const TABS: [Tab, string][] = [['week', 'This week'], ['battles', 'Battles'], ['top', 'Top creators']]
+export function Challenge() {
+  const { open, tab, friend } = ui(); if (!open) return null
+  return <Sheet title="Challenges" onClose={shut} wide><div className="tp-tabs" role="tablist" aria-label="Challenges">{TABS.map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} className={cx(tab === k && 'on')} onClick={() => ui.setState({ tab: k, friend: '' })}>{n}</button>)}</div>{tab === 'week' ? <Page /> : tab === 'battles' ? <Battles friend={friend} /> : <TopList leave={shut} />}</Sheet>
+}

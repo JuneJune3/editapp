@@ -1,3 +1,4 @@
+import { oneMore } from './streak'
 import { create } from 'zustand'
 import { applyPatches, enablePatches, produce, setAutoFreeze, type Patch } from 'immer'
 import type { Comp, Effect, Ease, Key, Layer, Mask, MatteMode, Project, Prop, PropRef, Val } from '../core/types'
@@ -74,7 +75,7 @@ export function edit(label: string, fn: (p: Project) => void, merge = '') {
   const next = produce(s.project, step)
   if (next === s.project) return
   const now = performance.now(), join = merge && merge === mergeKey && (now - mergeAt < 900 || document.body.classList.contains('dragging')) && s.past.length
-  mergeKey = merge; mergeAt = now
+  mergeKey = merge; mergeAt = now; if (!join) oneMore()
   set({ project: next, past: join ? s.past : [...s.past.slice(-199), { p: s.project, label }], future: [] })
   sendEdit?.(diff(s.project, next), s.project)
 }

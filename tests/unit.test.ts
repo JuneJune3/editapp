@@ -337,3 +337,11 @@ describe('answers from the AI', () => {
     expect(ASK.moments.read({ moments: [{ t: '3', emoji: '🔥', zoom: 1 }, { t: 'x' }] })).toEqual([{ t: 3, emoji: '🔥', zoom: true }]); expect(ASK.hook.read({ hooks: ['  a  b ', '', 3] })).toEqual(['a b', '3'])
   })
 })
+
+import { add, run, week } from '../src/ui/days'
+describe('streaks', () => {
+  const at = (d: string) => new Date(d + 'T21:30')
+  it('count days in a row, and wait for today', () => { const d = ['2026-12-20', '2026-12-22', '2026-12-23', '2026-12-24']; expect(run(d, at('2026-12-24'))).toBe(3); expect(run(d, at('2026-12-25'))).toBe(3); expect(run(d, at('2026-12-26'))).toBe(0); expect(run([], at('2026-12-26'))).toBe(0) })
+  it('a day counts once, and the best is kept', () => { let s = { days: [] as string[], best: 0 }; for (const d of ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-01', '2026-11-02', '2026-11-09']) s = add(s, at(d)); expect(s.days).toHaveLength(5); expect(s.best).toBe(4); expect(run(s.days, at('2026-11-09'))).toBe(1) })
+  it('the week starts on Monday', () => { const w = week(['2026-12-21', '2026-12-24'], at('2026-12-24')); expect(w.map(d => d.key)).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']); expect(w.map(d => d.on)).toEqual([true, false, false, true, false, false, false]); expect(w[3].today).toBe(true); expect(w[4].later).toBe(true) })
+})

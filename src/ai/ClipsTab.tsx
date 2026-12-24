@@ -6,6 +6,7 @@ import { Sheet } from '../cloud/Cloud'
 import { useNet } from '../cloud/net'
 import { me } from '../cloud/supa'
 import { cx } from '../ui/bits'
+import { StreakChip } from '../ui/StreakChip'
 import { flush, openLib } from '../ui/library'
 import { download, getData, setData } from '../ui/platform'
 import { fail, get, openComp, set, toast } from '../ui/store'
@@ -34,7 +35,7 @@ const state = (c: Clip) => c.posted ? c.posted === 'youtube' && c.at && !late({ 
 /** The two tabs above the lists on both home screens. */
 export function HomeTabs({ projects }: { projects: number }) {
   const at = useHomeTab(), n = useClips(s => s.clips.length)
-  return <div className="hm-tabs" role="tablist" aria-label="Your work">{([['projects', 'Projects', projects], ['clips', 'Clips', n]] as const).map(([k, t, c]) => <button key={k} role="tab" aria-selected={at === k} onClick={() => ui.setState({ home: k })}>{t}{c > 0 && <em>{c}</em>}</button>)}</div>
+  return <div className="hm-tabs" role="tablist" aria-label="Your work">{([['projects', 'Projects', projects], ['clips', 'Clips', n]] as const).map(([k, t, c]) => <button key={k} role="tab" aria-selected={at === k} onClick={() => ui.setState({ home: k })}>{t}{c > 0 && <em>{c}</em>}</button>)}<StreakChip /></div>
 }
 
 // ---- when they post ------------------------------------------------------------------------------------
