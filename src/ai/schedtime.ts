@@ -1,37 +1,35 @@
-/** Pure scheduling helpers — no browser or platform imports, so they're unit-testable. */
-export type Cadence = 'day' | 'day2' | 'days2' | 'days3'
-export const CADENCE: [Cadence, string][] = [['day', 'One a day'], ['day2', 'Two a day'], ['days2', 'Every 2 days'], ['days3', 'Every 3 days']]
+/** When posts go out. No browser or platform imports, so it can be tested on its own. Times are local, as YYYY-MM-DDTHH:mm. */
+const p2 = (n: number) => String(n).padStart(2, '0')
+/** Local time for a datetime-local input, without the shift toISOString adds. */
+export function local(d: Date): string { return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}` }
 
-/** Local time as YYYY-MM-DDTHH:mm for a datetime-local input, without the shift toISOString adds. */
-export function local(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+export type Unit = 'h' | 'd'
+/** Tomorrow at six in the evening: when most people are looking. */
+export function firstGuess(now = new Date()): string { const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return local(d) }
+
+/** The first one at `start`, then one every so many hours or days. Days keep the same time on the clock, also when the clocks change. */
+export function apart(count: number, start: string, every: number, unit: Unit): string[] {
+  const first = new Date(start), step = Math.max(1, Math.round(every) || 1)
+  return Array.from({ length: count }, (_, i) => { const d = new Date(first); if (unit === 'h') d.setTime(first.getTime() + i * step * 36e5); else d.setDate(d.getDate() + i * step); return local(d) })
 }
 
-/** Spread N posts starting from a day and hour, at the chosen cadence. Returns local ISO strings. */
-export function spread(count: number, startDay: 'today' | 'tomorrow', hour: number, cadence: Cadence): string[] {
-  const base = new Date()
-  base.setHours(hour, 0, 0, 0)
-  if (startDay === 'tomorrow') base.setDate(base.getDate() + 1)
-  if (base.getTime() < Date.now()) base.setDate(base.getDate() + 1)
-  const out: string[] = []
-  const perDay = cadence === 'day2' ? 2 : 1
-  const dayStep = cadence === 'days2' ? 2 : cadence === 'days3' ? 3 : 1
-  const d = new Date(base)
-  let slot = 0
-  for (let i = 0; i < count; i++) {
-    const t = new Date(d)
-    if (perDay === 2 && slot === 1) t.setHours(hour + 6)
-    out.push(local(t))
-    slot++
-    if (slot >= perDay) { slot = 0; d.setDate(d.getDate() + dayStep) }
+/** The next free moments at the chosen times on the chosen weekdays (0 is Sunday). Moments that are `taken` or already gone are skipped. */
+export function slots(count: number, days: number[], times: string[], taken: string[] = [], from = new Date()): string[] {
+  const at = [...new Set(times)].filter(t => /^\d\d:\d\d$/.test(t)).sort(), used = new Set(taken), out: string[] = []
+  if (!at.length || !days.length) return out
+  const d = new Date(from); d.setHours(12, 0, 0, 0)
+  for (let i = 0; i < 3660 && out.length < count; i++, d.setDate(d.getDate() + 1)) {
+    if (!days.includes(d.getDay())) continue
+    for (const t of at) { const s = `${local(d).slice(0, 10)}T${t}`; if (out.length < count && !used.has(s) && new Date(s) > from) out.push(s) }
   }
   return out
 }
 
-export function whenLabel(iso: string): string {
-  const d = new Date(iso), now = Date.now()
-  const day = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-  const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-  return `${day}, ${time}${d.getTime() < now ? ' · past' : ''}`
+export function whenLabel(at: string): string {
+  const d = new Date(at)
+  return `${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+}
+export const dayLabel = (at: string, now = new Date()) => {
+  const d = new Date(at), t = new Date(now); if (d.toDateString() === t.toDateString()) return 'Today'
+  t.setDate(t.getDate() + 1); return d.toDateString() === t.toDateString() ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 }

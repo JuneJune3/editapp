@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { ArrowLeft, BadgeCheck, ChevronRight, CircleUser, Eye, EyeOff, Gift, Inbox, KeyRound, LogOut, Settings as Gear, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react'
 import { refreshCredits, useCredits } from '../ai/builtin'
+import { loadSwitches } from '../ai/youtube'
 import { CopyBtn, Face, openSignIn, shareLink } from '../cloud/Cloud'
 import { unread, usePals } from '../cloud/friends'
 import { SITE } from '../cloud/linkparse'
@@ -11,11 +12,12 @@ import { justProved, MIN_PASSWORD, setPassword, signOut, useAcc } from '../cloud
 import { openChallenge } from '../community/Challenge'
 import { openInbox } from '../community/Inbox'
 import { openTemplates } from '../templates/Templates'
-import { cx } from '../ui/bits'
+import { cx, Fan } from '../ui/bits'
 import { fail, toast } from '../ui/store'
 import { Friends } from './Friends'
 import { deleteAccount, loadProfile, saveProfile, useProfile, type Profile } from './profile'
 import { getPlus, loadPlus, money, stopPlus, usePlus } from './plus'
+import { SupportCard } from './Support'
 import { change, useSettings } from './settings'
 import { SettingsPage } from './SettingsPage'
 import './account.css'
@@ -56,26 +58,26 @@ function Password({ p, done }: { p: Profile; done: () => void }) {
 
 /** Only there when Plus is for sale, or you already have it. */
 function Plus() {
-  const { offer, plan } = usePlus(), [busy, setBusy] = useState(false), [sure, setSure] = useState(false)
+  const { offer, plan, tips } = usePlus(), given = useProfile(s => s.p?.tipped ?? 0), less = tips && given >= tips.off_from ? tips.off : 0, [busy, setBusy] = useState(false), [sure, setSure] = useState(false)
   const has = plan?.status === 'active' || plan?.status === 'late' || !!plan?.gift; if (!offer || (!offer.sale && !has)) return null
   const act = (f: () => Promise<unknown>, say = '') => async () => { setBusy(true); try { await f(); setSure(false); if (say) toast(say) } catch (e) { fail(e) } finally { setBusy(false) } }
   const day = plan?.until ? new Date(plan.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : ''
-  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{plan?.status === 'active' || plan?.gift ? <b>On</b> : !has && <b>{money(offer.cents)}<small> a month</small></b>}</header>
-    {plan?.status === 'late' ? <><p>Your last payment didn’t go through, so Plus is paused. Add a card that works and it comes back on.</p><div className="ac-btns"><button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button><button className="c-b pri" disabled={busy} onClick={act(getPlus)}>Update card</button></div></>
+  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{plan?.status === 'active' || plan?.gift ? <b>On</b> : !has && <b>{less > 0 && <s>{money(offer.cents)}</s>}{money(Math.round(offer.cents * (1 - less / 100)))}<small> a month</small></b>}</header>
+    {plan?.status === 'late' ? <><p>Your last payment didn’t go through, so Plus is paused. Add a card that works and it comes back on.</p><div className="ac-btns"><button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button><button className="c-b pri" disabled={busy} onClick={act(() => getPlus())}>Update card</button></div></>
       : plan?.status === 'active' ? <><p>{plan.ending ? `Cancelled. You keep ${offer.credits} AI credits a day until ${day}.` : `${offer.credits} AI credits every day. Renews on ${day}.`}</p><div className="ac-btns">{plan.ending ? <button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(false), 'Plus stays on.')}>Keep Plus</button> : !sure && <button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button>}</div></>
       : plan?.gift ? <p>{offer.credits} AI credits every day, for free. It doesn’t run out and there’s nothing to pay.</p>
-      : <><p>{offer.credits} AI credits every day instead of 30. It also helps keep EditApp free. Everything else stays free for everyone.</p><div className="ac-btns"><small>Cancel any time.</small><button className="c-b pri" disabled={busy} onClick={act(getPlus)}>{busy ? 'Opening…' : 'Get Plus'}</button></div></>}
+      : <><p>{offer.credits} AI credits every day instead of 30. It also helps keep EditApp free. Everything else stays free for everyone.{less > 0 && ` Your supporter discount takes ${less}% off, every month.`}</p><div className="ac-btns"><small>Cancel any time.</small><button className="c-b pri" disabled={busy} onClick={act(() => getPlus())}>{busy ? 'Opening…' : 'Get Plus'}</button></div></>}
     {sure && has && <div className="ac-sure"><p>{plan?.status === 'late' ? 'Cancel Plus? You won’t be charged again.' : `Cancel Plus? You won’t be charged again, and you keep it until ${day}.`}</p><div className="ac-btns"><button className="c-b" onClick={() => setSure(false)}>Go back</button><button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(true), 'Plus is cancelled.')}>Cancel Plus</button></div></div>}
   </section>
 }
 
 function Me() {
   const who = useAcc(s => s.me), { p, admin } = useProfile(), credits = useCredits(s => s.c), ending = useSettings(s => s.ending), [edit, setEdit] = useState(false), [bye, setBye] = useState(false), [busy, setBusy] = useState(false), pw = useAccount(s => s.pw), setPw = (v: boolean) => useAccount.setState({ pw: v })
-  useEffect(() => { if (who) { void loadProfile().catch(() => {}); void refreshCredits().catch(() => {}); void loadPlus().catch(() => {}) } }, [who?.id])
+  useEffect(() => { if (who) { void loadProfile().catch(() => {}); void refreshCredits().catch(() => {}); void loadPlus().catch(() => {}); void loadSwitches().catch(() => {}) } }, [who?.id])
   if (!who) return <div className="ac-out"><CircleUser size={40} /><h3>You're not signed in</h3><p>Everything on this device works without an account. Sign in to edit with friends, call and text them, use templates and free AI credits, and open your projects anywhere.</p><button className="c-b pri" onClick={openSignIn}>Sign in</button></div>
   const invite = p ? `${SITE}/hi/${p.invite}` : ''
   return <>
-    <section className="ac-who"><Face id={who.id} name={p?.name ?? who.name} size={64} /><div><h3>{p?.name ?? who.name}</h3><span>{p ? '@' + p.username : ' '}</span>{p?.bio && <p>{p.bio}</p>}</div>{!edit && p && <button className="c-b" onClick={() => setEdit(true)}>Edit</button>}</section>
+    <section className="ac-who"><Face id={who.id} name={p?.name ?? who.name} size={64} /><div><h3>{p?.name ?? who.name}{p?.supporter && <Fan s={16} />}</h3><span>{p ? '@' + p.username : ' '}</span>{p?.bio && <p>{p.bio}</p>}</div>{!edit && p && <button className="c-b" onClick={() => setEdit(true)}>Edit</button>}</section>
     {edit && p && <EditProfile p={p} done={() => setEdit(false)} />}
     <section className="ac-card"><header><Sparkles size={17} /><h4>AI credits</h4><b>{credits ? credits.daily + credits.earned : '–'}</b></header>
       {credits && <p>{credits.daily} of today's {credits.per_day}, and {credits.earned} earned. Earned credits never run out.</p>}
@@ -86,6 +88,7 @@ function Me() {
         <li><Gift size={15} /><label><input type="checkbox" checked={ending} onChange={e => change({ ending: e.target.checked })} />Add the “Made with EditApp” ending</label><em>+3 a day</em></li>
       </ul></section>
     <Plus />
+    <SupportCard />
     {p && <section className="ac-card"><header><Users size={17} /><h4>Invite friends</h4></header>
       <p>You and a new friend both get 20 credits when they sign up with your link.{p.joined > 0 ? ` ${p.joined} ${p.joined === 1 ? 'person has' : 'people have'} joined with it.` : ''}</p>
       <div className="ac-link"><code>{invite.replace('https://', '')}</code><CopyBtn text={invite} label="Copy" /><button className="c-b pri" onClick={() => void shareLink('Edit videos with me on EditApp', invite)}>Share</button></div></section>}

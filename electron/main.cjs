@@ -3,7 +3,7 @@ const { app, BrowserWindow, dialog, ipcMain, protocol, net, session, shell } = r
 const path = require('path'), fs = require('fs'), fsp = fs.promises, { pathToFileURL } = require('url')
 
 const ROOT = path.join(__dirname, '..', 'dist'), REPO = 'https://github.com/JuneJune3/editapp'
-const LINKS = { repo: REPO, releases: REPO + '/releases/latest' }
+const LINKS = { repo: REPO, releases: REPO + '/releases/latest', youtube: 'https://www.youtube.com/upload', tiktok: 'https://www.tiktok.com/tiktokstudio/upload', instagram: 'https://www.instagram.com/' }
 const AUTH = ['https://dkvcuzqrjramglugridj.supabase.co/auth/v1/authorize?', 'https://accounts.google.com/o/oauth2/v2/auth?'], SCHEME = 'editapp'
 const MEDIA = ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'ts', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'svg', 'mp3', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'flac']
 const isMedia = p => typeof p === 'string' && MEDIA.includes(path.extname(p).slice(1).toLowerCase())

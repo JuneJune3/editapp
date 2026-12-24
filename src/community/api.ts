@@ -46,7 +46,7 @@ export async function enter(t: Theme, p: Project, compId: string, title: string,
 export async function leaveChallenge(e: Entry) { const { error } = await supa().from('entries').delete().eq('id', e.id); err(error); await supa().storage.from('entries').remove([`${e.person}/${e.challenge}.mp4`, `${e.person}/${e.challenge}.jpg`]).catch(() => {}) }
 
 // ---- creators -------------------------------------------------------------------------------------
-export interface CreatorPage { person: string; name: string; username: string; about: string; links: string; since: string; uses: number; templates: Template[] }
+export interface CreatorPage { person: string; name: string; username: string; about: string; links: string; since: string; uses: number; supporter?: boolean; templates: Template[] }
 export async function creatorPage(handle: string): Promise<CreatorPage | null> { const { data, error } = await supa().rpc('creator_page', { handle }); err(error); return data as CreatorPage | null }
 
 // ---- the app owner's list of things to look at ------------------------------------------------------

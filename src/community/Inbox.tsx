@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { BadgeCheck, Check, EyeOff, Flag, Trophy } from 'lucide-react'
 import { Sheet } from '../cloud/Cloud'
-import { money, shop, type Shop } from '../account/plus'
+import { fans, hideFan, money, shop, tipsSeen, type Fan, type Shop } from '../account/plus'
 import { review } from '../templates/api'
 import { cx } from '../ui/bits'
 import { fail, toast } from '../ui/store'
@@ -13,21 +13,26 @@ import './community.css'
 const ui = create<{ open: boolean }>(() => ({ open: false }))
 export const openInbox = () => ui.setState({ open: true })
 
-/** Turning EditApp Plus on. The secret key never comes near the app: it goes into Cloudflare. */
+/** Turning EditApp Plus and tips on. The secret key never comes near the app: it goes into Cloudflare. */
 function Money() {
-  const [s, setS] = useState<Shop | null>(null), [err, setErr] = useState(''), [pk, setPk] = useState(''), [price, setPrice] = useState('5.50'), [credits, setCredits] = useState('100'), [busy, setBusy] = useState(false)
+  const [s, setS] = useState<Shop | null>(null), [err, setErr] = useState(''), [pk, setPk] = useState(''), [price, setPrice] = useState('5.50'), [credits, setCredits] = useState('100'), [busy, setBusy] = useState(false), [seen, setSeen] = useState<{ people: number; cents: number } | null>(null), [names, setNames] = useState<Fan[]>([])
   const show = (x: Shop) => { setS(x); if (x.pk) setPk(x.pk); if (x.cents) setPrice((x.cents / 100).toFixed(2)); if (x.credits > 30) setCredits(String(x.credits)) }
-  useEffect(() => { shop().then(show, e => setErr((e as Error).message)) }, [])
-  const save = async (on: boolean) => { setBusy(true); setErr(''); try { show(await shop(on ? { on, pk: pk.trim(), cents: Math.round(Number(price) * 100), credits: Number(credits) } : { on })); toast(on ? 'Plus is for sale.' : 'Plus isn’t for sale any more. People who have it keep it.') } catch (e) { setErr((e as Error).message) } finally { setBusy(false) } }
+  const look = () => { void tipsSeen().then(setSeen); void fans().then(setNames).catch(() => {}) }
+  useEffect(() => { shop().then(show, e => setErr((e as Error).message)); look() }, [])
+  const save = async (v: Parameters<typeof shop>[0], say: string) => { setBusy(true); setErr(''); try { show(await shop(v)); toast(say) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) } }
   if (!s) return err ? <p className="ac-err" role="alert">{err}</p> : <div className="ai-prog"><div className="ai-spin" /></div>
-  return <div className="ch-enter">
-    <p className="c-note">{s.on ? `EditApp Plus is for sale for ${money(s.cents)} a month.${s.live ? '' : ' This is a test: no real money moves.'}` : 'EditApp Plus isn’t for sale. Nobody sees it until you turn it on here.'}</p>
-    {!s.key ? <p className="c-note">First, put your Stripe secret key into Cloudflare: open the <b>editapp-ai</b> worker, then Settings, then Variables and Secrets, and add a secret named <b>STRIPE_KEY</b>. Never paste that key here.</p> : <>
+  const test = s.live ? '' : ' This is a test: no real money moves.'
+  return <div className="ch-enter ch-pay">
+    {!s.key ? <p className="c-note">Plus and tips are off, and nobody sees them. To start, put your Stripe secret key into Cloudflare: open the <b>editapp-ai</b> worker, then Settings, then Variables and Secrets, and add a secret named <b>STRIPE_KEY</b>. Never paste that key here.</p> : <>
       {s.ready === false && <p className="ac-err">Stripe can’t take payments for you yet. Finish the steps in your Stripe dashboard first.</p>}
       <label className="ch-f">Publishable key<input className="c-in" value={pk} placeholder="pk_live_…" spellCheck={false} autoComplete="off" onChange={e => setPk(e.target.value)} /></label>
-      <div className="ch-two"><label className="ch-f">Price a month, in dollars<input className="c-in" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} /></label><label className="ch-f">AI credits a day<input className="c-in" inputMode="numeric" value={credits} onChange={e => setCredits(e.target.value)} /></label></div>
       {err && <p className="ac-err" role="alert">{err}</p>}
-      <div className="ac-btns">{s.on && <button className="c-b" disabled={busy} onClick={() => void save(false)}>Stop selling</button>}<button className="c-b pri" disabled={busy || !pk.trim()} onClick={() => void save(true)}>{busy ? 'Saving…' : s.on ? 'Save' : 'Start selling'}</button></div></>}
+      <section className="pay-plus"><h4>EditApp Plus</h4><p className="c-note">{s.on ? `For sale for ${money(s.cents)} a month.${test}` : 'Not for sale. Nobody sees it until you turn it on here.'}</p>
+        <div className="ch-two"><label className="ch-f">Price a month, in dollars<input className="c-in" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} /></label><label className="ch-f">AI credits a day<input className="c-in" inputMode="numeric" value={credits} onChange={e => setCredits(e.target.value)} /></label></div>
+        <div className="ac-btns">{s.on && <button className="c-b" disabled={busy} onClick={() => void save({ on: false }, 'Plus isn’t for sale any more. People who have it keep it.')}>Stop selling</button>}<button className="c-b pri" disabled={busy || !pk.trim()} onClick={() => void save({ on: true, pk: pk.trim(), cents: Math.round(Number(price) * 100), credits: Number(credits) }, 'Plus is for sale.')}>{busy ? 'Saving…' : s.on ? 'Save' : 'Start selling'}</button></div></section>
+      <section className="pay-tips"><h4>Tips</h4><p className="c-note">{s.tips ? `On.${test} ` : 'Off. Nobody sees them until you turn them on here. '}{seen && seen.people > 0 && `${seen.people} ${seen.people === 1 ? 'person has' : 'people have'} given ${money(seen.cents)}.`}</p>
+        <div className="ac-btns">{s.tips ? <button className="c-b" disabled={busy} onClick={() => void save({ tips: false }, 'Tips are off. Supporters keep their thank-yous.')}>Turn tips off</button> : <button className="c-b pri" disabled={busy || !pk.trim()} onClick={() => void save({ tips: true, pk: pk.trim() }, 'Tips are on.')}>Turn tips on</button>}</div>
+        {names.length > 0 && <ul className="pay-fans">{names.map(n => <li key={n.id}><span>{n.name}</span><button className="c-link" onClick={() => void hideFan(n.id).then(look).then(() => toast('That name is off the thank-you list.')).catch(fail)}>Take off the list</button></li>)}</ul>}</section></>}
   </div>
 }
 
@@ -38,7 +43,7 @@ function Page() {
   const act = (f: () => Promise<unknown>, say: string) => async () => { try { await f(); toast(say); void load() } catch (e) { fail(e) } }
   const n = { entries: box?.entries.length ?? 0, creators: box?.creators.length ?? 0, reports: box?.reports.length ?? 0, theme: 0, money: 0 }
   return <Sheet title="Things to review" onClose={() => ui.setState({ open: false })} wide>
-    <div className="tp-tabs" role="tablist">{([['entries', 'Challenge videos'], ['creators', 'Creators'], ['reports', 'Reports'], ['theme', 'Next theme'], ['money', 'Plus']] as const).map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={cx(tab === k && 'on')} onClick={() => setTab(k)}>{t}{n[k] > 0 && ` (${n[k]})`}</button>)}</div>
+    <div className="tp-tabs" role="tablist">{([['entries', 'Challenge videos'], ['creators', 'Creators'], ['reports', 'Reports'], ['theme', 'Next theme'], ['money', 'Payments']] as const).map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={cx(tab === k && 'on')} onClick={() => setTab(k)}>{t}{n[k] > 0 && ` (${n[k]})`}</button>)}</div>
     {!box ? <div className="ai-prog"><div className="ai-spin" /></div>
       : tab === 'entries' ? box.entries.length ? <ul className="ch-list">{box.entries.map(e => <li key={e.id}><div className="ch-clip" style={{ aspectRatio: `${e.w || 9} / ${e.h || 16}` }}><video src={e.video} poster={e.thumb ?? undefined} controls playsInline preload="none" /></div><div><span><b>{e.title || 'Untitled'}</b><small>{e.person_name}</small></span></div><div className="ac-btns"><button className="c-b" onClick={act(() => reviewEntry(e.id, false), 'Kept out.')}><EyeOff size={15} />No</button><button className="c-b pri" onClick={act(() => reviewEntry(e.id, true), 'It’s in the challenge now.')}><Check size={15} />Show it</button></div></li>)}</ul> : <p className="ch-tip"><Trophy size={20} />No videos waiting. Nobody can see a new entry until you say yes here.</p>
       : tab === 'creators' ? box.creators.length ? <ul className="tp-apps">{box.creators.map(c => <li key={c.person}><b>{c.name}</b><p>{c.about}</p>{c.links && <small>{c.links}</small>}<div><button className="c-b" onClick={act(() => review(c.person, false), 'Turned down.')}>Turn down</button><button className="c-b pri" onClick={act(() => review(c.person, true), 'Approved.')}><Check size={15} />Approve</button></div></li>)}</ul> : <p className="ch-tip"><BadgeCheck size={20} />Nobody is waiting to become a creator.</p>

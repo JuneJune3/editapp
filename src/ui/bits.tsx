@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, ChevronRight, Heart } from 'lucide-react'
 import { endMerge } from './store'
 
+/** The heart next to someone who supports EditApp. */
+export const Fan = ({ s = 13 }: { s?: number }) => <i className="fan" role="img" aria-label="Supports EditApp" title="Supports EditApp"><Heart size={s} fill="currentColor" /></i>
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(' ')
 /** Pointer drag that reports total movement and always cleans up. */
 export function drag(e: { clientX: number; clientY: number; pointerId?: number; preventDefault(): void; button?: number }, move: (dx: number, dy: number, ev: PointerEvent) => void, end?: (moved: boolean) => void, cursor?: string) {

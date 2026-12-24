@@ -48,7 +48,7 @@
 /* Choosing which AI does the work */
 .ai-choose{display:grid;gap:8px}
 .ai-choose button{text-align:left;padding:11px 12px;border-radius:11px;background:var(--p3);display:grid;gap:3px;border:1.5px solid transparent}
-.ai-choose button.on{border-color:var(--ac);background:#ff6b4514}
+.ai-choose button.on{border-color:var(--ac);background:var(--sel)}
 .ai-choose b{display:flex;align-items:center;gap:7px;font-weight:700}
 .ai-choose span{color:var(--mut);font-size:12px;line-height:1.4}
 .ai-credits{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px}
@@ -63,7 +63,7 @@
 .ai-card>svg{flex:none;color:var(--ac2)}
 .ai-card span{display:grid;gap:2px}
 .ai-card b{display:flex;align-items:center;gap:7px;font-weight:700}
-.ai-card b em{font-style:normal;font-size:10px;font-weight:800;color:var(--ac2);background:#ff6b4520;border-radius:5px;padding:1px 5px}
+.ai-card b em{font-style:normal;font-size:10px;font-weight:800;color:var(--ac2);background:var(--sel);border-radius:5px;padding:1px 5px}
 .ai-card small{color:var(--mut);font-size:12px;line-height:1.4}
 .ai-looks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .ai-looks button{display:grid;justify-items:center;gap:3px;padding:8px 2px 6px;border-radius:10px;background:#0d0f14;border:1.5px solid var(--ln2)}
@@ -72,7 +72,7 @@
 .ai-looks span{font-size:10.5px;color:var(--mut)}
 .ai-chips{display:flex;flex-wrap:wrap;gap:6px}
 .ai-chips button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:30px;padding:0 11px;border-radius:999px;background:var(--p3);color:var(--mut);font-size:12px}
-.ai-chips button.on{background:#ff6b4522;color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--ac)}
+.ai-chips button.on{background:var(--sel);color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--ac)}
 .ai-prog .pbar{height:6px;border-radius:3px;background:var(--p3);overflow:hidden}.ai-prog .pbar i{display:block;height:100%;background:var(--ac)}
 .ai-link{border-top:1px solid var(--ln2);padding-top:10px;margin-top:2px}
 .ai-link label{display:flex;align-items:center;gap:6px}

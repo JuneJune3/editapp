@@ -7,6 +7,7 @@ import { loadFont, usedFonts } from './persist'
 import { desktop, native, safeName } from './platform'
 import { preview } from './playback'
 import { plan } from './render'
+import { saveVideo } from './save'
 import { fail, get, toast } from './store'
 
 export interface Want { comp: string; height: number; fps: number; mbps: number; range: [number, number]; samples: number; tall?: boolean; ending?: boolean; tag?: string }
@@ -31,8 +32,7 @@ export function useExport(box = 220) {
       }, w ? { write: (b, p) => desktop!.write(w!.id, b, p), close: () => desktop!.close(w!.id, true), abort: () => desktop!.close(w!.id, false) } : undefined)
       const r = await job.current.done; if (!r.ok) return setSt(null)
       if (native && r.blob) {
-        const { id } = await native.save({ name, mime: 'video/mp4' }), S = 3 << 19
-        try { for (let i = 0; i < r.blob.size; i += S) { const b = new Uint8Array(await r.blob.slice(i, i + S).arrayBuffer()); let s = ''; for (let j = 0; j < b.length; j += 8192) s += String.fromCharCode(...b.subarray(j, j + 8192)); await native.write({ id, data: btoa(s) }) } setRes({ uri: (await native.finish({ id, ok: true })).uri, name }) } catch (e) { await native.finish({ id, ok: false }); throw e }
+        setRes({ uri: (await saveVideo(name, r.blob)).uri, name })
       } else setRes({ blob: r.blob, path: w?.path, name })
       if (o.ending) void thanks()
     } catch (e) { fail(e); setSt(null) } finally { job.current = null; void lock?.release?.(); void native?.awake({ on: false }) }

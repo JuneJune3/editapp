@@ -71,7 +71,8 @@ export function recover(r: { project: Project; path: string | null }) { loadProj
 export async function loadFont(family: string, weight = 700, italic = false) {
   try { await document.fonts.load(`${italic ? 'italic ' : ''}${weight} 40px "${family}"`); bumpFonts(); preview.invalidate() } catch { /* a system font: nothing to load */ }
 }
-export async function usedFonts() { for (const c of Object.values(get().project.comps)) for (const l of c.layers) if (l.text) await loadFont(l.text.font, l.text.weight, l.text.italic) }
+export const usedFonts = () => fontsOf(get().project)
+export async function fontsOf(p: Project) { for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.text) await loadFont(l.text.font, l.text.weight, l.text.italic) }
 export async function addFontFile() {
   for (const f of await pickFiles('.ttf,.otf,.woff,.woff2')) try {
     const data = await f.arrayBuffer(), name = f.name.replace(/\.[^.]+$/, ''), face = new FontFace(name, data)

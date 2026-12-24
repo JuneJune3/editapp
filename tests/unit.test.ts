@@ -81,26 +81,24 @@ describe('text presets', () => {
   })
 })
 
-import { spread, local, whenLabel } from '../src/ai/schedtime'
+import { apart, dayLabel, firstGuess, local, slots, whenLabel } from '../src/ai/schedtime'
 describe('posting schedule', () => {
-  it('spreads one a day at the chosen hour on consecutive days', () => {
-    const t = spread(4, 'tomorrow', 18, 'day')
-    expect(t).toHaveLength(4)
-    expect(t.every(s => /^\d{4}-\d\d-\d\dT18:00$/.test(s))).toBe(true)
-    const days = t.map(s => +s.slice(8, 10))
-    for (let i = 1; i < days.length; i++) { const diff = (new Date(t[i]).getTime() - new Date(t[i-1]).getTime()) / 864e5; expect(Math.round(diff)).toBe(1) }
+  it('puts the same gap between posts, in hours or days', () => {
+    expect(apart(3, '2026-12-30T22:00', 3, 'h')).toEqual(['2026-12-30T22:00', '2026-12-31T01:00', '2026-12-31T04:00'])
+    expect(apart(3, '2026-12-30T18:30', 2, 'd')).toEqual(['2026-12-30T18:30', '2027-01-01T18:30', '2027-01-03T18:30'])
+    expect(apart(2, '2026-12-30T18:30', 0, 'd')).toEqual(['2026-12-30T18:30', '2026-12-31T18:30'])   // a gap of nothing would post them all at once
   })
-  it('two a day gives two slots per calendar day', () => {
-    const t = spread(4, 'tomorrow', 9, 'day2')
-    expect(t).toHaveLength(4)
-    expect(t[0].slice(0,10)).toBe(t[1].slice(0,10))        // first two share a day
-    expect(t[2].slice(0,10)).toBe(t[3].slice(0,10))
-    expect(t[0].slice(0,10)).not.toBe(t[2].slice(0,10))     // next pair is a different day
+  it('fills days and times in order', () => {
+    // Thursday the 24th at 1 pm: noon has passed
+    expect(slots(5, [4, 5], ['18:00', '12:00'], [], new Date('2026-12-24T13:00'))).toEqual(['2026-12-24T18:00', '2026-12-25T12:00', '2026-12-25T18:00', '2026-12-31T12:00', '2026-12-31T18:00'])
   })
-  it('every 3 days steps the date by three', () => {
-    const t = spread(2, 'tomorrow', 12, 'days3')
-    const diff = (new Date(t[1]).getTime() - new Date(t[0]).getTime()) / 864e5
-    expect(Math.round(diff)).toBe(3)
+  it('skips moments that already have a post', () => {
+    expect(slots(2, [0, 1, 2, 3, 4, 5, 6], ['09:00'], ['2026-12-25T09:00'], new Date('2026-12-24T10:00'))).toEqual(['2026-12-26T09:00', '2026-12-27T09:00'])
+    expect(slots(3, [], ['09:00'])).toEqual([]); expect(slots(3, [1], [''])).toEqual([])
+  })
+  it('says days the way people do', () => {
+    const now = new Date('2026-12-24T13:00'); expect(dayLabel('2026-12-24T18:00', now)).toBe('Today'); expect(dayLabel('2026-12-25T09:00', now)).toBe('Tomorrow'); expect(dayLabel('2026-12-28T09:00', now)).toMatch(/28/)
+    expect(firstGuess(now)).toBe('2026-12-25T18:00')
   })
   it('local() has no timezone suffix and whenLabel renders', () => {
     expect(local(new Date('2026-12-25T09:30'))).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/)

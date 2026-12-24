@@ -15,19 +15,21 @@ import { closeAccount, openAccount } from './Account'
 import { getPack, packReady, dropPack, PACK_MB, usePack } from './packs'
 import { saveProfile, useProfile } from './profile'
 import { change, useSettings } from './settings'
+import { Colors, openSupport, useCanColor } from './Support'
 
 function Row({ name, hint, children, id }: { name: string; hint?: React.ReactNode; children: React.ReactNode; id?: string }) { return <div className="st-row" id={id}><div><b>{name}</b>{hint && <span>{hint}</span>}</div><div className="st-c">{children}</div></div> }
 const Sw = ({ on, name, go, off }: { on: boolean; name: string; go: (v: boolean) => void; off?: boolean }) => <button className={cx('m-sw', on && 'on')} role="switch" aria-checked={on} aria-label={name} disabled={off} onClick={() => go(!on)}><i /></button>
 const Seg = <T extends string | number>({ v, opts, go, name }: { v: T; opts: [T, string][]; go: (v: T) => void; name: string }) => <div className="m-seg" role="group" aria-label={name}>{opts.map(([k, n]) => <button key={k} aria-pressed={v === k} onClick={() => go(k)}>{n}</button>)}</div>
 
 export function SettingsPage() {
-  const s = useSettings(), who = useAcc(x => x.me), prof = useProfile(x => x.p), sync = useSync(), on = useNet(x => x.on), mode = useS(x => x.mode), q = useS(x => x.quality), blur = useS(x => x.blur), snap = useS(x => x.snap), off = useS(x => x.offline), pack = usePack(), upd = useUpdate()
+  const s = useSettings(), who = useAcc(x => x.me), prof = useProfile(x => x.p), sync = useSync(), on = useNet(x => x.on), mode = useS(x => x.mode), q = useS(x => x.quality), blur = useS(x => x.blur), snap = useS(x => x.snap), off = useS(x => x.offline), pack = usePack(), upd = useUpdate(), color = useCanColor()
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]), [used, setUsed] = useState<number | null>(null), [saved, setSaved] = useState(0), [bin, setBin] = useState(false), gone = who && s.sync ? sync.far.filter(f => f.gone_at) : [], [note, setNote] = useState(typeof Notification === 'undefined' ? 'none' : Notification.permission)
   useEffect(() => { void navigator.mediaDevices?.enumerateDevices?.().then(d => setMics(d.filter(x => x.kind === 'audioinput' && x.label))).catch(() => {}); if (!desktop) void navigator.storage?.estimate?.().then(e => setUsed(e.usage ?? null)).catch(() => {}); void packReady(); void savedTemplates().then(l => setSaved(l.length)) }, [])
   return <div className="st">
     <h3>Editing</h3>
     <Row name="Editor style" hint="Both open the same projects."><Seg name="Editor style" v={mode ?? 'mobile'} opts={[['mobile', 'Mobile'], ['pro', 'Pro']]} go={m => void setMode(m)} /></Row>
     <Row name="Preview quality" hint="Lower is smoother on slower devices. Exports are always full quality."><Seg name="Preview quality" v={q <= .25 ? 'low' : q < .5 ? 'mid' : 'high'} opts={[['low', 'Fast'], ['mid', 'Medium'], ['high', 'High']]} go={v => set({ quality: v === 'low' ? .25 : v === 'mid' ? .33 : .5 })} /></Row>
+    {color !== 'no' && <Row name="App color" hint={color === 'yes' ? 'Thank you for supporting EditApp.' : 'A thank-you for people who support EditApp.'}>{color === 'yes' ? <Colors /> : <button className="c-b" onClick={openSupport}>Support</button>}</Row>}
     <Row name="Motion blur while previewing"><Sw name="Motion blur while previewing" on={blur} go={v => set({ blur: v })} /></Row>
     <Row name="Snap to beats and edges"><Sw name="Snap to beats and edges" on={snap} go={v => set({ snap: v })} /></Row>
 

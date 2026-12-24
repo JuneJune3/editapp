@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { BadgeCheck, Bookmark, BookmarkCheck, Check, ChevronLeft, CloudOff, Ellipsis, Film, Image as ImageIcon, LayoutTemplate, Link2, Music2, Search, Share2, Shuffle, Trash2, Upload, Users, X } from 'lucide-react'
-import { cx, popup } from '../ui/bits'
+import { cx, Fan, popup } from '../ui/bits'
 import { fail, get, toast, useS } from '../ui/store'
 import { pickFiles } from '../ui/platform'
 import { useAcc } from '../cloud/supa'
@@ -111,7 +111,7 @@ function Page() {
   useEffect(() => { setP(undefined); void creatorPage(who).then(setP).catch(e => { fail(e); setP(null) }) }, [who])
   return <Shell title={p?.name ?? 'Creator'} back="feed" wide foot={p ? <button className="c-b pri" onClick={() => void shareLink(`${p.name} on EditApp`, linkTo('creator', p.username))}><Link2 size={15} />Send this page</button> : undefined}>
     {p === undefined ? <div className="ai-prog"><div className="ai-spin" /></div> : !p ? <div className="tp-empty"><BadgeCheck size={30} /><p>There’s no creator page here.</p></div> : <>
-      <div className="cr-head"><Face id={p.person} name={p.name} size={56} /><div><h3>{p.name}<BadgeCheck size={17} /></h3><span>@{p.username} · {n(p.uses)} {p.uses === 1 ? 'person has' : 'people have'} used their templates</span></div></div>
+      <div className="cr-head"><Face id={p.person} name={p.name} size={56} /><div><h3>{p.name}<BadgeCheck size={17} />{p.supporter && <Fan s={15} />}</h3><span>@{p.username} · {n(p.uses)} {p.uses === 1 ? 'person has' : 'people have'} used their templates</span></div></div>
       {p.about && <p className="c-lead">{p.about}</p>}{p.links && <p className="c-note">{p.links}</p>}
       {p.templates.length ? <div className="tp-grid">{p.templates.map(t => <Card key={t.id} t={t} />)}</div> : <div className="tp-empty"><LayoutTemplate size={30} /><p>No templates yet.</p></div>}</>}
   </Shell>

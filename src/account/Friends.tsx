@@ -7,7 +7,7 @@ import { addFriend, answerFriend, blocked, blockPerson, dropFriend, isOn, joinCo
 import { useNet } from '../cloud/net'
 import { joinByCode } from '../cloud/room'
 import { me } from '../cloud/supa'
-import { cx, popup } from '../ui/bits'
+import { cx, Fan, popup } from '../ui/bits'
 import { fail, toast, untoast } from '../ui/store'
 import { closeAccount, openAccount, useAccount } from './Account'
 
@@ -25,7 +25,7 @@ function Add() {
 function Row({ p, on }: { p: Pal; on: boolean }) {
   if (p.status === 'asked') return <li className="fr-ask"><Face id={p.id} name={p.name} size={38} /><div><b>{p.name}</b><span>@{p.username} wants to be friends</span></div><button className="c-b" onClick={() => void answerFriend(p.id, false).catch(fail)}>No</button><button className="c-b pri" onClick={() => void answerFriend(p.id, true).catch(fail)}>Accept</button></li>
   if (p.status === 'sent') return <li className="fr-ask"><Face id={p.id} name={p.name} size={38} /><div><b>{p.name}</b><span>Waiting for an answer</span></div><button className="c-b" onClick={() => void dropFriend(p.id).catch(fail)}>Cancel</button></li>
-  return <li><button className={cx('fr-row', on && 'on')} onClick={() => void openTalk(p.id)}><Face id={p.id} name={p.name} size={38} on={isOn(p)} /><div><b>{p.name}</b><span className={cx(p.unread > 0 && 'new')}>{p.last_body ? `${p.last_mine ? 'You: ' : ''}${joinCode(p.last_body) ? 'Lobby invite' : p.last_body}` : lastSeen(p) || '@' + p.username}</span></div>{p.unread > 0 ? <em>{p.unread}</em> : p.last_at && <i>{ago(p.last_at)}</i>}</button></li>
+  return <li><button className={cx('fr-row', on && 'on')} onClick={() => void openTalk(p.id)}><Face id={p.id} name={p.name} size={38} on={isOn(p)} /><div><b>{p.name}{p.supporter && <Fan />}</b><span className={cx(p.unread > 0 && 'new')}>{p.last_body ? `${p.last_mine ? 'You: ' : ''}${joinCode(p.last_body) ? 'Lobby invite' : p.last_body}` : lastSeen(p) || '@' + p.username}</span></div>{p.unread > 0 ? <em>{p.unread}</em> : p.last_at && <i>{ago(p.last_at)}</i>}</button></li>
 }
 
 const day = (iso: string) => { const d = new Date(iso), t = new Date(), y = new Date(Date.now() - 864e5); return d.toDateString() === t.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) }
@@ -44,7 +44,7 @@ function Talk({ id }: { id: string }) {
   const more = (e: React.MouseEvent) => { const b = e.currentTarget.getBoundingClientRect(); popup([{ label: `Remove ${p.name}`, run: () => void dropFriend(id).then(() => toast('Removed from your friends.')).catch(fail) }, { label: `Block ${p.name}`, run: () => void blockPerson(id).then(() => toast('Blocked. They can’t find, text or call you.')).catch(fail) }, { label: 'Report and block', run: () => void report('person', id, 'Reported from a conversation').then(() => blockPerson(id)).then(() => toast('Reported and blocked. Thank you.')).catch(fail) }], b.right - 190, b.bottom + 4, 190) }
   let prev = ''
   return <section className="fr-talk">
-    <header><button className="x back" aria-label="Back to friends" onClick={() => void openTalk(null)}><ArrowLeft size={19} /></button><Face id={p.id} name={p.name} size={32} on={isOn(p)} /><div><b>{p.name}</b><span>{lastSeen(p) || '@' + p.username}</span></div>
+    <header><button className="x back" aria-label="Back to friends" onClick={() => void openTalk(null)}><ArrowLeft size={19} /></button><Face id={p.id} name={p.name} size={32} on={isOn(p)} /><div><b>{p.name}{p.supporter && <Fan />}</b><span>{lastSeen(p) || '@' + p.username}</span></div>
       <button className="x call" aria-label={`Call ${p.name}`} title="Voice call" disabled={!on || call.state !== 'idle'} onClick={() => void callFriend({ id: p.id, name: p.name })}><Phone size={17} /></button><button className="x" aria-label="More" onClick={more}><Ellipsis size={18} /></button></header>
     <div className="fr-msgs" ref={box}>{!msgs ? <p className="c-note">Loading…</p> : !msgs.length ? <p className="c-note">This is the start of your conversation with {p.name}.</p> : msgs.map(m => { const d = day(m.at), head = d !== prev; prev = d; return <div key={m.id}>{head && <h5>{d}</h5>}<Bubble m={m} id={id} /></div> })}</div>
     <form onSubmit={e => { e.preventDefault(); void send() }}><input className="c-in" value={text} maxLength={2000} disabled={!on} placeholder={on ? 'Message' : 'You’re offline'} aria-label={`Message ${p.name}`} onChange={e => setText(e.target.value)} /><button className="x" aria-label="Send" disabled={!text.trim() || !on}><Send size={17} /></button></form>

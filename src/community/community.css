@@ -1,5 +1,5 @@
 /* Weekly challenge, creator pages and the owner's list */
-.ch-top{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;background:linear-gradient(120deg,#ff6b4526,#4be3c112);border:1px solid #ff6b4540}
+.ch-top{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;background:linear-gradient(120deg,var(--sel),#4be3c112);border:1px solid var(--ac3)}
 .ch-top>svg{color:var(--ac);flex:none;margin-top:2px}
 .ch-top>div{flex:1;min-width:0;display:grid;gap:4px}
 .ch-top h3{font-size:20px;letter-spacing:-.01em;text-wrap:balance}
@@ -35,3 +35,5 @@
 .cr-head span{color:var(--mut)}
 @media (max-width:560px){.ch-top{flex-wrap:wrap}.ch-top ol{width:100%;grid-template-columns:repeat(3,1fr);padding-top:4px;white-space:normal}.ch-top ol b{display:block}.ch-list{grid-template-columns:repeat(2,1fr);gap:12px 10px}}
 .ch-f{display:grid;gap:5px;color:var(--mut);font-size:12px;font-weight:620}.ch-f .c-in{font-size:14px;color:var(--tx);font-weight:400}.ch-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+
+.ch-pay section{display:grid;gap:10px;border-top:1px solid var(--ln2);padding-top:13px}.ch-pay h4{font-size:14px}.pay-fans{list-style:none;padding:0;display:grid;gap:4px}.pay-fans li{display:flex;gap:10px}.pay-fans span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

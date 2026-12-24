@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { AudioLines, Calendar, CloudOff, Gauge, GraduationCap, Link2, ChevronLeft, MicOff, Music2, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
+import { AudioLines, Calendar, ChevronLeft, CloudOff, Film, Gauge, GraduationCap, Link2, MicOff, Music2, Scissors, Sparkles, Type, UserRoundX, Wand2, X } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { cloneLayer, comp, edit, editComp, fail, findBeats, get, importMedia, openComp, placeAssets, set, toast, useS, velocityOnBeats } from '../ui/store'
 import { useNet } from '../cloud/net'
@@ -14,7 +14,7 @@ import type { Asset, Layer } from '../core/types'
 import { detectBeats, monoOf } from '../engine/audio'
 import { aiReady, currentKey, useAI } from './key'
 import { CreditsLine, KeySetup, openAIClips } from './AI'
-import { openSchedule } from './Schedule'
+import { openClips, openSchedule } from './ClipsTab'
 import { transcribeAsset } from './transcribe'
 import { buildCaptions, chunkCaptions } from './captions'
 import { buildBeatEdit } from './beatcut'
@@ -53,7 +53,8 @@ function Home() {
       {card(GraduationCap, 'Learn from an edit', 'See the cuts, beats and effects in an edit you like', () => { shut(); openLook() }, 'On device')}
       {card(UserRoundX, 'Remove background', 'Cut out the person or subject', () => go('cutout'), 'On device')}
       {card(Type, 'Text behind subject', 'Words that sit behind the person', () => go('cutout'), 'On device')}
-      {card(Calendar, 'Posting schedule', 'Line clips up to post over the week', () => { shut(); openSchedule() })}
+      {card(Film, 'My clips', 'Every clip you’ve saved, ready to post', () => { shut(); openClips() })}
+      {card(Calendar, 'Posting schedule', 'Choose when they post, or how far apart', () => { shut(); openSchedule() })}
     </div>
     <p className="c-note"><a href="#" style={{ color: 'var(--ac2)' }} onClick={e => { e.preventDefault(); go('settings') }}>Choose which AI is used</a></p>
   </Sheet>

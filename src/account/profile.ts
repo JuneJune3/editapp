@@ -1,4 +1,4 @@
-import { endPlus } from './plus'
+import { endPlus, loadPlus } from './plus'
 import { create } from 'zustand'
 import { refreshCredits } from '../ai/builtin'
 import { plain } from '../cloud/net'
@@ -8,7 +8,7 @@ import { leaveRoom } from '../cloud/room'
 import { getData, setData } from '../ui/platform'
 import { fail, toast } from '../ui/store'
 
-export interface Profile { id: string; name: string; username: string; bio: string; reach: 'friends' | 'nobody'; invite: string; mine: string; joined: number; invited: boolean; made_at: string; email: string | null; password: boolean }
+export interface Profile { id: string; name: string; username: string; bio: string; reach: 'friends' | 'nobody'; invite: string; mine: string; joined: number; invited: boolean; made_at: string; email: string | null; password: boolean; supporter: string | null; thanks: 'no' | 'yes' | 'hidden'; tipped: number }
 export const useProfile = create<{ p: Profile | null; admin: boolean }>(() => ({ p: null, admin: false }))
 export async function loadProfile() {
   if (!me()) return useProfile.setState({ p: null, admin: false })
@@ -51,4 +51,4 @@ async function offerPassword() {
   await setData('pw-asked', p.id)
   toast('You’re in! You can also add a password, to sign in without Google or Discord.', false, { label: 'Add one', run: () => doors.password?.('') })
 }
-export function startProfile() { useProfile.subscribe((a, b) => { if (a.p && !b.p) { void tellChanges(); void offerPassword() } }); void loadProfile().catch(() => {}); useAcc.subscribe((a, b) => { if (a.me?.id !== b.me?.id) void loadProfile().catch(() => {}) }) }
+export function startProfile() { useProfile.subscribe((a, b) => { if (a.p && !b.p) { void tellChanges(); void offerPassword(); void loadPlus().catch(() => {}) } }); void loadProfile().catch(() => {}); useAcc.subscribe((a, b) => { if (a.me?.id !== b.me?.id) void loadProfile().catch(() => {}) }) }

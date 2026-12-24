@@ -14,9 +14,9 @@ import { useAcc } from '../cloud/supa'
 import { openPanel } from '../cloud/Cloud'
 import { findHighlights, testKey, type Highlight } from './providers'
 import { buildClips } from './clips'
-import { addPosts } from './queue'
-import { CADENCE, spread, type Cadence } from './schedtime'
-import { openSchedule } from './Schedule'
+import { addClips } from './myclips'
+import { openClips, Planner } from './ClipsTab'
+import { makeFiles } from './posting'
 import { cancelLink, fetchLink, linkSupported, looksLikeLink, parseTime, type LinkProgress } from './link'
 import './ai.css'
 
@@ -116,9 +116,7 @@ function Finder() {
   const [stage, setStage] = useState<Stage>({ kind: 'idle' })
   const [err, setErr] = useState('')
   const [schedule, setSchedule] = useState(true)
-  const [startDay, setStartDay] = useState<'today' | 'tomorrow'>('tomorrow')
-  const [hour, setHour] = useState(18)
-  const [cadence, setCadence] = useState<Cadence>('day')
+  const [keep, setKeep] = useState(true), [times, setTimes] = useState<string[]>([])
 
   const [link, setLink] = useState(''), [from, setFrom] = useState(''), [to, setTo] = useState(''), [quality, setQuality] = useState(1080)
   const [dl, setDl] = useState<LinkProgress | null>(null)
@@ -151,14 +149,12 @@ function Finder() {
     try {
       let ids: string[] = []
       edit('Add AI clips', p => { ids = buildClips(p, src, chosen, { vertical, captions, fps: a?.fps && a.fps <= 60 ? Math.round(a.fps) : 30 }) })
-      if (schedule && ids.length) {
-        const times = spread(ids.length, startDay, hour, cadence)
-        addPosts(ids.map((id, i) => ({ comp: id, title: chosen[i].title, caption: chosen[i].caption || chosen[i].title, at: times[i] })))
-      }
       if (ids[0]) openComp(ids[0])
-      toast(schedule ? `Added ${ids.length} clips and put them on your schedule.` : `Added ${ids.length} clip${ids.length === 1 ? '' : 's'} as new comps.`)
       shut()
-      if (schedule && ids.length) setTimeout(openSchedule, 300)
+      if (!keep || !ids.length) return toast(`Added ${ids.length} clip${ids.length === 1 ? '' : 's'} as new comps.`)
+      const p = get().project
+      const saved = addClips(ids.map((id, i) => ({ comp: id, project: get().lib ?? undefined, from: p.name, title: chosen[i].title.slice(0, 100), caption: chosen[i].caption || chosen[i].title, w: p.comps[id].w, h: p.comps[id].h, dur: p.comps[id].dur, at: schedule ? times[i] : undefined })))
+      void makeFiles(saved); setTimeout(() => openClips(schedule ? 'plan' : 'all'), 300)
     } catch (e) { fail(e) }
   }
 
@@ -175,12 +171,9 @@ function Finder() {
       <div><b>{c.title}</b>{c.caption ? <span>{c.caption}</span> : c.reason ? <span>{c.reason}</span> : null}</div>
       <span className="tm">{fmtRange(c.start, c.end)}</span>
     </li>)}</ul>
-    <label className="ai-mini" style={{ marginTop: 4 }}><input type="checkbox" checked={schedule} onChange={e => setSchedule(e.target.checked)} /><Clock size={14} />Put them on a posting schedule</label>
-    {schedule && <div className="ai-row">
-      <select className="c-in" value={startDay} onChange={e => setStartDay(e.target.value as 'today' | 'tomorrow')}><option value="today">Starting today</option><option value="tomorrow">Starting tomorrow</option></select>
-      <select className="c-in" value={hour} onChange={e => setHour(+e.target.value)} aria-label="Time of day">{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{h % 12 || 12}{h < 12 ? 'am' : 'pm'}</option>)}</select>
-      <select className="c-in" value={cadence} onChange={e => setCadence(e.target.value as Cadence)}>{CADENCE.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-    </div>}
+    <div className="ai-mini" style={{ marginTop: 4 }}><label><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} /><Film size={14} />Save them to My clips</label>
+      {keep && <label><input type="checkbox" checked={schedule} onChange={e => setSchedule(e.target.checked)} /><Clock size={14} />Plan when they post</label>}</div>
+    {keep && schedule && <Planner titles={stage.clips.filter((_, i) => stage.pick[i]).map(c => c.title)} onTimes={setTimes} />}
   </Sheet>
 
   return <Sheet title="Find clips with AI" foot={<button className="c-b pri" disabled={!a || !!tooLong} onClick={run}><Sparkles size={15} />Find clips</button>}>

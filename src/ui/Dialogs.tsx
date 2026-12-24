@@ -21,6 +21,7 @@ import { comp, edit, editComp, fail, resizeComp, get, openComp, selected, set, t
 import { SharedHome } from '../cloud/Cloud'
 import type { Shown } from '../cloud/sync'
 import { startClipping } from '../ai/AI'
+import { ClipsView, HomeTabs, useHomeTab } from '../ai/ClipsTab'
 import { openTemplates } from '../templates/Templates'
 import { useNet } from '../cloud/net'
 import { openChallenge } from '../community/Challenge'
@@ -47,7 +48,7 @@ function CompForm({ v, on, noDur }: { v: Cfg; on: (c: Cfg) => void; noDur?: bool
 const DEF: Cfg = { name: '', w: 1080, h: 1920, fps: 30, dur: 15, bg: [0, 0, 0], shutter: 180 }
 
 export function Home() {
-  const [v, setV] = useState<Cfg>(DEF), [recent, setRecent] = useState<Recent[]>([]), [rec, setRec] = useState<Awaited<ReturnType<typeof recovery>>>(null), upd = useUpdate(), on = useNet(s => s.on), lib = useProjects() ?? [], [all, setAll] = useState(false), [gone, setGone] = useState<Shown | null>(null), [name, setName] = useState<{ id: string; v: string } | null>(null)
+  const [v, setV] = useState<Cfg>(DEF), [recent, setRecent] = useState<Recent[]>([]), [rec, setRec] = useState<Awaited<ReturnType<typeof recovery>>>(null), upd = useUpdate(), on = useNet(s => s.on), tab = useHomeTab(), lib = useProjects() ?? [], [all, setAll] = useState(false), [gone, setGone] = useState<Shown | null>(null), [name, setName] = useState<{ id: string; v: string } | null>(null)
   useEffect(() => { void getData<Recent[]>('recent', []).then(setRecent); void recovery().then(setRec); void getData<Cfg>('lastcomp', DEF).then(c => setV({ ...DEF, ...c, name: '' })) }, [])
   const go = () => { const { name, ...c } = v; void setData('lastcomp', v); const p = mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }); openNew(p) }
   return <main className="home">
@@ -57,11 +58,14 @@ export function Home() {
       <SharedHome />
       {desktop && upd.state === 'new' && <div className="rec upd"><Download size={16} /><div><b>Version {upd.version} is out</b><span>You have {VERSION}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => void installUpdate()}>Get it</button></div>}
       {rec && <div className="rec"><History size={16} /><div><b>Unsaved work from {new Date(rec.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</b><span>“{rec.project.name}” wasn’t saved before the app closed.</span></div><button className="b2 pri" onClick={() => { try { recover(rec) } catch (e) { fail(e) } }}>Restore</button><button className="b2" onClick={() => { void setData('recovery', null); setRec(null) }}>Discard</button></div>}
-      {lib.length > 0 && <div className="recent"><h2>Your projects</h2><ul className="pj">{(all ? lib : lib.slice(0, 7)).map(i => <li key={i.id}>{name?.id === i.id ? <form className="pj-n" onSubmit={e => { e.preventDefault(); const n = name.v.trim().slice(0, 80); setName(null); if (n) void renameShown(i, n) }}><input autoFocus value={name.v} aria-label="Project name" onFocus={e => e.target.select()} onChange={e => setName({ id: i.id, v: e.target.value })} onBlur={() => setName(null)} onKeyDown={e => { if (e.key === 'Escape') setName(null) }} /></form>
+      <HomeTabs projects={lib.length} />
+      {tab === 'clips' && <div className="hm-page"><ClipsView onFind={startClipping} /></div>}
+      {tab !== 'clips' && !lib.length && <p className="c-note">Your projects show up here and save by themselves.</p>}
+      {tab !== 'clips' && lib.length > 0 && <div className="recent"><ul className="pj">{(all ? lib : lib.slice(0, 7)).map(i => <li key={i.id}>{name?.id === i.id ? <form className="pj-n" onSubmit={e => { e.preventDefault(); const n = name.v.trim().slice(0, 80); setName(null); if (n) void renameShown(i, n) }}><input autoFocus value={name.v} aria-label="Project name" onFocus={e => e.target.select()} onChange={e => setName({ id: i.id, v: e.target.value })} onBlur={() => setName(null)} onKeyDown={e => { if (e.key === 'Escape') setName(null) }} /></form>
         : <><button className="o" onClick={() => void openShown(i)}><i><Thumb i={i} size={20} /></i><div><b>{i.name}</b><span>{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></div><Where i={i} /></button>
           <button className="m" aria-label={`Options for ${i.name}`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => setName({ id: i.id, v: i.name }) }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, { label: 'Same style, new clips', run: () => void styleFrom(i) }, '-', { label: 'Delete', run: () => setGone(i) }], r.right - 190, r.bottom + 2, 190) }}><Ellipsis size={17} /></button></>}</li>)}</ul>
         {lib.length > 7 && <button className="more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lib.length}`}</button>}</div>}
-      {recent.length > 0 && <div className="recent"><h2>Project files</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
+      {tab !== 'clips' && recent.length > 0 && <div className="recent"><h2>Project files</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
     </div>
     <form className="new" onSubmit={e => { e.preventDefault(); go() }}><h2>New project</h2><CompForm v={v} on={setV} noDur /><button className="big" type="submit">Create<ArrowRight size={16} /></button></form>
     {gone && <Modal title={`Delete “${gone.name}”?`} close={() => setGone(null)} foot={<><button className="b2" onClick={() => setGone(null)}>Cancel</button><button className="b2 pri" onClick={() => { void removeShown(gone); setGone(null) }}>Delete</button></>}><p>{gone.where === 'here' ? 'This can’t be undone.' : 'It goes from all your devices. You can bring the edit back for 30 days from Settings.'}</p></Modal>}

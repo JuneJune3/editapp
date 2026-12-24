@@ -15,8 +15,10 @@ export interface Settings {
   res: number
   /** Android: install new versions in the background */
   updates: boolean
+  /** the app's color, for people who support EditApp; empty is the usual orange */
+  accent: string
 }
-export const DEFAULTS: Settings = { sync: true, ending: false, sounds: true, mic: '', res: 1080, updates: true }
+export const DEFAULTS: Settings = { sync: true, ending: false, sounds: true, mic: '', res: 1080, updates: true, accent: '' }
 export const useSettings = create<Settings & { ready: boolean }>(() => ({ ...DEFAULTS, ready: false }))
 export const setting = <K extends keyof Settings>(k: K) => useSettings.getState()[k]
 export async function loadSettings() { useSettings.setState({ ...DEFAULTS, ...(await getData<Partial<Settings>>('settings', {})), ready: true }) }

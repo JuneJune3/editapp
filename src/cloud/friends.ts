@@ -5,7 +5,7 @@ import { plain, whenBack } from './net'
 import { hangUp, leaving, me, supa, useAcc } from './supa'
 
 /** People you know: friends, and requests in either direction. */
-export interface Pal { id: string; name: string; username: string; bio: string; status: 'friends' | 'sent' | 'asked'; seen_at: string | null; last_body: string | null; last_at: string | null; last_mine: boolean | null; unread: number }
+export interface Pal { id: string; name: string; username: string; bio: string; status: 'friends' | 'sent' | 'asked'; seen_at: string | null; last_body: string | null; last_at: string | null; last_mine: boolean | null; unread: number; supporter?: boolean }
 export interface Dm { id: number; sender: string; receiver: string; body: string; at: string; seen: boolean }
 interface P { pals: Pal[]; ready: boolean; talk: Record<string, Dm[]>; open: string | null }
 export const usePals = create<P>(() => ({ pals: [], ready: false, talk: {}, open: null }))

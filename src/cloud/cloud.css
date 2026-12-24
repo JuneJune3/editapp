@@ -21,7 +21,7 @@
 .c-h{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--mut);margin-top:4px}
 .c-h span{font-weight:500}
 .c-sheet.wide{width:min(860px,100%);max-height:min(860px,94vh)}
-.c-link{color:var(--ac2);font-weight:620;text-decoration:underline;text-decoration-color:#ff8f7055;text-underline-offset:3px}
+.c-link{color:var(--ac2);font-weight:620;text-decoration:underline;text-decoration-color:var(--ac5);text-underline-offset:3px}
 .c-link:hover:not(:disabled){text-decoration-color:currentColor}.c-link:disabled{color:inherit;text-decoration:none}
 .c-none{display:grid;justify-items:center;gap:9px;text-align:center;color:var(--mut);line-height:1.5;padding:26px 14px}
 .c-off{display:flex;gap:8px;align-items:center;line-height:1.45;padding:9px 11px;border-radius:10px;background:#f7b15518;color:#f7c483}.c-off svg{flex:none}
@@ -29,7 +29,7 @@
 .c-b{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;border-radius:9px;background:var(--p3);font-weight:600}
 .c-b:hover:not(:disabled){background:#383d47}
 .c-b.pri{background:var(--ac);color:#22110b;font-weight:700}
-.c-b.pri:hover:not(:disabled){background:#ff7f5e}
+.c-b.pri:hover:not(:disabled){background:var(--ach)}
 .c-b.bad{color:#ff8e7a}
 .c-in{width:100%;background:var(--bg);border:1px solid var(--ln2);border-radius:9px;padding:9px 11px;outline:0}
 .c-in:focus{border-color:var(--ac)}
@@ -80,7 +80,7 @@
 .c-home{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .c-home button{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:9px;background:var(--p3);font-weight:600}
 .c-home button:hover:not(:disabled){background:#383d47}.c-home button:disabled{opacity:.45;filter:saturate(.4)}
-.c-home .join{background:#ff6b4522;color:var(--ac2);box-shadow:inset 0 0 0 1.5px #ff6b4566}.c-home .join:hover{background:#ff6b4533}
+.c-home .join{background:var(--sel);color:var(--ac2);box-shadow:inset 0 0 0 1.5px var(--ac5)}.c-home .join:hover{background:var(--ac3)}
 .c-home.m{display:grid;grid-template-columns:1fr 1fr}.c-home.m button{height:48px;border-radius:13px;font-size:14px;justify-content:center}
 
 /* other people's pointers and playheads */
