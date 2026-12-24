@@ -23,7 +23,7 @@ function Money() {
   if (!s) return err ? <p className="ac-err" role="alert">{err}</p> : <div className="ai-prog"><div className="ai-spin" /></div>
   const test = s.live ? '' : ' This is a test: no real money moves.'
   return <div className="ch-enter ch-pay">
-    {!s.key ? <p className="c-note">Plus and tips are off, and nobody sees them. To start, make a restricted key in Stripe that may write Checkout Sessions, Customers, Subscriptions, Invoices, Products, Prices, Coupons and Webhook Endpoints, and read Charges. Then put it into Cloudflare: open the <b>editapp-ai</b> worker, then Settings, then Variables and Secrets, and add a secret named <b>STRIPE_KEY</b>. Never paste that key here.</p> : <>
+    {!s.key ? <p className="c-note">Plus and tips are off, and nobody sees them. To start, make a secret key in Stripe with custom permissions: write for Checkout Sessions, Customers, Subscriptions, Invoices, Products, Prices, Coupons, SetupIntents and Webhook Endpoints, and read for Charges. Then put it into Cloudflare: open the <b>editapp-ai</b> worker, then Settings, then Variables and Secrets, and add a secret named <b>STRIPE_KEY</b>. Never paste that key here.</p> : <>
       {s.ready === false && <p className="ac-err">Stripe can’t take payments for you yet. Finish the steps in your Stripe dashboard first.</p>}
       <label className="ch-f">Publishable key<input className="c-in" value={pk} placeholder="pk_live_…" spellCheck={false} autoComplete="off" onChange={e => setPk(e.target.value)} /></label>
       {err && <p className="ac-err" role="alert">{err}</p>}
