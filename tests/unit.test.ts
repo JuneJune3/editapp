@@ -225,6 +225,10 @@ describe('templates', () => {
     expect((l.p.anchor.v as number[])[0]).toBeCloseTo(540)
     expect(l.out).toBeCloseTo(l.start + 4)
   })
+  it('a silent clip that is too short plays slower instead of leaving a hole', () => {
+    const { l, p } = mk(), from = p.assets.a1, need = l.out - l.start; l.audio = false; const out = l.out; refit(l, from, { ...from, id: 'b', dur: need / 2, hasAudio: true }); expect(l.out).toBe(out); expect(l.audio).toBe(false); expect(l.p.speed.v as number).toBeCloseTo(49.75, 1)
+    const m = mk(); m.l.audio = false; m.l.p.speed = { v: 100, k: [mkKey(0, 300), mkKey(1, 40), mkKey(need, 200)] }; const long = sourceTime(m.l, m.l.out, 99); refit(m.l, m.p.assets.a1, { ...from, id: 'b', dur: long * .6 }); expect(sourceTime(m.l, m.l.out, 99)).toBeLessThanOrEqual(long * .6); expect(sourceTime(m.l, m.l.out, 99)).toBeGreaterThan(long * .55); expect(m.l.out).toBe(out)
+  })
 })
 
 import { applyOps, Clock, diff, pieces, print, squash, type Op } from '../src/cloud/ops'

@@ -15,7 +15,7 @@ export const LOOKS = ['Teal & orange', 'Faded film', 'Cold steel', 'Golden hour'
 
 export const EFFECTS: EffectDef[] = [
   // ---- motion
-  { type: 'shake', name: 'Shake', cat: 'Motion', moves: true, tags: 'camera earthquake s_shake impact', hint: 'Turn on motion blur for the layer to blur the shake', params: [
+  { type: 'shake', name: 'Shake', cat: 'Motion', moves: true, tags: 'camera earthquake impact', hint: 'Turn on motion blur for the layer to blur the shake', params: [
     n('amp', 'Amplitude', 40, 0, 600, 'px'), n('freq', 'Frequency', 8, 0, 60, '/s', 0.1), n('x', 'Horizontal', 100, 0, 300, '%'), n('y', 'Vertical', 100, 0, 300, '%'),
     n('zoom', 'Zoom', 6, 0, 100, '%'), n('rot', 'Tilt', 2, 0, 90, '°', 0.1), sel('style', 'Style', ['Smooth', 'Jerky', 'Twitch']), n('decay', 'Decay from start', 0, 0, 20, '', 0.1), n('seed', 'Seed', 1, 0, 999), EDGE] },
   { type: 'transform', name: 'Transform', cat: 'Motion', moves: true, params: [
@@ -31,7 +31,7 @@ export const EFFECTS: EffectDef[] = [
   { type: 'ripple', name: 'Ripple', cat: 'Distort', tags: 'shockwave', params: [n('amp', 'Height', 24, 0, 400, 'px'), n('len', 'Length', 160, 4, 2000, 'px'), n('speed', 'Speed', 2, -20, 20), n('fall', 'Falloff', 1, 0, 6), pt(), EDGE] },
   { type: 'twirl', name: 'Twirl', cat: 'Distort', params: [ang('angle', 'Angle', 120), n('radius', 'Radius', 60, 1, 200, '%'), pt(), EDGE] },
   { type: 'bulge', name: 'Bulge', cat: 'Distort', tags: 'pinch', params: [n('amt', 'Amount', 0.5, -2, 2), n('radius', 'Radius', 60, 1, 200, '%'), pt(), EDGE] },
-  { type: 'lens', name: 'Lens Warp', cat: 'Distort', tags: 'fisheye barrel optics compensation', params: [n('amt', 'Amount', 0.35, -2, 2), n('zoom', 'Zoom', 100, 10, 400, '%'), EDGE] },
+  { type: 'lens', name: 'Lens Warp', cat: 'Distort', tags: 'fisheye barrel', params: [n('amt', 'Amount', 0.35, -2, 2), n('zoom', 'Zoom', 100, 10, 400, '%'), EDGE] },
   { type: 'turb', name: 'Turbulence', cat: 'Distort', tags: 'displace', params: [n('amp', 'Amount', 40, 0, 600, 'px'), n('size', 'Size', 160, 4, 2000, 'px'), n('speed', 'Speed', 0.6, 0, 20), n('seed', 'Seed', 1, 0, 999), EDGE] },
   { type: 'reflect', name: 'Mirror', cat: 'Distort', params: [ang('angle', 'Angle', 0), pt()] },
   { type: 'kaleido', name: 'Kaleidoscope', cat: 'Distort', params: [n('seg', 'Segments', 6, 2, 32, '', 1), ang('rot', 'Rotation'), n('zoom', 'Zoom', 100, 10, 400, '%'), pt()] },
@@ -44,7 +44,7 @@ export const EFFECTS: EffectDef[] = [
   { type: 'sharp', name: 'Sharpen', cat: 'Blur & Sharpen', tags: 'unsharp quality', params: [n('amt', 'Amount', 80, 0, 500, '%'), n('r', 'Radius', 2, 0.5, 60, 'px', 0.1)] },
   // ---- light
   { type: 'glow', name: 'Glow', cat: 'Light', params: [n('thr', 'Threshold', 55, 0, 100, '%'), n('r', 'Radius', 40, 0, 500, 'px'), n('int', 'Intensity', 1, 0, 10), col('tint', 'Tint', [1, 1, 1])] },
-  { type: 'dglow', name: 'Deep Glow', cat: 'Light', tags: 'bloom', params: [n('thr', 'Threshold', 20, 0, 100, '%'), n('r', 'Radius', 120, 1, 1000, 'px'), n('exp', 'Exposure', 0.8, 0, 10), col('tint', 'Tint', [1, 1, 1]), n('ca', 'Color fringe', 0, 0, 1)] },
+  { type: 'dglow', name: 'Bloom', cat: 'Light', tags: 'glow soft', params: [n('thr', 'Threshold', 20, 0, 100, '%'), n('r', 'Radius', 120, 1, 1000, 'px'), n('exp', 'Exposure', 0.8, 0, 10), col('tint', 'Tint', [1, 1, 1]), n('ca', 'Color fringe', 0, 0, 1)] },
   { type: 'rays', name: 'Light Rays', cat: 'Light', tags: 'god shine', params: [n('len', 'Length', 60, 0, 200, '%'), n('int', 'Intensity', 1.2, 0, 10), n('thr', 'Threshold', 50, 0, 100, '%'), col('tint', 'Tint', [1, 0.95, 0.85]), pt()] },
   { type: 'flash', name: 'Flash', cat: 'Light', params: [n('amt', 'Amount', 100, 0, 400, '%'), n('decay', 'Decay from start', 6, 0, 40, '', 0.1), col('color', 'Color', [1, 1, 1]), sel('mode', 'Mode', ['Add', 'Solid'])] },
   { type: 'strobe', name: 'Strobe', cat: 'Light', hint: 'Fast flashing can affect people with photosensitive epilepsy', params: [n('freq', 'Rate', 4, 0.1, 30, '/s', 0.1), n('duty', 'On time', 30, 1, 99, '%'), n('amt', 'Amount', 100, 0, 100, '%'), col('color', 'Color', [1, 1, 1])] },
@@ -54,7 +54,7 @@ export const EFFECTS: EffectDef[] = [
   { type: 'bc', name: 'Brightness & Contrast', cat: 'Color', params: [n('b', 'Brightness', 0, -100, 100), n('c', 'Contrast', 20, -100, 200)] },
   { type: 'exposure', name: 'Exposure', cat: 'Color', params: [n('e', 'Exposure', 0.5, -10, 10, 'EV'), n('off', 'Offset', 0, -1, 1), n('g', 'Gamma', 1, 0.1, 5)] },
   { type: 'hsl', name: 'Hue & Saturation', cat: 'Color', params: [ang('h', 'Hue'), n('s', 'Saturation', 20, -100, 200), n('l', 'Lightness', 0, -100, 100)] },
-  { type: 'grade', name: 'Color Grade', cat: 'Color', tags: 'correction cc lumetri temperature', params: [n('temp', 'Temperature', 0, -100, 100), n('tint', 'Tint', 0, -100, 100), n('con', 'Contrast', 10, -100, 100), n('hi', 'Highlights', 0, -100, 100), n('sh', 'Shadows', 0, -100, 100), n('wh', 'Whites', 0, -100, 100), n('bl', 'Blacks', 0, -100, 100), n('vib', 'Vibrance', 15, -100, 200), n('sat', 'Saturation', 0, -100, 200)] },
+  { type: 'grade', name: 'Color Grade', cat: 'Color', tags: 'correction temperature', params: [n('temp', 'Temperature', 0, -100, 100), n('tint', 'Tint', 0, -100, 100), n('con', 'Contrast', 10, -100, 100), n('hi', 'Highlights', 0, -100, 100), n('sh', 'Shadows', 0, -100, 100), n('wh', 'Whites', 0, -100, 100), n('bl', 'Blacks', 0, -100, 100), n('vib', 'Vibrance', 15, -100, 200), n('sat', 'Saturation', 0, -100, 200)] },
   { type: 'wheels', name: 'Color Wheels', cat: 'Color', tags: 'lift gamma gain', params: [col('lift', 'Shadows', [0.5, 0.5, 0.5]), col('gamma', 'Midtones', [0.5, 0.5, 0.5]), col('gain', 'Highlights', [0.5, 0.5, 0.5]), n('amt', 'Amount', 100, 0, 200, '%')] },
   { type: 'look', name: 'Film Look', cat: 'Color', tags: 'lut filter preset', params: [sel('look', 'Look', LOOKS), n('amt', 'Amount', 100, 0, 150, '%')] },
   { type: 'tint', name: 'Tint', cat: 'Color', params: [col('a', 'Map black to', [0, 0, 0]), col('b', 'Map white to', [1, 1, 1]), n('amt', 'Amount', 100, 0, 100, '%')] },

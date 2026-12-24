@@ -1,3 +1,4 @@
+import { sourceTime } from '../core/anim'
 import type { Asset, Layer, Project } from '../core/types'
 
 /** Only the comps the shared comp uses, with every media file turned into an empty slot. */
@@ -25,6 +26,9 @@ export function refit(l: Layer, from: Asset, to: Asset) {
     const an = l.p.anchor; if (an) { const m = (v: any) => Array.isArray(v) ? [v[0] / from.w * to.w, v[1] / from.h * to.h, v[2] ?? 0] : v; an.v = m(an.v); for (const key of an.k ?? []) key.v = m(key.v) }
   }
   if (to.kind === 'image') return
+  // a silent clip that's too short plays slower, so it still fills its spot; past a quarter of its speed it just holds or ends
+  const used = !l.remapOn && l.type === 'video' && to.dur > 0 ? sourceTime(l, l.out, to.dur) : 0
+  if (!l.audio && used > to.dur + .02 && l.p.speed) { const k = Math.max(.25, to.dur * .995 / used), q = l.p.speed; l.p.speed = { v: (q.v as number) * k, ...(q.k ? { k: q.k.map(x => ({ ...x, v: (x.v as number) * k })) } : {}) }; if (l.interp === 'none') l.interp = 'blend'; if (k > .25) return }
   // a shorter clip than the slot: the layer ends where the clip does
   const sv = l.p.speed, sp = sv && !sv.k?.length && typeof sv.v === 'number' && sv.v > 0 ? sv.v / 100 : 1
   if (!l.remapOn && to.dur > 0) { const end = l.start + to.dur / sp; if (l.out > end) l.out = Math.max(l.in + 0.1, end) }

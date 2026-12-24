@@ -22,7 +22,7 @@ import { SharedHome } from '../cloud/Cloud'
 import type { Shown } from '../cloud/sync'
 import { startClipping } from '../ai/AI'
 import { ClipsView, HomeTabs, useHomeTab } from '../ai/ClipsTab'
-import { openTemplates } from '../templates/Templates'
+import { openTemplates, TemplateRow } from '../templates/Templates'
 import { useNet } from '../cloud/net'
 import { openChallenge } from '../community/Challenge'
 import { openLook } from '../ideas/Look'
@@ -55,6 +55,7 @@ export function Home() {
     <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
       <div className="ctas"><button className="clipcta" disabled={!on} onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={() => void startPhoto()}><ImageIcon size={18} />Edit a photo</button><button className="photocta" disabled={!on} onClick={openChallenge}><Trophy size={18} />Challenges</button></div>
       <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a file</button><button onClick={() => { openNew(sampleProject()); void usedFonts() }}><Sparkles size={16} />Explore the example</button><button onClick={openLook}><GraduationCap size={16} />Learn from an edit</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
+      {lib.length < 4 && <TemplateRow />}
       <SharedHome />
       {desktop && upd.state === 'new' && <div className="rec upd"><Download size={16} /><div><b>Version {upd.version} is out</b><span>You have {VERSION}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => void installUpdate()}>Get it</button></div>}
       {rec && <div className="rec"><History size={16} /><div><b>Unsaved work from {new Date(rec.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</b><span>“{rec.project.name}” wasn’t saved before the app closed.</span></div><button className="b2 pri" onClick={() => { try { recover(rec) } catch (e) { fail(e) } }}>Restore</button><button className="b2" onClick={() => { void setData('recovery', null); setRec(null) }}>Discard</button></div>}

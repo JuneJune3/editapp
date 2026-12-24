@@ -185,3 +185,24 @@ footer p { color: var(--muted); font-size: .9375rem; }
 #card { min-height: 14rem; }
 .wrong { color: #ff8e7a; margin: 0; }
 .wrong:empty { display: none; }
+
+/* the templates page */
+.top nav { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.brand a { display: flex; align-items: center; gap: .6rem; text-decoration: none; }
+.tplpage { padding-block: clamp(2rem, 5vw, 3.5rem) 3rem; }
+.tplpage h1 { font-size: clamp(2.2rem, 5.4vw, 3.6rem); }
+.tplpage section { margin-top: 2.5rem; }
+.tplpage h2 { margin-bottom: 1rem; scroll-margin-top: 1rem; }
+.kinds { display: flex; flex-wrap: wrap; gap: .5rem; }
+.kinds a { padding: .45rem 1rem; border-radius: 99px; background: var(--panel); border: 1px solid var(--line); text-decoration: none; font-weight: 600; font-size: .95rem; }
+.tplgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.8rem 1.2rem; }
+.tplgrid a { display: block; text-decoration: none; }
+.tplgrid video { width: 100%; aspect-ratio: 9 / 15; object-fit: cover; border-radius: 14px; background: #0a0b0e; transition: transform .18s ease; }
+.tplgrid video.wide { object-fit: contain; }
+.tplgrid a:hover video { transform: translateY(-4px); }
+.tplgrid b { display: block; margin-top: .7rem; font-size: 1.05rem; }
+.tplgrid p { color: var(--muted); font-size: .92rem; line-height: 1.45; margin-top: .15rem; }
+.tplgrid small { display: block; color: var(--muted); font-size: .82rem; margin-top: .3rem; }
+.tplpage .note { margin-top: 3rem; }
+@media (max-width: 34rem) { .tplgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem .8rem; } .tplgrid p { display: none; } }
+@media (prefers-reduced-motion: reduce) { .tplgrid video { transition: none; } }

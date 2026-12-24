@@ -4,7 +4,7 @@ import { FX } from '../core/effects'
 import { apply, ident, invert, lookAt, mul, ortho, perspective, rotX, rotY, rotZ, scaling, translate, type M4 } from '../core/mat'
 import { GL, type RT, type Tex } from './gl'
 import { blur, COPY, RUN, type FxCtx, type P } from './fxrun'
-import { available, FrameProvider, type Frame } from './media'
+import { available, isSpot, FrameProvider, type Frame } from './media'
 import { canvas, css, drawMasks, drawShape, drawText, litKey } from './raster'
 
 const DRAW = `uniform float op,edge; void main(){ o=se(tex,uv,edge)*op; }`
@@ -132,7 +132,7 @@ export class Renderer {
       const key = `${path}/${l.id}@${i.t.toFixed(5)}`
       if (l.asset) {
         const a = this.p.assets[l.asset]
-        if (!a || !available(a)) { if (a) this.missing.add(a.id); continue }
+        if (!a || !available(a)) { if (a && !isSpot(a)) this.missing.add(a.id); continue }
         out.set(key, { key, run: a.kind === 'image' ? () => this.fp.image(a) : () => this.fp.video(a, this.srcT(l, i.t, a.dur), l.interp, path + '/' + l.id) })
       } else if (l.comp) { const k = this.p.comps[l.comp]; if (k) this.collect(k, Math.min(this.srcT(l, i.t, k.dur), k.dur - 1e-4), key, out, depth + 1) }
     }
@@ -163,6 +163,7 @@ export class Renderer {
     if (l.asset) {
       const f = this.frames.get(key)
       if (f) return { tex: f.tex, w, h, own: null }
+      const spot = this.p.assets[l.asset]; if (spot && isSpot(spot)) { const r = g.rt(32, 32), n = Object.keys(this.p.assets).indexOf(l.asset) % 5; g.pass(`uniform vec3 a,b; void main(){ o=vec4(mix(a,b,uv.x*.4+uv.y*.6),1.); }`, { a: [[.2, .24, .36], [.33, .2, .33], [.16, .3, .32], [.36, .25, .18], [.24, .2, .4]][n], b: [[.09, .1, .16], [.13, .08, .14], [.06, .12, .13], [.15, .1, .07], [.1, .08, .17]][n] }, r); return { tex: r, w, h, own: r } }   // waiting for someone's clip
       const r = g.rt(16, 16)                                   // offline media placeholder
       g.pass(`void main(){ float k=step(.5,fract((uv.x+uv.y)*4.)); o=vec4(mix(vec3(.16,.05,.08),vec3(.42,.1,.16),k),1.); }`, {}, r)
       return { tex: r, w, h, own: r }

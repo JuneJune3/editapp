@@ -34,7 +34,7 @@ export function Tile({ p, active, onPick }: { p: TextPreset; active: boolean; on
   </button>
 }
 
-/** The CapCut-style menu of ready-made text looks. Shared by both layouts. */
+/** The menu of ready-made text looks. Shared by both layouts. */
 export function TextPresetGrid({ layerId, preview: showPreview = true }: { layerId: string; preview?: boolean }) {
   const [cat, setCat] = useState<'All' | 'Yours' | typeof TEXT_CATS[number]>('Trending'), mine = useLooks()
   const [active, setActive] = useState('')

@@ -1,41 +1,34 @@
-import { mkdirSync } from 'fs'
+// The templates page: ready-made ones without an account or a connection, filling them, changing the words, and one more time on a phone.
+import { mkdirSync, readFileSync } from 'fs'
 import { open } from './browser'
-mkdirSync('test-out', { recursive: true })
-const { page, close } = await open('index.html', { width: 1400, height: 900 })
-const wait = (n: number) => page.waitForTimeout(n)
-let bad = 0; const ok = (n: string, v: unknown, i: unknown = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, i) }
-await page.click('text=Pro style'); await page.waitForSelector('.home'); await wait(200)
-ok('home has Templates button', await page.locator('.home button:has-text("Templates")').count() === 1)
-await page.click('.home button:has-text("Templates")'); await wait(2500)
-ok('feed opens', await page.locator('.tp-sheet:has-text("Trending")').count() === 1)
-const state = await page.evaluate(`document.querySelector('.tp-sheet .c-body')?.innerText.slice(0, 200)`)
-console.log('  feed says:', JSON.stringify(state))
-await page.screenshot({ path: 'test-out/tpl-feed.png' })
-await page.click('.tp-sheet button:has-text("Become a creator")'); await wait(300)
-ok('creator flow asks to sign in when signed out', await page.locator('.tp-sheet:has-text("Sign in first")').count() === 1)
-await page.keyboard.press('Escape'); await wait(200)
-
-// make an edit, turn it into a template doc, open it the way "Use template" does, and fill the slots
-await page.click('button:has-text("9:16")'); await page.click('button:has-text("Create")'); await page.waitForSelector('.tl')
-const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+i')]); await fc.setFiles(['test-media/fractal.mp4'])
-await page.waitForFunction(`!window.ea.get().busy && Object.keys(window.ea.get().project.assets).length === 1`)
-await page.evaluate(`(async () => {
-  const s = window.ea.get(); window.ea.placeAssets(Object.keys(s.project.assets))
-  const T = await import('/src/templates/api.ts'), F = await import('/src/core/factory.ts')
-  window.ea.editComp('t', c => { const t = F.mkLayer('text', c, { name: 'Title' }); t.text.text = 'MY EDIT'; c.layers.unshift(t) })
-  const { doc } = T.toTemplateDoc(window.ea.get().project, window.ea.get().comp)
-  const p = JSON.parse(JSON.stringify(doc)); p.id = 'ptest'
-  window.ea.loadProject(p, null); T.useFill.setState({ open: true, slots: Object.keys(p.assets) })
-})()`)
-await wait(500)
-ok('fill sheet lists the slot', await page.locator('.tp-slots button:has-text("Clip 1")').count() === 1)
-await page.screenshot({ path: 'test-out/tpl-fill.png' })
-const [fc2] = await Promise.all([page.waitForEvent('filechooser'), page.click('.tp-slots button:has-text("Clip 1")')]); await fc2.setFiles(['test-media/subject.mp4'])
-await page.waitForSelector('.tp-slots button.done', { timeout: 20000 })
-const info: any = await page.evaluate(`(() => { const s = window.ea.get(), c = s.project.comps[s.comp], v = c.layers.find(l => l.type === 'video'); return { assets: Object.values(s.project.assets).map(a => a.name), asset: s.project.assets[v.asset]?.name, out: v.out - v.start, text: c.layers.some(l => l.text?.text === 'MY EDIT') } })()`)
-ok('slot filled with the new clip, text kept', info.asset === 'subject.mp4' && info.assets.length === 1 && info.text, JSON.stringify(info))
-ok('clip shorter than slot ends with the clip', info.out <= 3.01, info.out)
-ok('done button', await page.locator('.tp-sheet footer button:has-text("Done")').count() === 1)
-await page.screenshot({ path: 'test-out/tpl-filled.png' })
-console.log(bad ? `FAILED ${bad}` : 'all passed')
-await close(); if (bad) process.exit(1)
+import { checker } from './stack/lab'
+mkdirSync('test-out', { recursive: true }); const { ok, end } = checker(), errors: string[] = []
+const file = (f: string) => ({ n: f.split('/').pop()!, b: readFileSync(f).toString('base64') })
+async function go(phone: boolean) {
+  const { page, close } = await open(phone ? 'index.html?mobile' : 'index.html?pro', phone ? { width: 390, height: 844 } : { width: 1400, height: 900 }, phone); page.on('pageerror', e => errors.push(e.message))
+  const wait = (n: number) => page.waitForTimeout(n), count = (q: string) => page.locator(q).count(), sh = (n: string) => page.screenshot({ path: `/tmp/shots/tpl-${phone ? 'm-' : ''}${n}.png` }), until = (js: string, ms = 30000) => page.waitForFunction(js, undefined, { timeout: ms }).then(() => true, () => false)
+  const comp = () => page.evaluate(`JSON.parse(JSON.stringify(ea.get().project.comps[ea.get().project.order[0]]))`) as Promise<any>
+  await page.click(phone ? 'text=Mobile style' : 'text=Pro style'); await page.waitForSelector(phone ? '.m-home' : '.home'); await page.waitForSelector('.tg-row .tg-card')
+  ok('templates are right there on the home screen', await count('.tg-row .tg-card') >= 8)
+  await page.click(phone ? '.m-ctas button:has-text("Templates")' : '.home button:has-text("Templates")'); await page.waitForSelector('.tg-grid .tg-card:not(.tg-ghost)'); await wait(1200)
+  const all = await count('.tg-grid .tg-card:not(.tg-ghost)'); ok('the page has all of them', all >= 20, all); await sh('page')
+  ok('only a few move at a time', await page.evaluate(`[...document.querySelectorAll('.tg video, .tg-row video')].filter(v => !v.paused).length`) as number <= (phone ? 4 : 10))
+  await page.click('.tg-cats button:has-text("Photos")'); await wait(200); const some = await count('.tg-grid .tg-card:not(.tg-ghost)'); ok('a kind shows only its own', some >= 3 && some < all, some)
+  await page.fill('.tg-find input', 'birthday'); await wait(400); ok('search looks at everything', await count('.tg-grid .tg-card:has-text("Happy birthday")') === 1); await page.fill('.tg-find input', 'zzzz'); await wait(400); ok('and says when nothing fits', await count('.tg-none') === 1); await page.click('text=Clear the search'); await wait(200); ok('clearing brings them back', await count('.tg-grid .tg-card:not(.tg-ghost)') >= 3)
+  await page.click('.tg-cats button:text-is("All")'); await page.click('.tg-make'); await wait(300); ok('becoming a creator asks to sign in first', await count('.tp-sheet:has-text("Sign in first")') === 1); await page.keyboard.press('Escape'); await wait(200); ok('closing that goes back to the page', await count('.tg') === 1 && await count('.tp-sheet') === 0)
+  // ---- use one, with no account and no connection
+  await page.context().setOffline(true); await wait(200); await page.click('.tg-grid .tg-card:has-text("Quiet quote")'); await wait(400); await sh('one'); await page.click('footer button:has-text("Use template")'); ok('it opens without a connection', await until(`document.querySelector('.tp-slots')`)); await page.context().setOffline(false); ok('and the page is out of the way', await count('.tg') === 0)
+  await page.click('footer button:has-text("Later")'); await wait(900); ok('an empty spot isn’t called a missing file', await count('.lostbar, .m-lost') === 0); await sh('empty'); await page.click('.tg-left'); ok('and one tap brings the list back', await count('.tp-slots') === 1)
+  let c = await comp(); ok('with the words in boxes to change', await count('.tg-words textarea') === c.layers.filter((l: any) => l.type === 'text').length); await page.locator('.tg-words textarea').first().fill('Long nights\nmake the best\nedits.'); c = await comp(); const T = c.layers.find((l: any) => l.text?.text.startsWith('Long nights')); ok('new words land in the edit', !!T); ok('and the colored word stays colored', T?.text.marks?.[0] && T.text.text.slice(T.text.marks[0].a, T.text.marks[0].b) === 'best', T?.text.marks); await sh('fill')
+  const put = async (files: string[], how: string) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click(how)]); await fc.setFiles(files) }
+  await put(['test-media/subject.mp4'], '.tp-slots button:has-text("Clip 1")'); ok('one spot, one clip', await until(`document.querySelectorAll('.tp-slots button.done').length === 1`)); c = await comp(); const v = c.layers.find((l: any) => l.type === 'video'); ok('a clip that’s too short is slowed to fill its time', v.out === 7 && v.p.speed.v < 50, [v.out, v.p.speed]); await page.click('footer button:has-text("Watch it")'); ok('and it plays', await until(`ea.get().playing`, 4000)); await page.evaluate(`ea.get().playing && document.querySelector('${phone ? '.m-tr .play' : '[aria-label^="Pause"], [title^="Pause"]'}')?.click()`)
+  // ---- all at once
+  await page.evaluate(`import('/src/templates/Templates.tsx').then(m => m.openTemplates())`); await page.waitForSelector('.tg-grid .tg-card:not(.tg-ghost)'); await page.click('.tg-grid .tg-card:has-text("Now playing")'); await page.click('footer button:has-text("Use template")'); await page.click('text=Don’t save', { timeout: 1500 }).catch(() => {}); await page.waitForSelector('.tp-slots'); ok('a song is offered but not required', await count('.tp-slots button:has-text("(if you like)")') === 1); await page.click('.tp-sheet header .x')
+  const filled = await page.evaluate(async (fs: any) => { const A: any = await import('/src/templates/api.ts' as any), S: any = await import('/src/templates/starters.ts' as any), W = window as any, F = fs.map((f: any) => new File([Uint8Array.from(atob(f.b), ch => ch.charCodeAt(0))], f.n, { type: f.n.endsWith('png') ? 'image/png' : f.n.endsWith('wav') ? 'audio/wav' : 'video/mp4' })), p = S.starterDoc('s-dump'); W.ea.loadProject(p, null); A.useFill.setState({ open: false, slots: Object.keys(p.assets) }); const n = await A.fillAll(F); const q = W.ea.get().project; return { n, left: Object.values(q.assets).filter((a: any) => a.bytes === 0).length, files: Object.keys(q.assets).length, kinds: [...new Set(Object.values(q.comps).flatMap((c: any) => c.layers.filter((l: any) => l.asset).map((l: any) => l.type)))] } }, [file('test-media/subject.mp4'), file('/tmp/face/figure.png')]) as any
+  ok('two files fill eight spots, each brought in once', filled.n === 8 && filled.left === 0 && filled.files === 2, filled); ok('photos and videos both work in any spot', filled.kinds.length === 2, filled.kinds)
+  // ---- every one of them draws something at every part of it, with real media in
+  if (!phone) { const blank = await page.evaluate(async (f: any) => { const A: any = await import('/src/templates/api.ts' as any), S: any = await import('/src/templates/starters.ts' as any), { Renderer }: any = await import('/src/engine/renderer.ts' as any), W = window as any, F = new File([Uint8Array.from(atob(f.b), ch => ch.charCodeAt(0))], f.n, { type: 'image/png' }), cv = new OffscreenCanvas(16, 16), r = new Renderer(cv, 512), out: string[] = []; for (const s of S.STARTERS) { const p = S.starterDoc(s.id); W.ea.loadProject(p, null); A.useFill.setState({ open: false, slots: Object.keys(p.assets) }); await A.fillAll([F]); const q = W.ea.get().project; for (const k of [.12, .5, .93]) { await r.render(q, q.order[0], s.dur * k, { scale: 160 / s.w, samples: 1 }); const g = new OffscreenCanvas(40, 40).getContext('2d')!; g.drawImage(cv, 0, 0, 40, 40); const d = g.getImageData(0, 0, 40, 40).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { const y = (d[i] + d[i + 1] + d[i + 2]) / 3; lo = Math.min(lo, y); hi = Math.max(hi, y) } if (hi - lo < 24) out.push(`${s.id} at ${k}`) } } return out }, file('/tmp/face/figure.png')) as string[]; ok('all of them draw a picture from start to end', !blank.length, blank) }
+  await page.evaluate(`location.hash = '#t=s-velocity'`); ok('a link opens a ready-made one', await until(`document.querySelector('.tp-sheet h2')?.textContent === 'Velocity'`)); await close()
+}
+try { await go(false); await go(true); ok('no errors along the way', !errors.length, errors) } catch (e) { ok('ran to the end', false, (e as Error).message.slice(0, 900)) }
+process.exit(end() ? 1 : 0)

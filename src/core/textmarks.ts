@@ -24,7 +24,9 @@ export function moveMarks(m: Mark[] | undefined, was: string, now: string): Mark
   while (q < most - p && was[was.length - 1 - q] === now[now.length - 1 - q]) q++
   // everything from p to `end` was replaced
   const end = was.length - q, by = now.length - was.length
-  return tidy(m.map(x => ({
+  // a colored word that was in the replaced part, and is in what replaced it, keeps its color there
+  let seek = p; const again = (x: Mark): Mark | null => { const w = was.slice(x.a, x.b), i = x.a >= p && x.b <= end && w.trim() ? now.indexOf(w, seek) : -1; if (i < 0 || i + w.length > now.length - q || /[\p{L}\p{N}]/u.test((now[i - 1] ?? ' ') + (now[i + w.length] ?? ' '))) return null; seek = i + w.length; return { ...x, a: i, b: i + w.length } }
+  return tidy(m.map(x => again(x) ?? ({
     ...x,
     a: x.a < p ? x.a : x.a >= end ? x.a + by : now.length - q,
     // at its own end a colored word grows with what's typed right after it, but not past a space or a new line

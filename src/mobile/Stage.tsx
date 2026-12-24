@@ -1,3 +1,4 @@
+import { SpotsLeft } from '../templates/Templates'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import type { Comp, Layer } from '../core/types'
@@ -67,5 +68,5 @@ export function Stage() {
   }, [c, sel, t, z, ox, oy, playing, mask])
   return <div className="m-stage" ref={box}><canvas ref={cv} style={{ left: ox, top: oy, width: c.w * z, height: c.h * z }} />
     <svg className={cx('m-over')}>{sn.x && <line x1={sz.w / 2} x2={sz.w / 2} y1={oy} y2={oy + c.h * z} />}{sn.y && <line y1={sz.h / 2} y2={sz.h / 2} x1={ox} x2={ox + c.w * z} />}{over}</svg>
-    {missing > 0 && <button className="m-lost" onClick={() => open('missing')}><TriangleAlert size={14} />{missing} missing {missing === 1 ? 'clip' : 'clips'}. {shared ? 'Tap to add your own copy.' : `Tap to find ${missing === 1 ? 'it' : 'them'}.`}</button>}</div>
+    <SpotsLeft />{missing > 0 && <button className="m-lost" onClick={() => open('missing')}><TriangleAlert size={14} />{missing} missing {missing === 1 ? 'clip' : 'clips'}. {shared ? 'Tap to add your own copy.' : `Tap to find ${missing === 1 ? 'it' : 'them'}.`}</button>}</div>
 }

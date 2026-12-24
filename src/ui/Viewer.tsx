@@ -1,3 +1,4 @@
+import { SpotsLeft } from '../templates/Templates'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Grid3x3, Maximize, Pause, Play, Repeat, SkipBack, SkipForward, StepBack, StepForward, TriangleAlert, Camera, Wind } from 'lucide-react'
 import type { Comp, Layer, MaskPoint } from '../core/types'
@@ -157,6 +158,7 @@ export function Viewer() {
         {pen.length > 0 && <g><polyline className="mask on" points={flatten(pen, false).map(p => P(p[0], p[1])).join(' ')} />{pen.map((p, i) => <rect key={i} className="hd mk" x={p.x * z + ox - 4} y={p.y * z + oy - 4} width="8" height="8" pointerEvents="none" />)}</g>}
         <Cursors z={z} ox={ox} oy={oy} comp={c.id} />
       </svg>
+      <SpotsLeft />
       {missing.length > 0 && <button className="lostbar" onPointerDown={e => e.stopPropagation()} onClick={() => set({ tab: 'project' })}><TriangleAlert size={14} />{missing.length} media {missing.length === 1 ? 'file is' : 'files are'} missing. {shared ? 'Clips stay on each person’s own device: add your copy in the Project panel.' : 'Relink in the Project panel.'}</button>}
       {!c.layers.length && <div className="hint"><b>Drop a clip here to start</b><span>or press Ctrl+I to import</span></div>}
       {pen.length > 0 && <div className="tip">Click the first point to close the path{tool === 'pen' ? ', or press Enter to leave it open' : ''}</div>}

@@ -1,7 +1,7 @@
 import type { Layer, TextDoc } from './types'
 import { mkEffect } from './factory'
 
-/** A ready-made text look: a style and an in/out animation in one, like CapCut's text menu. */
+/** A ready-made text look: a style and an in/out animation in one. */
 export interface TextPreset {
   id: string
   name: string
@@ -47,7 +47,7 @@ export const TEXT_PRESETS: TextPreset[] = [
   { id: 'bebas', name: 'Headline', cat: 'Clean', font: 'Bebas Neue', weight: 400, caps: true, fill: [1, 1, 1], animIn: 'Rise', animInDur: 0.6, animBy: 'line' },
   { id: 'elegant', name: 'Elegant', cat: 'Cinematic', font: 'Playfair Display', weight: 700, fill: [1, 1, 1], animIn: 'Fade', animInDur: 0.8, animBy: 'word' },
   { id: 'gold', name: 'Gold', cat: 'Cinematic', font: 'Cinzel', weight: 700, caps: true, fill: [1, 0.95, 0.72], fillB: [0.76, 0.52, 0.13], gloss: true, stroke: [0.22, 0.13, 0], strokeW: 3, animIn: 'Rise', animInDur: 0.7, animBy: 'line' },
-  // Trending: TikTok / CapCut typography-edit looks
+  // Trending: looks from typography edits
   { id: 'negative', name: 'Negative', cat: 'Trending', sample: 'Aa', font: 'Anton', weight: 400, caps: true, fill: [1, 1, 1], blend: 'difference', bg: 'linear-gradient(135deg,#ff5f6d,#2193b0 55%,#f9d423)', animIn: 'Slide', animInDur: 0.5, animBy: 'word' },
   { id: 'mirror', name: 'Slide Mirror', cat: 'Trending', font: 'Archivo Black', weight: 400, caps: true, fill: [1, 1, 1], mirror: true, animIn: 'Slide', animInDur: 0.55, animBy: 'word' },
   { id: 'floor', name: '3D Floor', cat: 'Trending', font: 'Press Start 2P', weight: 400, caps: true, fill: [1, 1, 1], tilt: 62, fx: 'shadow', animIn: 'Rise', animInDur: 0.6, animBy: 'char' },

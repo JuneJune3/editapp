@@ -23,6 +23,8 @@ export interface Template {
   id: string; creator: string; creator_name: string; name: string; about: string; tags: string[]
   thumb: string | null; preview: string | null; slots: number; w: number; h: number; dur: number; uses: number; created_at: string
   /** set when it was made from someone else's template */
+  /** every spot is for a photo; only known for the ready-made ones */
+  photos?: boolean
   remix_of?: string | null; remix_name?: string | null; remix_by?: string | null; remixes?: number
 }
 export interface Creator { person: string; name: string; about: string; links: string; status: 'pending' | 'approved' | 'rejected'; created_at: string }
@@ -43,7 +45,15 @@ export async function feed(sort: Sort, q = '', mine = false): Promise<Template[]
   return (data ?? []) as Template[]
 }
 
-export async function oneTemplate(id: string): Promise<Template | null> { const { data, error } = await supa().from('templates').select(COLS).eq('id', id).maybeSingle(); err(error); return data as Template | null }
+/** The ones that come with EditApp, as entries in the same list. */
+export async function readyMade(): Promise<(Template & { cat: string; season?: string })[]> {
+  const S = await import('./starters')
+  return S.STARTERS.map(s => ({ s, p: S.starterDoc(s.id)! })).map(({ s, p }) => ({ id: s.id, creator: '', creator_name: 'EditApp', name: s.name, about: s.about, tags: s.tags, thumb: `tpl/${s.id}.jpg`, preview: `tpl/${s.id}.mp4`, slots: S.spots(p), photos: Object.values(p.assets).every(a => a.kind !== 'video'), w: s.w, h: s.h, dur: s.dur, uses: 0, created_at: '', cat: s.cat, season: s.season }))
+}
+export const isReady = (id: string) => id.startsWith('s-')
+export async function oneTemplate(id: string): Promise<Template | null> {
+  if (isReady(id)) return (await readyMade()).find(t => t.id === id) ?? null
+  const { data, error } = await supa().from('templates').select(COLS).eq('id', id).maybeSingle(); err(error); return data as Template | null }
 
 /** Your own creator application, if you sent one. */
 export async function myCreator(): Promise<Creator | null> {
@@ -105,6 +115,7 @@ export const emptySlots = (p: Project) => Object.values(p.assets).filter(a => !a
 
 /** The edit inside a template. Getting it counts as a use, which pays the creator (once per person). */
 async function docOf(t: Template): Promise<Project> {
+  if (isReady(t.id)) { const p = (await import('./starters')).starterDoc(t.id); if (!p) throw new Error('That template isn’t there any more.'); return p }
   const kept = await savedDoc(t.id); if (kept) return check(kept)
   if (!online()) throw new Error('You’re offline. Save templates while you have a connection to use them any time.')
   if (!me()) throw new Error('Sign in to use templates. It’s free.')
@@ -112,12 +123,13 @@ async function docOf(t: Template): Promise<Project> {
   return check(JSON.parse(JSON.stringify(data)))
 }
 /** Open a copy, then ask for your media. A remix skips that step and goes straight to the editor. */
-export async function useTemplate(t: Template, remix = false) {
-  if (!(await confirmLeave())) return
+export async function useTemplate(t: Template, remix = false): Promise<boolean> {
+  if (!(await confirmLeave())) return false
   const p = await docOf(t)
-  p.id = uid('p'); p.name = remix ? `${t.name} remix` : t.name; p.from = { id: t.id, name: t.name, by: t.creator_name }
+  p.id = uid('p'); p.name = remix && !isReady(t.id) ? `${t.name} remix` : t.name; if (!isReady(t.id)) p.from = { id: t.id, name: t.name, by: t.creator_name }
   openNew(p); set({ time: 0 }); void usedFonts()
   useFill.setState({ open: !remix, slots: Object.keys(p.assets) })
+  return true
 }
 /** Start a new edit with the timing, effects, text and transitions of one of your own, and your new clips in it. */
 export async function copyStyle(p: Project) {
@@ -129,15 +141,27 @@ export async function copyStyle(p: Project) {
 /** Keep a template on this device for when there's no connection. */
 export const saveForLater = async (t: Template) => keepTemplate(t, await docOf(t))
 
+/** Put several files in at once: each goes into the next empty spot of its kind. More spots than files start over with the first one. */
+export async function fillAll(files: File[], on?: (n: number, all: number) => void): Promise<number> {
+  const empty = () => useFill.getState().slots.filter(id => get().project.assets[id]?.bytes === 0), sound = (f: File) => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(f.name)
+  const songs = files.filter(sound), seen = files.filter(f => !sound(f)), at = (audio: boolean) => empty().filter(id => (get().project.assets[id].kind === 'audio') === audio), looks = at(false), tunes = at(true)
+  const todo: [string, File][] = [...(seen.length ? looks.map((id, i) => [id, seen[i % seen.length]] as [string, File]) : []), ...tunes.slice(0, songs.length).map((id, i) => [id, songs[i]] as [string, File])]
+  // the same file twice is brought in once, and used in both places
+  const had = new Map<File, string>(); let n = 0
+  for (const [id, f] of todo) { on?.(n, todo.length); const a = await fillSlot(id, f, had.get(f)); if (a) had.set(f, a); n++ }
+  return n
+}
+
 /** Put your file into a slot: the new media takes the slot's place, size and timing. */
-export async function fillSlot(slot: string, f: File): Promise<void> {
+export async function fillSlot(slot: string, f: File, again?: string): Promise<string | undefined> {
   const s0 = get().project.assets[slot]; if (!s0) return
-  const [id] = await importMedia([f], false)
+  const [id] = again && get().project.assets[again] ? [again] : await importMedia([f], false)
   const a = id && get().project.assets[id]; if (!a) throw new Error('That file couldn’t be opened.')
   if ((s0.kind === 'audio') !== (a.kind === 'audio')) { edit('Remove file', p => { delete p.assets[id] }); throw new Error(s0.kind === 'audio' ? 'Pick a song or a video with sound.' : 'Pick a video or a photo.') }
   edit('Fill slot', p => {
     for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.asset === slot) refit(l, s0, a)
     delete p.assets[slot]
   })
+  return id
 }
 

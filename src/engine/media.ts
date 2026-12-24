@@ -7,6 +7,8 @@ import { interpolate } from './flow'
 /** Where bytes come from. The desktop shell reads files by path; the browser build keeps Blobs. */
 export interface FileIO { size(path: string): Promise<number>; read(path: string, start: number, end: number): Promise<Uint8Array> }
 export const io: { blobs: Map<string, Blob>; files: FileIO | null } = { blobs: new Map(), files: null }
+/** A place in a template that's waiting for a clip: there is no file yet, so nothing is lost. */
+export const isSpot = (a: Asset) => a.bytes === 0 && !a.path && !io.blobs.has(a.id)
 export const available = (a: Asset) => io.blobs.has(a.id) || (!!a.path && !!io.files)
 
 function source(a: Asset) {

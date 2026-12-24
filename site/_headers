@@ -21,6 +21,10 @@
   Content-Security-Policy: default-src 'none'; script-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Cache-Control: no-store
 
+/templates/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; img-src 'self'; media-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
 /open/*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src https://dkvcuzqrjramglugridj.supabase.co; img-src 'self' https://dkvcuzqrjramglugridj.supabase.co; media-src https://dkvcuzqrjramglugridj.supabase.co; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
@@ -31,7 +35,7 @@
 
 /t/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src https://dkvcuzqrjramglugridj.supabase.co; img-src 'self' https://dkvcuzqrjramglugridj.supabase.co; media-src https://dkvcuzqrjramglugridj.supabase.co; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self' https://dkvcuzqrjramglugridj.supabase.co; img-src 'self' https://dkvcuzqrjramglugridj.supabase.co; media-src 'self' https://dkvcuzqrjramglugridj.supabase.co; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
 /c/*
   ! Content-Security-Policy

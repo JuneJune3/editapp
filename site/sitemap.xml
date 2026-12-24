@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://editapp.pages.dev/</loc></url>
   <url><loc>https://editapp.pages.dev/app/</loc></url>
+  <url><loc>https://editapp.pages.dev/templates/</loc></url>
   <url><loc>https://editapp.pages.dev/privacy</loc></url>
   <url><loc>https://editapp.pages.dev/terms</loc></url>
 </urlset>

@@ -6,7 +6,7 @@
   let id; try { id = decodeURIComponent(raw) } catch { id = '' }
   const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const say = (title, text = '', hint = '') => { $('title').textContent = title; $('text').textContent = text; $('hint').textContent = hint; document.title = title + ': EditApp' }
-  const fit = { join: /^[a-z0-9]{4,8}$/i, t: /^[0-9a-f-]{36}$/i, c: /^@?[a-z0-9_-]{3,40}$/i, add: /^@?[a-z0-9_]{3,20}$/i, hi: /^[a-z0-9]{6,12}$/i, look: /^[\w-]{20,1200}$/ }[word]
+  const fit = { join: /^[a-z0-9]{4,8}$/i, t: /^(?:s-[a-z0-9]{2,20}|[0-9a-f-]{36})$/i, c: /^@?[a-z0-9_-]{3,40}$/i, add: /^@?[a-z0-9_]{3,20}$/i, hi: /^[a-z0-9]{6,12}$/i, look: /^[\w-]{20,1200}$/ }[word]
   if (!fit || !fit.test(id)) { say('This link doesn’t work', 'Check that it was copied whole, or ask for a new one.'); $('buttons').append(make('a', { className: 'button', href: '/' , textContent: 'What is EditApp?' })); return }
   id = word === 'look' ? id : word === 'join' ? id.toUpperCase() : id.toLowerCase().replace(/^@/, '')
   const web = `/app/#${word}=${id}`, deep = `editapp://${word}/${id}`
@@ -25,6 +25,12 @@
   if (word === 'look') { say('A text look for you', 'Someone made this look in EditApp. Open it to see it, keep it and use it on your own words.'); return buttons('Open') }
   if (word === 'add') { say('@' + id + ' is on EditApp', 'Add them as a friend to text, call and edit together.'); return buttons('Add friend') }
   try {
+    if (word === 't' && id.startsWith('s-')) {
+      const t = (await (await fetch('/templates/list.json')).json())[id]
+      if (!t) return say('That template is gone', 'There are more on the templates page.')
+      say(t.name, `${t.about} Add ${t.slots === 1 ? 'your clip' : `your own ${t.slots} clips`} and it’s yours.`, 'Free, no account needed.')
+      $('show').append(make('video', { src: `/app/tpl/${id}.mp4`, poster: `/app/tpl/${id}.jpg`, muted: true, loop: true, autoplay: true, playsInline: true, controls: true, className: 'tpl' })); return buttons('Use it')
+    }
     if (word === 't') {
       const [t] = await ask(`templates?id=eq.${id}&select=name,about,creator,creator_name,uses,slots,preview,thumb,w,h,remix_name,remix_by`)
       if (!t) return say('That template is gone', 'It may have been removed by its creator.')

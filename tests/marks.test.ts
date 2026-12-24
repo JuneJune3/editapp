@@ -18,7 +18,7 @@ describe('coloring some of the words', () => {
     const s = 'make it pop now', m = word(s, 'pop'), go = (now: string) => show(moveMarks(m, s, now), now.length).replace(/\./g, ' ').split('').map((c, i) => c === 'r' ? now[i] : ' ').join('').trim()
     expect(go('please make it pop now')).toBe('pop'); expect(go('make it pop right now')).toBe('pop'); expect(go('make it pop')).toBe('pop')
     expect(go('make it poop now')).toBe('poop'); expect(go('make it pops now')).toBe('pops'); expect(go('make it po now')).toBe('po')
-    expect(go('make it now')).toBe(''); expect(go('')).toBe(''); expect(go('make pop now')).toBe('pop'); expect(go('make it\npop now')).toBe('pop')
+    expect(go('now make it all pop please')).toBe('pop'); expect(go('totally new words with pop in them')).toBe('pop'); expect(go('a popular one')).toBe(''); expect(go('make it now')).toBe(''); expect(go('')).toBe(''); expect(go('make pop now')).toBe('pop'); expect(go('make it\npop now')).toBe('pop')
   })
   it('never loses the color of letters nobody touched, or leaves the text', () => {
     let k = 5; const rnd = (n: number) => (k = (k * 16807) % 2147483647) % n

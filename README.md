@@ -18,8 +18,8 @@ The Windows installer isn't signed with a paid certificate, so Windows may warn 
 
 The app asks which one you want on first start. Switch any time from the menu; both open the same projects.
 
-- **Mobile style**: a main track, big tools and touch controls, in the spirit of CapCut, Blurrr and Alight Motion
-- **Pro style**: layers, panels, a graph editor and shortcuts, laid out like After Effects
+- **Mobile style**: a main track, big tools and touch controls, made for phones and quick edits
+- **Pro style**: layers, panels, a graph editor and shortcuts, made for computers and bigger edits
 
 ## Editing together
 
@@ -40,7 +40,7 @@ Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 - **Edit by typing**: write what you want (“zoom on every beat, shake it on the drop”). It turns into ordinary layers, and one tap takes it all back.
 - **Find clips** picks the best short moments from a long video, gives each a score, and cuts it into its own vertical comp with captions. It can keep the speaker in the frame.
 - **Clips from a link** (Windows and Android apps): paste a YouTube or Twitch link, optionally just part of it, and the video downloads straight to your device with yt-dlp and FFmpeg. The tools are fetched once from their official GitHub releases and checked against the published SHA-256 sums. Not in browsers, iPhone, Mac or Linux.
-- **Auto captions**: in any text look, with the word being said lit up.
+- **Auto captions**: in any text look, yours included, with the word being said lit up. Pick how they appear, the font, size, colors, outline, a box behind them, how many words at a time and where. Open it again to change all of them at once, or press **Same look for all captions** on one you styled by hand.
 - **Edit by words**: strike words out of the transcript and the video closes up. Finds the ums and repeats for you. **Search your clips** jumps to where something is said.
 - **Opening line**, **Emojis and zooms** and **Lyric video**: written and timed for you.
 - **Face and object tracking**: stick text or a picture to it, blur it or everyone else, keep it in the frame, zoom in on the beat, big head, glowing eyes. YuNet and our own tracker, on your device, free.
@@ -56,7 +56,7 @@ Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 
 ## Templates
 
-A CapCut-style feed of edits shared by creators. **Use template** opens a copy with empty spots that you fill with your own clips, photos and song. Anyone signed in can **apply to be a creator**; approved creators share an edit with **Share as template** and earn 2 AI credits each time a new person uses it. Earned credits never run out. Templates can be saved for offline use and remixed, and every creator has a page. A **weekly challenge** has a new theme every Monday; the app owner checks each video before anyone sees it. **Clip battles** put two friends' clips side by side for their friends to vote on, and **Top creators** lists whose templates people use most.
+Twenty ready-made templates come with the app and work right away, offline and without an account. Below them are edits shared by creators. **Use template** opens a copy with empty spots: pick your clips and photos all at once or one by one, add a song if you like, and change the words. The ready-made ones are written in `src/templates/starters.ts`; `npx tsx scripts/starters.ts` draws their previews and the website's templates page. Anyone signed in can **apply to be a creator**; approved creators share an edit with **Share as template** and earn 2 AI credits each time a new person uses it. Earned credits never run out. Templates can be saved for offline use and remixed, and every creator has a page. A **weekly challenge** has a new theme every Monday; the app owner checks each video before anyone sees it. **Clip battles** put two friends' clips side by side for their friends to vote on, and **Top creators** lists whose templates people use most.
 
 ## Clips and posting
 
@@ -70,11 +70,11 @@ Uploading straight to YouTube is built, but only the owner can switch it on. You
 
 Both are optional and off until the owner turns them on in the app, under **Things to review**, **Payments**. Plus is a monthly plan with more AI credits a day; everything else stays free. A one-time tip gets people AI credits, an app color, a heart by their name, and money off Plus.
 
-People pay on EditApp's own page (`site/plus/`), and Stripe handles the card. `worker/pay.js` talks to Stripe, checks that messages really come from it, and writes down how each plan stands. It needs a restricted Stripe key, added to the worker as the secret `STRIPE_KEY`, that may write Checkout Sessions, Customers, Subscriptions, Invoices, Products, Prices, Coupons and Webhook Endpoints, and read Charges.
+People pay on EditApp's own page (`site/plus/`), and Stripe handles the card. `worker/pay.js` talks to Stripe, checks that messages really come from it, and writes down how each plan stands. It needs a restricted Stripe key, added to the worker as the secret `STRIPE_KEY`, that may write Checkout Sessions, Customers, Subscriptions, Invoices, Products, Prices, Coupons, SetupIntents and Webhook Endpoints, and read Charges.
 
 ## Text looks
 
-A CapCut-style menu of ready-made text looks (**Looks** tab on mobile, **Ready-made looks** in the Pro text controls). Keep the look of your own text under **Yours**, and send it to anyone as a link; the whole look is in the link. Each tile shows a live animated preview; tap one to apply the whole thing — font, colour, outline, glow and an in-animation — to your text at once. Looks like Neon, Caption, Punch, Comic, Typewriter and Wave are built from the engine's per-character animations (now including Bounce, Wave, Elastic and Roll), so they render and export the same as hand-made text. The typography-edit looks — **Chrome, Holo, Gold, Big Title, Kinetic** — use a new gradient/gloss text fill (icy chrome, holographic, metallic gold) for the big-bold-caps style popular in TikTok typography edits.
+A menu of ready-made text looks (**Looks** tab on mobile, **Ready-made looks** in the Pro text controls). To color only some words, select them in the text box, or tap them under it, and pick a color. The color stays on those letters while you keep typing. Keep the look of your own text under **Yours**, and send it to anyone as a link; the whole look is in the link. Each tile shows a live animated preview; tap one to apply the whole thing — font, colour, outline, glow and an in-animation — to your text at once. Looks like Neon, Caption, Punch, Comic, Typewriter and Wave are built from the engine's per-character animations (now including Bounce, Wave, Elastic and Roll), so they render and export the same as hand-made text. The typography-edit looks — **Chrome, Holo, Gold, Big Title, Kinetic** — use a new gradient/gloss text fill (icy chrome, holographic, metallic gold) for the big-bold-caps style popular in TikTok typography edits.
 
 ## Quick start (Pro style)
 
@@ -84,7 +84,7 @@ A CapCut-style menu of ready-made text looks (**Looks** tab on mobile, **Ready-m
 4. Add a preset or an effect by double-clicking it, or type in the search box and press Enter.
 5. Press **Export**.
 
-Press F1 in the app for all shortcuts. Many match After Effects.
+Press F1 in the app for all shortcuts.
 
 ## Build it yourself
 
@@ -101,8 +101,8 @@ npm run build:android  # prepare android/, then build it with Gradle or Android 
 
 `npm run test:engine`, `npm run test:ui` and the other files in `tests/` drive a real browser and need Google Chrome and ffmpeg.
 
-[How the design combines After Effects, CapCut, Alight Motion and Blurrr](docs/DESIGN.md)
+[How EditApp is designed and built](docs/DESIGN.md)
 
 ## License
 
-MIT. Bundled parts keep their own licenses: see [NOTICE](NOTICE.md). EditApp is an independent project and isn't affiliated with Adobe, CapCut, Alight Motion or Blurrr.
+MIT. Bundled parts keep their own licenses: see [NOTICE](NOTICE.md). EditApp is an independent project.
