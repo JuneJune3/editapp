@@ -5,10 +5,13 @@
  *   POST /highlights   body: JSON { transcript, count, minSec, maxSec, want, dur }          → { clips }
  *   GET  /credits                                                                          → { daily, earned, per_day }
  *   GET  /ice          helpers two devices need to find each other for a voice call (free) → { iceServers }
+ *   /plus/*, /stripe   EditApp Plus, the monthly plan: see pay.js
  * Credits are spent through a database function that only accepts this worker's secret
  * (WORKER_SECRET, set as an encrypted Cloudflare setting, never in this file).
  */
-const SUPA = 'https://dkvcuzqrjramglugridj.supabase.co'
+import { pay } from './pay.js'
+
+let SUPA = 'https://dkvcuzqrjramglugridj.supabase.co'
 const ANON = 'sb_publishable_7ZzMmbkmlpEc9bes5-CpvA_6w9Zyl6d'
 const STT = '@cf/openai/whisper-large-v3-turbo'
 const LLM = '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
@@ -61,6 +64,12 @@ export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors })
     const url = new URL(req.url)
+    if (env.SUPA_URL) SUPA = env.SUPA_URL   // only tests set this
+    if (url.pathname === '/stripe' || url.pathname.startsWith('/plus/')) {
+      try { return await pay({ env, rpc, json, fail, who })(req, url) }
+      // Stripe's own messages are for the owner, not for people paying; what our database says is readable
+      catch (e) { if (e.stripe) console.error('stripe', e.status, e.stripe.type, e.stripe.code, e.message); return fail(e.stripe ? (url.pathname === '/plus/setup' ? `Stripe says: ${e.message}` : 'The payment service had a problem. Nothing was charged. Try again in a minute.') : e.message, e.code || (e.stripe ? 502 : 400)) }
+    }
     if (url.pathname === '/' ) return json({ ok: true, service: 'EditApp AI' })
     const me = await who(req)
     if (!me) return fail('Sign in to use the built-in AI.', 401)

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EditApp Plus</title>
+<meta name="description" content="EditApp Plus: more AI credits every day.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#121316">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" href="/img/icon.png">
+<link rel="stylesheet" href="/style.css">
+<script src="https://js.stripe.com/endive/stripe.js" defer></script>
+<script src="/plus/plus.js" defer></script>
+</head>
+<body>
+<header class="wrap top"><div class="brand"><a href="/"><img src="/img/icon.png" alt="" width="28" height="28">EditApp</a></div></header>
+<main class="wrap card-page pay">
+  <h1 id="title">EditApp Plus</h1>
+  <p id="text" class="sub" role="status">One moment</p>
+  <form id="form" hidden>
+    <dl class="bill"><div><dt id="what">EditApp Plus, monthly</dt><dd id="price"></dd></div><div id="gets"><dt>AI credits</dt><dd id="credits"></dd></div><div><dt>Account</dt><dd id="email"></dd></div></dl>
+    <div id="card"></div>
+    <p id="wrong" class="wrong" role="alert"></p>
+    <button id="pay" class="button" disabled>Pay</button>
+    <p id="fine" class="note"></p>
+    <p class="note">Your card goes straight to Stripe, which handles our payments. EditApp never sees the number. <a href="/terms.html#plus">Terms</a> and <a href="/privacy.html">privacy</a>.</p>
+  </form>
+  <div class="gets" id="buttons"></div>
+</main>
+<noscript><p class="wrap sub">Paying needs JavaScript turned on.</p></noscript>
+</body>
+</html>

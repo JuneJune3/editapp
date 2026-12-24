@@ -58,7 +58,7 @@ function SignIn() {
     </div>
     {!on && <p className="c-note">You're offline. Signing in needs a connection.</p>}
     {busy && <p className="c-note">Finishing in your browser. Come back here when it's done. <button className="c-link" onClick={() => useAcc.setState({ busy: false })}>Start over</button></p>}
-    <p className="c-note">We get your name and email from them. Your projects are kept in your account so you can open them anywhere; your clips never leave your device. <a href="https://editapp.pages.dev/privacy.html" target="_blank" rel="noreferrer">What we keep</a></p>
+    <p className="c-note">We get your name and email from them. Your projects are kept in your account so you can open them anywhere; your clips stay on your device. <a href="https://editapp.pages.dev/privacy.html" target="_blank" rel="noreferrer">What we keep</a></p>
   </Sheet>
 }
 

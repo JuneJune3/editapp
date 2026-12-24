@@ -8,6 +8,7 @@
 | [Capacitor](https://capacitorjs.com), in the Android app | MIT |
 | AndroidX libraries, in the Android app | Apache-2.0 |
 | React, Zustand, Immer | MIT |
+| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT |
 | [Lucide](https://lucide.dev) icons | ISC |
 | Fonts from [Fontsource](https://fontsource.org): Figtree, Anton, Bebas Neue, Montserrat, Poppins, Oswald, Archivo Black, Barlow Condensed, Bangers, Pacifico, Playfair Display, Cinzel, UnifrakturCook, Press Start 2P, VT323, Space Mono, Rubik Glitch | SIL Open Font License 1.1 |
 | Permanent Marker font | Apache-2.0 |

@@ -137,7 +137,8 @@ h1 { font-size: clamp(2.5rem, 6.4vw, 4.75rem); font-weight: 800; letter-spacing:
 
 .coming h2 { margin-bottom: .5rem; }
 .coming p { color: var(--muted); }
-.coming ul { padding-left: 1.2rem; margin-bottom: 0; }
+.coming ul { padding-left: 1.2rem; margin-block: 1rem; display: grid; gap: .4rem; }
+.coming ul + p { margin-bottom: 0; }
 
 footer { margin-top: clamp(3.5rem, 8vw, 6rem); padding-block: 2rem 3rem; border-top: 1px solid var(--line); }
 footer nav { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; margin-bottom: 1rem; }
@@ -169,3 +170,18 @@ footer p { color: var(--muted); font-size: .9375rem; }
 .tpls a { display: grid; gap: .15rem; text-decoration: none; }
 .tpls img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: .8rem; background: var(--panel); margin-bottom: .3rem; }
 .tpls span { color: var(--muted); font-size: .9rem; }
+
+/* paying for Plus */
+.pay form { width: min(30rem, 100%); display: grid; gap: 1rem; text-align: left; }
+.pay form[hidden] { display: none; }
+.pay form .button { width: 100%; text-align: center; justify-content: center; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
+.pay form .button:disabled { opacity: .55; cursor: default; }
+.bill { margin: 0; background: var(--panel); border-radius: .9rem; padding: .35rem 1.1rem; }
+.bill div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .7rem; }
+.bill div[hidden] { display: none; }
+.bill div + div { border-top: 1px solid var(--line); }
+.bill dt { color: var(--muted); }
+.bill dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; text-align: right; }
+#card { min-height: 14rem; }
+.wrong { color: #ff8e7a; margin: 0; }
+.wrong:empty { display: none; }

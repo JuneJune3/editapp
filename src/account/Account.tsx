@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { ArrowLeft, BadgeCheck, ChevronRight, CircleUser, Gift, Inbox, LogOut, Settings as Gear, Sparkles, Trash2, Trophy, Users, X } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, ChevronRight, CircleUser, Gift, Inbox, LogOut, Settings as Gear, Sparkles, Trash2, Trophy, Users, X, Zap } from 'lucide-react'
 import { refreshCredits, useCredits } from '../ai/builtin'
 import { CopyBtn, Face, openSignIn, shareLink } from '../cloud/Cloud'
 import { unread, usePals } from '../cloud/friends'
@@ -14,6 +14,7 @@ import { cx } from '../ui/bits'
 import { fail, toast } from '../ui/store'
 import { Friends } from './Friends'
 import { deleteAccount, loadProfile, saveProfile, useProfile, type Profile } from './profile'
+import { getPlus, loadPlus, money, stopPlus, usePlus } from './plus'
 import { change, useSettings } from './settings'
 import { SettingsPage } from './SettingsPage'
 import './account.css'
@@ -35,22 +36,37 @@ function EditProfile({ p, done }: { p: Profile; done: () => void }) {
     <div className="ac-btns"><button type="button" className="c-b" onClick={done}>Cancel</button><button className="c-b pri" disabled={busy || !name.trim() || user.length < 3}>{busy ? 'Saving…' : 'Save'}</button></div></form>
 }
 
+/** Only there when Plus is for sale, or you already have it. */
+function Plus() {
+  const { offer, plan } = usePlus(), [busy, setBusy] = useState(false), [sure, setSure] = useState(false)
+  const has = plan?.status === 'active' || plan?.status === 'late'; if (!offer || (!offer.sale && !has)) return null
+  const act = (f: () => Promise<unknown>, say = '') => async () => { setBusy(true); try { await f(); setSure(false); if (say) toast(say) } catch (e) { fail(e) } finally { setBusy(false) } }
+  const day = plan?.until ? new Date(plan.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : ''
+  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{plan?.status === 'active' ? <b>On</b> : !has && <b>{money(offer.cents)}<small> a month</small></b>}</header>
+    {plan?.status === 'late' ? <><p>Your last payment didn’t go through, so Plus is paused. Add a card that works and it comes back on.</p><div className="ac-btns"><button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button><button className="c-b pri" disabled={busy} onClick={act(getPlus)}>Update card</button></div></>
+      : plan?.status === 'active' ? <><p>{plan.ending ? `Cancelled. You keep ${offer.credits} AI credits a day until ${day}.` : `${offer.credits} AI credits every day. Renews on ${day}.`}</p><div className="ac-btns">{plan.ending ? <button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(false), 'Plus stays on.')}>Keep Plus</button> : !sure && <button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button>}</div></>
+      : <><p>{offer.credits} AI credits every day instead of 30. It also helps keep EditApp free. Everything else stays free for everyone.</p><div className="ac-btns"><small>Cancel any time.</small><button className="c-b pri" disabled={busy} onClick={act(getPlus)}>{busy ? 'Opening…' : 'Get Plus'}</button></div></>}
+    {sure && has && <div className="ac-sure"><p>{plan?.status === 'late' ? 'Cancel Plus? You won’t be charged again.' : `Cancel Plus? You won’t be charged again, and you keep it until ${day}.`}</p><div className="ac-btns"><button className="c-b" onClick={() => setSure(false)}>Go back</button><button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(true), 'Plus is cancelled.')}>Cancel Plus</button></div></div>}
+  </section>
+}
+
 function Me() {
   const who = useAcc(s => s.me), { p, admin } = useProfile(), credits = useCredits(s => s.c), ending = useSettings(s => s.ending), [edit, setEdit] = useState(false), [bye, setBye] = useState(false), [busy, setBusy] = useState(false)
-  useEffect(() => { if (who) { void loadProfile().catch(() => {}); void refreshCredits().catch(() => {}) } }, [who?.id])
+  useEffect(() => { if (who) { void loadProfile().catch(() => {}); void refreshCredits().catch(() => {}); void loadPlus().catch(() => {}) } }, [who?.id])
   if (!who) return <div className="ac-out"><CircleUser size={40} /><h3>You're not signed in</h3><p>Everything on this device works without an account. Sign in to edit with friends, call and text them, use templates and free AI credits, and open your projects anywhere.</p><button className="c-b pri" onClick={openSignIn}>Sign in</button></div>
   const invite = p ? `${SITE}/hi/${p.invite}` : ''
   return <>
     <section className="ac-who"><Face id={who.id} name={p?.name ?? who.name} size={64} /><div><h3>{p?.name ?? who.name}</h3><span>{p ? '@' + p.username : ' '}</span>{p?.bio && <p>{p.bio}</p>}</div>{!edit && p && <button className="c-b" onClick={() => setEdit(true)}>Edit</button>}</section>
     {edit && p && <EditProfile p={p} done={() => setEdit(false)} />}
     <section className="ac-card"><header><Sparkles size={17} /><h4>AI credits</h4><b>{credits ? credits.daily + credits.earned : '–'}</b></header>
-      {credits && <p>{credits.daily} of today's {credits.per_day} free ones, and {credits.earned} earned. Earned credits never run out.</p>}
+      {credits && <p>{credits.daily} of today's {credits.per_day}, and {credits.earned} earned. Earned credits never run out.</p>}
       <ul className="ac-ways">
         <li><Users size={15} /><span>Invite a friend</span><em>+20 each</em></li>
         <li><Trophy size={15} /><button className="c-link" onClick={() => { closeAccount(); openChallenge() }}>Win the weekly challenge</button><em>up to +50</em></li>
         <li><BadgeCheck size={15} /><button className="c-link" onClick={() => { closeAccount(); openTemplates('creator') }}>Share templates as a creator</button><em>+2 per person</em></li>
         <li><Gift size={15} /><label><input type="checkbox" checked={ending} onChange={e => change({ ending: e.target.checked })} />Add the “Made with EditApp” ending</label><em>+3 a day</em></li>
       </ul></section>
+    <Plus />
     {p && <section className="ac-card"><header><Users size={17} /><h4>Invite friends</h4></header>
       <p>You and a new friend both get 20 credits when they sign up with your link.{p.joined > 0 ? ` ${p.joined} ${p.joined === 1 ? 'person has' : 'people have'} joined with it.` : ''}</p>
       <div className="ac-link"><code>{invite.replace('https://', '')}</code><CopyBtn text={invite} label="Copy" /><button className="c-b pri" onClick={() => void shareLink('Edit videos with me on EditApp', invite)}>Share</button></div></section>}
@@ -59,7 +75,7 @@ function Me() {
       <button onClick={async () => { await leaveRoom(false); await signOut(); closeAccount(); toast('Signed out. Your projects are still on this device.') }}><LogOut size={17} />Sign out</button>
       <button className="bad" onClick={() => setBye(!bye)}><Trash2 size={17} />Delete my account</button>
     </section>
-    {bye && <section className="ac-card bad"><h4>Delete your account?</h4><p>This removes your profile, friends, messages, lobbies you own, templates, challenge videos, credits and the projects kept in your account, for good. Projects on this device stay.</p><div className="ac-btns"><button className="c-b" onClick={() => setBye(false)}>Keep it</button><button className="c-b pri bad" disabled={busy} onClick={async () => { setBusy(true); try { await deleteAccount(); closeAccount(); toast('Your account is deleted.') } catch (e) { fail(e) } finally { setBusy(false) } }}>{busy ? 'Deleting…' : 'Delete everything'}</button></div></section>}
+    {bye && <section className="ac-card bad"><h4>Delete your account?</h4><p>This removes your profile, friends, messages, lobbies you own, templates, challenge videos, credits and the projects kept in your account, for good. EditApp Plus is cancelled right away. Projects on this device stay.</p><div className="ac-btns"><button className="c-b" onClick={() => setBye(false)}>Keep it</button><button className="c-b pri bad" disabled={busy} onClick={async () => { setBusy(true); try { await deleteAccount(); closeAccount(); toast('Your account is deleted.') } catch (e) { fail(e) } finally { setBusy(false) } }}>{busy ? 'Deleting…' : 'Delete everything'}</button></div></section>}
   </>
 }
 

@@ -42,6 +42,9 @@
 .ac-list button{display:flex;align-items:center;gap:11px;height:42px;padding:0 10px;border-radius:10px;text-align:left;font-weight:600}
 .ac-list button:hover{background:var(--p3)}.ac-list svg{color:var(--mut)}.ac-list svg:last-child:not(:first-child){margin-left:auto}.ac-list .bad{color:#ff8e7a}
 
+.ac-plus header b small{font-size:12px;font-weight:500;color:var(--mut)}.ac-plus .ac-btns{align-items:center}.ac-plus .ac-btns small{margin-right:auto;color:var(--mut)}.ac-plus .ac-btns:empty{display:none}
+.ac-sure{border-top:1px solid var(--ln);padding-top:10px;display:grid;gap:9px}.ac-sure p{color:var(--tx)}
+
 /* friends */
 .fr{display:grid;grid-template-columns:286px minmax(0,1fr);height:100%}
 .fr-list{overflow:auto;padding:12px;display:grid;gap:9px;align-content:start;border-right:1px solid var(--ln);overscroll-behavior:contain}

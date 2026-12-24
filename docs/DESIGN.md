@@ -52,7 +52,7 @@ What each app does best, what its users complain about, and what EditApp does wi
 | Shared projects | `src/cloud/room.ts` | Each project is a row holding the project itself. Row-level rules mean only the people invited can read or change it, and a trigger keeps a project to 5 |
 | Live changes | `src/ui/store.ts` | Every edit already runs through one function, so while a project is shared it also hands out the list of changes Immer worked out. They go over a Realtime channel and are applied on the other side without becoming an undo step. Everyone's undo history gets them too, so undoing your own work can't wipe out someone else's |
 | Cursors and playheads | Realtime presence | Name, colour, playhead and pointer, about eight times a second |
-| Chat | `notes` table | Sent straight to the database, and arrives live |
+| Chat and notes | `notes` table | Sent straight to the database, and arrives live. A note can point at a moment on the timeline |
 
 Clips are never uploaded. A project carries which files it uses, so a co-editor sees them as missing until they add their own copy. That keeps a free plan free and means nobody's footage leaves their device.
 
@@ -66,7 +66,7 @@ Clips are never uploaded. A project carries which files it uses, so a co-editor 
 | Making clips | `src/ai/clips.ts` | Pure: each moment becomes its own comp holding the source video, windowed to the moment (`layer.start = -start`) and reframed to cover a 9:16 frame, plus caption text layers. Returns the new comp ids |
 | UI | `src/ai/AI.tsx` | A sheet shared by both layouts: connect-a-key screen, then pick a video, count, length, what you're after, vertical and captions, then a reviewable list of found clips |
 
-The AI runs on the person's own key, so clipping costs the project nothing. Gemini's free tier fits "free on my end".
+People can use EditApp's own AI with daily credits (`worker/ai.js`), or their own key, which costs the project nothing.
 
 ## Text looks
 
@@ -84,7 +84,26 @@ The clip finder can drop its clips straight onto a **posting schedule**: the AI 
 - **TikTok** — no simple path. An app must pass TikTok's Content Posting API audit before posts can be public; until then every post is forced to private/self-only and only 5 users can post per 24 h. So TikTok stays export-and-post-yourself unless that audit is done.
 - **Scheduling off-platform** would need a server holding people's tokens, which is a security cost a public project shouldn't carry, so it's avoided.
 
-## Next
+## Working offline and on several devices
 
-1. YouTube Shorts upload and scheduling
-2. A shared feed for templates and presets
+| | Where | How |
+| --- | --- | --- |
+| Changes | `src/cloud/ops.ts` | Each edit is a small list of "this thing now has this value". The same list goes to co-editors, waits on the device while offline, and is replayed on top of whatever others did. The newest change to a thing wins; the one that lost is kept as a version |
+| Projects in the account | `src/cloud/sync.ts` | The edit is saved with a revision number. A device that has fallen behind merges first, so an old copy never overwrites a newer one |
+| Versions | `src/ui/history.ts` | A copy every so often and before anything drastic |
+
+## Friends, messages and calls
+
+Texting is a table with rules: only friends can write to each other, and only the two of them can read it. A call is a row that rings the other person; the sound is WebRTC between the devices, up to 5 at once. The two find each other through Realtime, with STUN servers and, if a relay key is set on the worker, TURN.
+
+## Updates
+
+The Windows app and the APK look at the latest GitHub release. On Android the APK is checked against the published size and SHA-256, has to carry the same signature, downloads on Wi-Fi and installs while the app isn't in use.
+
+## EditApp Plus
+
+Stripe is the only truth about who has paid. Whatever happens (a webhook, someone returning to the page, a cancel button), the worker asks Stripe how that customer's subscription stands and writes the answer down, so messages can arrive twice or out of order without harm. The app gets a one-time pass for the payment page, so people don't sign in a second time in the browser.
+
+## Tests with a real backend
+
+`tests/stack` starts Postgres with our own migrations and rules, PostgREST, and a gateway that speaks sign-in, files and live updates. The `*.run.ts` tests drive several browsers against it as different people, including someone trying what they shouldn't.
