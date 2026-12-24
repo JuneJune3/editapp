@@ -79,18 +79,32 @@ function flush() {
   }
 }
 function queueSave(ms = 1500) { clearTimeout(saveTimer); saveTimer = setTimeout(() => void saveNow().catch(() => {}), ms) }
-/** Write the whole project to the shared copy. */
+/**
+ * Write to the shared copy. If someone else saved since we last looked, our changes go on top of theirs,
+ * so neither save takes away what the other one just added. Gives the new number, or null if it's gone.
+ */
+async function put(id: string, p: Project, ops: Op[], was: number): Promise<number | null> {
+  for (let go = 0; go < 8; go++) {
+    const { data, error } = await supa().from('rooms').update({ doc: p as unknown as object, name: p.name.slice(0, 200), saved_at: new Date().toISOString() }).eq('id', id).eq('rev', was).select('rev').maybeSingle()
+    if (error) throw error
+    if (data) return Number(data.rev)
+    const row = await fetchRoom(id); if (!row) return null
+    p = produce(row.doc, d => { applyOps(d as Project, ops) }); was = Number(row.rev)
+  }
+  throw new Error('Too many people are saving at once.')
+}
+/** Save what the shared copy doesn't have yet. */
 function saveNow(): Promise<void> {
   if (saving) return saving.then(() => out.length ? saveNow() : undefined)
   const l = link; if (!l || !ready || !out.length) return Promise.resolve()
-  clearTimeout(saveTimer)
-  const n = out.length, p = bare(get().project)
+  clearTimeout(saveTimer); flush()
+  if (saving) return saving
+  const n = out.length, p = bare(get().project), ops = clock.still(squash(out))
   saving = (async () => {
-    const { data, error } = await supa().from('rooms').update({ doc: p as unknown as object, name: p.name.slice(0, 200), saved_at: new Date().toISOString() }).eq('id', l.id).select('rev').maybeSingle()
-    if (error) throw error
+    const now = await put(l.id, p, ops, rev)
     if (link !== l) return
-    if (!data) return closed()
-    out = out.slice(n); rev = Number(data.rev)
+    if (now === null) return closed()
+    out = out.slice(n); rev = now
   })().catch(e => { console.warn(e); queueSave(4000) }).finally(() => { saving = null })
   return saving
 }
@@ -101,8 +115,12 @@ function got(ops: Op[], n: number, from: string) {
   const ok = clock.theirs(ops, n, from)
   // someone clearing out a lot is worth being able to go back on
   if (ok.filter(q => q.o === 'del' && String(q.p[q.p.length - 1])[0] === '#').length >= 3) void keepVersion(`Before ${nameOf(useRoom.getState().mates.find(m => m.id === from)?.person ?? '')} deleted things`)
+  // just back from being offline, and their newer change to the same thing hadn't been saved yet when we lined up
+  if (fresh && Date.now() > fresh.until) fresh = null
+  if (fresh && ok.some(q => q.o !== 'sort' && fresh!.keys.some(k => inside(pathKey(q), k)))) { const f = fresh; fresh = null; void keepVersion('Your version from while you were offline', f.p); toast('Someone changed the same things more recently, so theirs is showing. Yours is in Version history.') }
   takeOps(ok); lastEdit = Date.now()
 }
+let fresh: { keys: string[]; p: Project; until: number } | null = null
 async function fetchRoom(id: string) {
   const { data, error } = await supa().from('rooms').select('id, name, code, owner, doc, rev, saved_at').eq('id', id).maybeSingle()
   if (error) throw plain(error)
@@ -116,9 +134,9 @@ const inside = (a: string, b: string) => a === b || a.startsWith(b + '/') || b.s
  * other is kept in version history, so nobody's work disappears.
  */
 async function catchUp() {
-  const l = link; if (!l) return
+  const l = link, c = chan; if (!l) return
   const row = await fetchRoom(l.id)
-  if (link !== l) return
+  if (link !== l || chan !== c) return   // the connection went away meanwhile: the next one starts over
   if (!row) return closed()
   let mine = squash(out), lost = false
   if (away) {
@@ -128,6 +146,8 @@ async function catchUp() {
       lost = true
       const theirsNewer = +new Date(row.saved_at) > away.at, bad = new Set(clash.map(pathKey))
       await keepVersion(theirsNewer ? 'Your version from while you were offline' : 'What the others had while you were offline', theirsNewer ? get().project : dress(row.doc, get().project))
+      if (link !== l || chan !== c) return
+      mine = squash(out)   // with anything done while that was being put away
       if (theirsNewer) mine = mine.filter(q => !bad.has(pathKey(q)))
       toast(theirsNewer ? 'You’re back. Someone changed the same things more recently, so theirs is showing. Yours is in Version history.' : 'You’re back. Someone changed the same things, but yours is newer. Theirs is in Version history.')
     }
@@ -136,11 +156,12 @@ async function catchUp() {
   takeOps(diff(bare(get().project), bare(whole)))
   rev = Number(row.rev); out = mine
   useRoom.setState({ name: row.name, code: row.code, owner: row.owner }); link = { ...l, name: row.name, code: row.code, owner: row.owner }
+  fresh = away && mine.length && !lost ? { keys: mine.filter(q => q.o !== 'sort').map(pathKey), p: get().project, until: Date.now() + 15000 } : null
   if (away && mine.length && !lost) toast('You’re back online. Your changes were sent.')
   away = null; useRoom.setState({ kept: 0 }); void setData('room-' + l.id, null)
 }
 /** Two copies drifted apart (a message got lost): fetch the saved one and line up with it. */
-async function pull() { try { hold ??= []; await catchUp() } catch (e) { console.warn(e) } finally { letGo() } }
+async function pull() { const c = chan; try { hold ??= []; await catchUp() } catch (e) { console.warn(e) } finally { if (chan === c) letGo() } }
 function letGo() { const h = hold; hold = null; for (const x of h ?? []) got(x.ops, x.n, x.from) }
 
 // ---- the connection ---------------------------------------------------------------------------
@@ -156,12 +177,14 @@ function connect() {
   if (!useNet.getState().on) return lost()
   if (leaving('room:' + l.id)) { retry = setTimeout(connect, 200); return }
   const c = supa().channel('room:' + l.id, { config: { presence: { key: here }, broadcast: { self: false } } }); chan = c; ready = false
+  // changes can arrive before we've lined up with the saved copy; they wait until then, or they'd overwrite what was made offline before it's kept
+  hold = []
   const mine = (f: (p: any) => void) => ({ payload }: any) => { if (chan === c && payload?.from !== here) f(payload) }
   c.on('broadcast', { event: 'edit' }, mine(p => { if (p.ops) got(p.ops, p.n, p.from); else if (p.patches && !hold) takeEdit(p.patches as Patch[]) }))
   // someone arrived: make sure the saved copy has everything before they read it
   c.on('broadcast', { event: 'hello' }, mine(() => { flush(); void saveNow().then(() => cast('saved', { rev })) }))
   c.on('broadcast', { event: 'saved' }, mine(p => { greeted?.(); if (p.pull && !hold) void pull() }))
-  c.on('broadcast', { event: 'check' }, mine(p => { if (!hold && !out.length && !pend.length && Date.now() - lastEdit > 2500 && p.print !== print(bare(get().project))) { console.warn('copies drifted apart, lining up again'); cast('hello', {}); setTimeout(() => void pull(), 700) } }))
+  c.on('broadcast', { event: 'check' }, mine(p => { if (!hold && !out.length && !pend.length && Date.now() - lastEdit > 2500 && p.print !== print(bare(get().project))) { console.warn('copies drifted apart, lining up again'); cast('hello', {}); setTimeout(() => { if (chan === c && !hold) { void pull(); cast('saved', { rev, pull: true }) } }, 700) } }))
   c.on('broadcast', { event: 'at' }, mine(p => useRoom.setState(s => ({ mates: s.mates.map(m => m.id === p.from ? { ...m, t: p.t, comp: p.comp, x: p.x, y: p.y, at: Date.now() } : m) }))))
   c.on('broadcast', { event: 'closed' }, mine(() => closed()))
   c.on('presence', { event: 'sync' }, () => {
@@ -181,7 +204,7 @@ function connect() {
 }
 async function up(c: Chan) {
   try {
-    ready = true; hold = []
+    ready = true; hold ??= []
     void c.track(card())
     const back = new Promise<void>(r => { greeted = r }); cast('hello', {})
     await Promise.race([back, new Promise(r => setTimeout(r, 700))]); greeted = null
@@ -284,7 +307,7 @@ let going: Promise<void> | null = null   // the goodbye to the last project, whi
 export function leaveRoom(say = true, was = get().project): Promise<void> {
   const l = link; if (!l) return going ?? Promise.resolve()
   flush()
-  const c = chan, live = ready, left = squash(out), doc = bare(was), keep = { out: left, from: 0, base: away?.base ?? doc, at: lastEdit || away?.at || Date.now(), rev }, busy = saving
+  const c = chan, live = ready, left = squash(out), doc = bare(was), keep = { out: left, from: 0, base: away?.base ?? doc, at: lastEdit || away?.at || Date.now(), rev }, busy = saving, ops = clock.still(left)
   // from here on nothing that happens in the editor belongs to this project any more
   link = null; watchEdits(null); clearTimeout(saveTimer); clearTimeout(retry); clearTimeout(flushTimer); clearTimeout(keepTimer); flushTimer = undefined
   chan = null; ready = false; hold = null; out = []; pend = []; away = null
@@ -294,7 +317,7 @@ export function leaveRoom(say = true, was = get().project): Promise<void> {
     if (left.length) {
       // kept here first. If nobody gets it now, it goes out the next time the project is opened
       await setData('room-' + l.id, keep)
-      const save = async () => { await busy; const { error } = await supa().from('rooms').update({ doc: doc as unknown as object, name: doc.name.slice(0, 200), saved_at: new Date().toISOString() }).eq('id', l.id).select('rev').maybeSingle(); if (error) throw error; await setData('room-' + l.id, null) }
+      const save = async () => { await busy; await put(l.id, doc, ops, -1); await setData('room-' + l.id, null) }
       if (live) await Promise.race([save().catch(e => console.warn(e)), new Promise(r => setTimeout(r, 4000))])
     }
     if (c) { try { await Promise.race([c.untrack(), new Promise(r => setTimeout(r, 1000))]) } catch { /* gone already */ } await hangUp(c) }

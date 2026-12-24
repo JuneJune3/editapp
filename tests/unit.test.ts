@@ -249,6 +249,16 @@ describe('changes between people', () => {
     const later = pro(atA, (d: any) => { comp1(d).layers[0].name = 'June again' }), ol = diff(atA, later), nl = A.mine(ol)
     expect(comp1(go(atB, B.theirs(ol, nl, 'june'))).layers[0].name).toBe('June again')
   })
+  it('hearing about something twice changes nothing', () => {
+    // someone comes back, reads the saved copy, and only then gets the message about a layer that's already in it
+    const a = base(), add = diff(a, pro(a, d => { comp1(d).layers.unshift({ ...mkLayer('text', comp1(d)), id: 'top' }) })), both = pro(go(a, add), (d: any) => { comp1(d).layers.unshift({ ...mkLayer('text', comp1(d)), id: 'mine' }) })
+    expect(comp1(go(both, add)).layers.map((l: any) => l.id)).toEqual(['mine', 'top', 'a', 'b', 'c', 'd'])
+  })
+  it('knows which of its changes were changed again by someone else', () => {
+    const c = new Clock('june'), set = (k: string, v: unknown): Op => ({ o: 'set', p: ['comps', 'c', 'layers', '#a', k], v })
+    c.mine([set('name', 'June'), set('in', 1)]); expect(c.theirs([set('name', 'Max')], 5, 'max')).toHaveLength(1)
+    expect(c.still([set('name', 'June'), set('in', 1), set('out', 2)])).toEqual([set('in', 1), set('out', 2)])
+  })
   it('sends only the last of many slider steps, and splits big batches', () => {
     const p = ['comps', 'c', 'layers', '#a', 'p', 'opacity', 'v'], ops: Op[] = Array.from({ length: 50 }, (_, i) => ({ o: 'set', p, v: i }))
     expect(squash(ops)).toEqual([{ o: 'set', p, v: 49 }])

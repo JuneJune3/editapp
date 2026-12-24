@@ -58,7 +58,8 @@ export function applyOps(d: Project, ops: Op[]): number {
   for (const q of ops) {
     if (q.o === 'add') {
       const list = at(d, q.p); if (!Array.isArray(list) || !q.v?.id) continue
-      const old = list.findIndex(x => x?.id === q.v.id), v = JSON.parse(JSON.stringify(q.v)); if (old >= 0) list.splice(old, 1)
+      const old = list.findIndex(x => x?.id === q.v.id), v = JSON.parse(JSON.stringify(q.v))
+      if (old >= 0) { list[old] = v; n++; continue }   // here already (it came with the saved copy): leave it where it is
       const i = q.a == null ? 0 : list.findIndex(x => x?.id === q.a) + 1
       list.splice(q.a != null && i === 0 ? list.length : i, 0, v); n++; continue
     }
@@ -106,6 +107,8 @@ export class Clock {
   constructor(public me: string) {}
   /** Stamp changes made here. */
   mine(ops: Op[]): number { this.n++; for (const q of ops) this.seen.set(pathKey(q), [this.n, this.me]); this.trim(); return this.n }
+  /** The changes made here that nobody has changed again since. */
+  still(ops: Op[]): Op[] { return ops.filter(q => { const h = this.newest(pathKey(q)); return !h || h[1] === this.me }) }
   /** Which of someone else's changes still count, given what we already have. */
   theirs(ops: Op[], n: number, who: string): Op[] {
     this.n = Math.max(this.n, n)
