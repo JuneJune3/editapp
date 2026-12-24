@@ -34,7 +34,7 @@ export function WordColors({ l, box }: { l: Layer; box: RefObject<HTMLTextAreaEl
   // the same word in the other texts, such as captions
   const said = on.length === 1 ? bare(text.slice(...on[0])) : '', others = said && !/\s/.test(said) && one ? comp().layers.filter(x => x.id !== l.id && !x.locked && x.text && wordSpans(x.text.text).some(w => bare(w.s) === said)).length : 0
   const all = () => { editComp('Color a word everywhere', c => { for (const x of c.layers) if (x.text && !x.locked) for (const w of wordSpans(x.text.text)) if (bare(w.s) === said) { const [a, b] = core(x.text.text, w.a, w.b); x.text.marks = paintLetters(x.text.marks, a, b, one, x.text.text.length) } }); toast(`“${said}” has that color in ${others + 1} texts now.`) }
-  return <div className="wc" role="group" aria-label="Color some of the words">
+  return <div className="wc-box" role="group" aria-label="Color some of the words">
     <p className="wc-h"><Paintbrush size={13} />{on.length ? 'Pick a color for them' : 'Color a word: select it above, or tap it here'}</p>
     <div className="wc-w">{words.map(w => { const c = colorAt(marks, w.a, w.b); return <button key={w.a} type="button" aria-pressed={has(w.a, w.b)} className={cx(has(w.a, w.b) && 'wc-on')} style={c ? { color: rgb(c) } : undefined} onPointerDown={stay} onClick={() => tap(w.a, w.b)}>{w.s}</button> })}</div>
     {on.length > 0 && <div className="wc-c">

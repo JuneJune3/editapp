@@ -22,7 +22,7 @@ import { SharedHome } from '../cloud/Cloud'
 import type { Shown } from '../cloud/sync'
 import { startClipping } from '../ai/AI'
 import { ClipsView, HomeTabs, useHomeTab } from '../ai/ClipsTab'
-import { openTemplates, TemplateRow } from '../templates/Templates'
+import { makeTemplate, openTemplates, TemplateRow } from '../templates/Templates'
 import { useNet } from '../cloud/net'
 import { openChallenge } from '../community/Challenge'
 import { openLook } from '../ideas/Look'
@@ -64,7 +64,7 @@ export function Home() {
       {tab !== 'clips' && !lib.length && <p className="c-note">Your projects show up here and save by themselves.</p>}
       {tab !== 'clips' && lib.length > 0 && <div className="recent"><ul className="pj">{(all ? lib : lib.slice(0, 7)).map(i => <li key={i.id}>{name?.id === i.id ? <form className="pj-n" onSubmit={e => { e.preventDefault(); const n = name.v.trim().slice(0, 80); setName(null); if (n) void renameShown(i, n) }}><input autoFocus value={name.v} aria-label="Project name" onFocus={e => e.target.select()} onChange={e => setName({ id: i.id, v: e.target.value })} onBlur={() => setName(null)} onKeyDown={e => { if (e.key === 'Escape') setName(null) }} /></form>
         : <><button className="o" onClick={() => void openShown(i)}><i><Thumb i={i} size={20} /></i><div><b>{i.name}</b><span>{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></div><Where i={i} /></button>
-          <button className="m" aria-label={`Options for ${i.name}`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => setName({ id: i.id, v: i.name }) }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, { label: 'Same style, new clips', run: () => void styleFrom(i) }, '-', { label: 'Delete', run: () => setGone(i) }], r.right - 190, r.bottom + 2, 190) }}><Ellipsis size={17} /></button></>}</li>)}</ul>
+          <button className="m" aria-label={`Options for ${i.name}`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => setName({ id: i.id, v: i.name }) }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, { label: 'Same style, new clips', run: () => void styleFrom(i) }, i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => setGone(i) }], r.right - 190, r.bottom + 2, 190) }}><Ellipsis size={17} /></button></>}</li>)}</ul>
         {lib.length > 7 && <button className="more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lib.length}`}</button>}</div>}
       {tab !== 'clips' && recent.length > 0 && <div className="recent"><h2>Project files</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
     </div>

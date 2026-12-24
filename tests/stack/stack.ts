@@ -108,7 +108,7 @@ export async function stack() {
     }
   })
   await new Promise<void>(r => server.listen(0, '127.0.0.1', () => r()))
-  const url = `http://127.0.0.1:${(server.address() as any).port}`
+  const url = `http://127.0.0.1:${(server.address() as any).port}`; await pool.query(`update private.config set v = $1 where k = 'files'`, [url])
   return {
     url, pool, person, session, asPerson, files, jwt,
     /** Live connections stay open but nothing gets through, like walking out of Wi-Fi range. */

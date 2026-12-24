@@ -43,6 +43,11 @@ ${cats.map(c => `  <section aria-labelledby="${slug(c)}">
 ${list.filter(s => s.cat === c).map(card).join('\n')}
     </ul>
   </section>`).join('\n')}
+  <section class="own" aria-labelledby="own">
+    <h2 id="own">Make your own</h2>
+    <p>Any edit can be a template. Open it in EditApp and choose <b>Make a template</b>: say what goes in each spot, pick which words people can change, and share it. It’s up right away, and anyone can use it. Or keep it for yourself.</p>
+    <div class="gets"><a class="button" href="/app/">Open the editor</a></div>
+  </section>
   <p class="note">The clips in the previews were drawn for EditApp. Yours go in their place.</p>
 </main>
 <footer class="wrap">

@@ -62,6 +62,8 @@ export interface Layer {
   shape?: ShapeDoc
   /** made by auto captions, so all of them can be changed together */
   cap?: boolean
+  /** words in a template that stay as whoever made it wrote them */
+  fixed?: boolean
   /** what the clip's voice sounds like; see engine/voicefx.ts */
   voice?: string
   size?: [number, number]

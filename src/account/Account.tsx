@@ -11,6 +11,7 @@ import { leaveRoom } from '../cloud/room'
 import { justProved, MIN_PASSWORD, setPassword, signOut, useAcc } from '../cloud/supa'
 import { openChallenge } from '../community/Challenge'
 import { openInbox } from '../community/Inbox'
+import { inbox } from '../community/api'
 import { openTemplates } from '../templates/Templates'
 import { cx, Fan } from '../ui/bits'
 import { fail, toast } from '../ui/store'
@@ -74,6 +75,8 @@ function Plus() {
 function Me() {
   const who = useAcc(s => s.me), { p, admin } = useProfile(), credits = useCredits(s => s.c), ending = useSettings(s => s.ending), [edit, setEdit] = useState(false), [bye, setBye] = useState(false), [busy, setBusy] = useState(false), pw = useAccount(s => s.pw), setPw = (v: boolean) => useAccount.setState({ pw: v })
   useEffect(() => { if (who) { void loadProfile().catch(() => {}); void refreshCredits().catch(() => {}); void loadPlus().catch(() => {}); void loadSwitches().catch(() => {}) } }, [who?.id])
+  const [todo, setTodo] = useState(0)
+  useEffect(() => { if (admin) void inbox().then(b => setTodo(b.creators.length + b.entries.length + b.reports.length + b.templates.length)).catch(() => {}) }, [admin])
   if (!who) return <div className="ac-out"><CircleUser size={40} /><h3>You're not signed in</h3><p>Everything on this device works without an account. Sign in to edit with friends, call and text them, use templates and free AI credits, and open your projects anywhere.</p><button className="c-b pri" onClick={openSignIn}>Sign in</button></div>
   const invite = p ? `${SITE}/hi/${p.invite}` : ''
   return <>
@@ -84,7 +87,7 @@ function Me() {
       <ul className="ac-ways">
         <li><Users size={15} /><span>Invite a friend</span><em>+20 each</em></li>
         <li><Trophy size={15} /><button className="c-link" onClick={() => { closeAccount(); openChallenge() }}>Win the weekly challenge</button><em>up to +50</em></li>
-        <li><BadgeCheck size={15} /><button className="c-link" onClick={() => { closeAccount(); openTemplates('creator') }}>Share templates as a creator</button><em>+2 per person</em></li>
+        <li><BadgeCheck size={15} /><button className="c-link" onClick={() => { closeAccount(); openTemplates('creator') }}>Become a creator and make templates</button><em>+2 per person</em></li>
         <li><Gift size={15} /><label><input type="checkbox" checked={ending} onChange={e => change({ ending: e.target.checked })} />Add the “Made with EditApp” ending</label><em>+3 a day</em></li>
       </ul></section>
     <Plus />
@@ -95,7 +98,7 @@ function Me() {
     {pw && p?.email && <Password p={p} done={() => setPw(false)} />}
     <section className="ac-list">
       {p?.email && !pw && <button onClick={() => setPw(true)}><KeyRound size={17} />{p.password ? 'Change your password' : 'Add a password'}<ChevronRight size={16} /></button>}
-      {admin && <button onClick={() => { closeAccount(); openInbox() }}><Inbox size={17} />Things to review<ChevronRight size={16} /></button>}
+      {admin && <button onClick={() => { closeAccount(); openInbox() }}><Inbox size={17} />Things to review{todo > 0 && <em className="ac-n">{todo}</em>}<ChevronRight size={16} /></button>}
       <button onClick={async () => { await leaveRoom(false); await signOut(); closeAccount(); toast('Signed out. Your projects are still on this device.') }}><LogOut size={17} />Sign out</button>
       <button className="bad" onClick={() => setBye(!bye)}><Trash2 size={17} />Delete my account</button>
     </section>

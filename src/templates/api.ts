@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import type { Project } from '../core/types'
-import { refit, toTemplateDoc } from './doc'
+import { bareDoc, refit, safeDoc, toTemplateDoc, type Choices } from './doc'
 export { refit, toTemplateDoc }
 import { exportMp4 } from '../engine/exporter'
 import { Renderer } from '../engine/renderer'
 import { online, plain } from '../cloud/net'
 import { me, supa } from '../cloud/supa'
 import { uid } from '../core/anim'
-import { keepTemplate, savedDoc } from './saved'
+import { isOwn, keepTemplate, savedDoc } from './saved'
 import { refreshCredits } from '../ai/builtin'
 import { openNew } from '../ui/library'
 import { check, confirmLeave, usedFonts } from '../ui/persist'
@@ -15,9 +15,10 @@ import { desktop } from '../ui/platform'
 import { comp, edit, get, importMedia, loadProject, set } from '../ui/store'
 
 /**
- * Templates: an approved creator shares an edit (text, effects, timing, transitions) without the media.
+ * Templates: anyone signed in can share an edit (text, effects, timing, transitions) without the media, and it's up right away.
  * Each photo, video or song becomes a slot that whoever uses the template fills with their own.
- * The creator earns 2 AI credits for every person who uses it (counted once per person, on the server).
+ * Only what gets flagged or reported is hidden until the app owner has looked at it. All of that is decided on the server.
+ * An approved creator also earns 2 AI credits for every person who uses one (counted once per person).
  */
 export interface Template {
   id: string; creator: string; creator_name: string; name: string; about: string; tags: string[]
@@ -25,6 +26,8 @@ export interface Template {
   /** set when it was made from someone else's template */
   /** every spot is for a photo; only known for the ready-made ones */
   photos?: boolean
+  /** only on your own: hidden from everyone else, and why */
+  hidden?: boolean; flag?: 'words' | 'link' | 'before' | 'reported' | 'down' | null
   remix_of?: string | null; remix_name?: string | null; remix_by?: string | null; remixes?: number
 }
 export interface Creator { person: string; name: string; about: string; links: string; status: 'pending' | 'approved' | 'rejected'; created_at: string }
@@ -35,14 +38,14 @@ const BUCKET = 'templates'
 const err = (e: { message: string } | null) => { if (e) throw plain(e) }
 
 export async function feed(sort: Sort, q = '', mine = false): Promise<Template[]> {
-  let r = supa().from('templates').select(COLS).limit(60)
+  let r = supa().from('templates').select(mine ? COLS + ',hidden,flag' : COLS).limit(mine ? 300 : 60)
   if (mine) r = r.eq('creator', me()?.id ?? '')
   const s = q.trim().replace(/[%,()]/g, ' ').trim()
   if (s) r = r.or(`name.ilike.%${s}%,creator_name.ilike.%${s}%,about.ilike.%${s}%`)
   r = sort === 'new' ? r.order('created_at', { ascending: false }) : r.order('uses', { ascending: false }).order('created_at', { ascending: false })
   const slow = new Promise<never>((_, no) => setTimeout(() => no(new Error('Templates couldn’t load. Check your connection and try again.')), 15000))
   const { data, error } = await Promise.race([r, slow]); if (error) throw new Error(/fetch/i.test(error.message) ? 'Templates couldn’t load. Check your connection and try again.' : error.message)
-  return (data ?? []) as Template[]
+  return (data ?? []) as unknown as Template[]
 }
 
 /** The ones that come with EditApp, as entries in the same list. */
@@ -53,7 +56,7 @@ export async function readyMade(): Promise<(Template & { cat: string; season?: s
 export const isReady = (id: string) => id.startsWith('s-')
 export async function oneTemplate(id: string): Promise<Template | null> {
   if (isReady(id)) return (await readyMade()).find(t => t.id === id) ?? null
-  const { data, error } = await supa().from('templates').select(COLS).eq('id', id).maybeSingle(); err(error); return data as Template | null }
+  const { data, error } = await supa().from('templates').select(me() ? COLS + ',hidden,flag' : COLS).eq('id', id).maybeSingle(); err(error); return data as unknown as Template | null }
 
 /** Your own creator application, if you sent one. */
 export async function myCreator(): Promise<Creator | null> {
@@ -75,27 +78,40 @@ export async function removeTemplate(t: Template) {
   await supa().storage.from(BUCKET).remove([`${t.creator}/${t.id}.mp4`, `${t.creator}/${t.id}.jpg`]).catch(() => {})
 }
 
-/** Render the preview (short, small) and a cover picture, upload them, and list the template. */
-export async function publish(name: string, about: string, tags: string[], on: (t: string) => void): Promise<string> {
+/** How a new template should be: its name, its spots, and whether the preview shows the clips of whoever made it. */
+export interface Making extends Choices { name: string; about: string; tags: string[]; bare?: boolean }
+const made = (m: Making) => {
+  const s = get(), c = comp(), { doc } = toTemplateDoc(s.project, c.id, m)
+  const looks = Object.values(doc.assets).filter(a => a.kind !== 'audio').length
+  if (!looks) throw new Error('Add at least one clip or photo: those become the spots people fill.')
+  safeDoc(JSON.parse(JSON.stringify(doc)))
+  return { c, doc, shown: m.bare ? bareDoc(doc) : s.project, end: Math.min(c.dur, 16), row: { name: m.name.trim().slice(0, 60) || c.name, about: m.about.trim().slice(0, 300), tags: m.tags.slice(0, 6), slots: looks, w: c.w, h: c.h, dur: c.dur } }
+}
+/** Render the preview (short, small) and a cover picture, upload them, and put the template up. It comes back with why it's hidden, if it is. */
+export async function publish(m: Making, on: (t: string) => void): Promise<Template> {
   const u = me(); if (!u) throw new Error('Sign in first.')
-  const s = get(), c = comp(), { doc, slots } = toTemplateDoc(s.project, c.id)
-  if (!slots) throw new Error('Add at least one clip or photo: those become the slots people fill.')
-  const id = crypto.randomUUID(), end = Math.min(c.dur, 20)
+  const { c, doc, shown, end, row } = made(m), id = crypto.randomUUID()
   await usedFonts()
   on('Making the preview…')
-  const r = await exportMp4(s.project, { comp: c.id, height: Math.min(c.h, c.h > c.w ? 480 : 360), fps: 24, mbps: 0.9, range: [0, end], samples: 1 }, (d, n) => on(`Making the preview… ${Math.round(d / n * 100)}%`)).done
+  const r = await exportMp4(shown, { comp: c.id, height: Math.min(c.h, c.h > c.w ? 480 : 360), fps: 24, mbps: 0.8, range: [0, end], samples: 1 }, (d, n) => on(`Making the preview… ${Math.round(d / n * 100)}%`)).done
   if (!r.ok || !r.blob) throw new Error('The preview couldn’t be made.')
-  if (r.blob.size > 6e6) throw new Error('The preview came out too big. Try a shorter edit.')
+  if (r.blob.size > 4e6) throw new Error('The preview came out too big. Try a shorter edit.')
   on('Making the cover…')
-  const cover = await still(s.project, c.id, Math.min(end / 2, 1.5))
+  const cover = await still(shown, c.id, Math.min(end / 2, 1.5))
   on('Uploading…')
-  const st = supa().storage.from(BUCKET)
-  { const { error } = await st.upload(`${u.id}/${id}.mp4`, r.blob, { contentType: 'video/mp4', upsert: false }); err(error) }
-  { const { error } = await st.upload(`${u.id}/${id}.jpg`, cover, { contentType: 'image/jpeg', upsert: false }); err(error) }
-  const url = (p: string) => st.getPublicUrl(p).data.publicUrl
-  const { error } = await supa().from('templates').insert({ id, creator: u.id, creator_name: (await myCreator())?.name || u.name, name: name.trim().slice(0, 60) || c.name, about: about.trim().slice(0, 300), tags: tags.slice(0, 6), doc, thumb: url(`${u.id}/${id}.jpg`), preview: url(`${u.id}/${id}.mp4`), slots, w: c.w, h: c.h, dur: c.dur, uses: 0, remix_of: s.project.from?.id ?? null })
-  if (error) { await st.remove([`${u.id}/${id}.mp4`, `${u.id}/${id}.jpg`]).catch(() => {}); err(error) }
-  return id
+  const st = supa().storage.from(BUCKET), files = [`${u.id}/${id}.mp4`, `${u.id}/${id}.jpg`], drop = () => st.remove(files).catch(() => {})
+  try {
+    for (const [i, b] of [r.blob, cover].entries()) { const { error } = await st.upload(files[i], b, { contentType: i ? 'image/jpeg' : 'video/mp4', upsert: false }); if (error) throw /row-level|policy|unauthor/i.test(error.message) ? new Error('You’ve shared a lot today. Try again tomorrow.') : plain(error) }
+    const { error } = await supa().from('templates').insert({ id, creator: u.id, ...row, doc, remix_of: get().project.from?.id ?? null }); err(error)
+  } catch (e) { void drop(); throw e }
+  const { data } = await supa().from('templates').select(COLS + ',hidden,flag').eq('id', id).maybeSingle()
+  return (data ?? { id, creator: u.id, creator_name: u.name, ...row, thumb: st.getPublicUrl(files[1]).data.publicUrl, preview: st.getPublicUrl(files[0]).data.publicUrl, uses: 0, created_at: new Date().toISOString() }) as unknown as Template
+}
+/** Keep a template for yourself, on this device. No account or connection needed. */
+export async function keepOwn(m: Making): Promise<Template> {
+  const { c, doc, shown, end, row } = made(m); await usedFonts()
+  const t: Template = { id: uid('m-'), creator: '', creator_name: 'You', ...row, thumb: null, preview: null, uses: 0, created_at: new Date().toISOString() }
+  return await keepTemplate(t, doc, await still(shown, c.id, Math.min(end / 2, 1.5)))
 }
 
 export async function still(p: Project, compId: string, t: number): Promise<Blob> {
@@ -116,17 +132,18 @@ export const emptySlots = (p: Project) => Object.values(p.assets).filter(a => !a
 /** The edit inside a template. Getting it counts as a use, which pays the creator (once per person). */
 async function docOf(t: Template): Promise<Project> {
   if (isReady(t.id)) { const p = (await import('./starters')).starterDoc(t.id); if (!p) throw new Error('That template isn’t there any more.'); return p }
-  const kept = await savedDoc(t.id); if (kept) return check(kept)
+  const kept = await savedDoc(t.id); if (kept) return safeDoc(check(kept))
   if (!online()) throw new Error('You’re offline. Save templates while you have a connection to use them any time.')
   if (!me()) throw new Error('Sign in to use templates. It’s free.')
   const { data, error } = await supa().rpc('use_template', { t: t.id }); err(error); void refreshCredits().catch(() => {})
-  return check(JSON.parse(JSON.stringify(data)))
+  return safeDoc(check(JSON.parse(JSON.stringify(data))))
 }
 /** Open a copy, then ask for your media. A remix skips that step and goes straight to the editor. */
 export async function useTemplate(t: Template, remix = false): Promise<boolean> {
   if (!(await confirmLeave())) return false
   const p = await docOf(t)
-  p.id = uid('p'); p.name = remix && !isReady(t.id) ? `${t.name} remix` : t.name; if (!isReady(t.id)) p.from = { id: t.id, name: t.name, by: t.creator_name }
+  const ours = isReady(t.id) || isOwn(t.id)
+  p.id = uid('p'); p.name = remix && !ours ? `${t.name} remix` : t.name; if (!ours) p.from = { id: t.id, name: t.name, by: t.creator_name }
   openNew(p); set({ time: 0 }); void usedFonts()
   useFill.setState({ open: !remix, slots: Object.keys(p.assets) })
   return true

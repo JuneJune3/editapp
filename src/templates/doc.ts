@@ -1,19 +1,51 @@
 import { sourceTime } from '../core/anim'
-import type { Asset, Layer, Project } from '../core/types'
+import type { Asset, Comp, Layer, Project } from '../core/types'
+
+/** What whoever makes a template decides: what each spot is called, and which words stay as they are. */
+export interface Choices { names?: Record<string, string>; fixed?: string[] }
+/** The words people get to change: the texts on the main timeline that aren't locked, in the order they show up. */
+export const wordsOf = (c: Comp, all = false) => c.layers.filter(l => l.type === 'text' && !l.locked && (all || !l.fixed)).sort((a, b) => a.in - b.in || c.layers.indexOf(b) - c.layers.indexOf(a)).slice(0, 24)
 
 /** Only the comps the shared comp uses, with every media file turned into an empty slot. */
-export function toTemplateDoc(p: Project, compId: string): { doc: Project; slots: number } {
+export function toTemplateDoc(p: Project, compId: string, o: Choices = {}): { doc: Project; slots: number } {
   const need = new Set<string>(), walk = (id: string) => { if (need.has(id)) return; need.add(id); for (const l of p.comps[id].layers) if (l.comp && p.comps[l.comp]) walk(l.comp) }
   walk(compId)
   const comps: Project['comps'] = Object.fromEntries([...need].map(id => [id, JSON.parse(JSON.stringify(p.comps[id]))]))
   // notes and parts are between the people who made it
   for (const c of Object.values(comps)) { delete c.talk; delete c.parts }
+  for (const l of comps[compId].layers) if (l.type === 'text') { if (o.fixed?.includes(l.id)) l.fixed = true; else if (o.fixed) delete l.fixed }
   const used = new Set<string>(); for (const c of Object.values(comps)) for (const l of c.layers as Layer[]) if (l.asset) used.add(l.asset)
   // media goes in the order it first appears on the main comp's timeline, so slots read like the edit
   const order = [...used].sort((a, b) => first(p, compId, a) - first(p, compId, b))
   const assets: Record<string, Asset> = {}
-  order.forEach((id, i) => { const a = p.assets[id]; assets[id] = { id, name: `${a.kind === 'audio' ? 'Song' : a.kind === 'image' ? 'Photo' : 'Clip'} ${i + 1}`, kind: a.kind, w: a.w, h: a.h, dur: a.dur, fps: a.fps, hasAudio: a.hasAudio, bytes: 0 } })
+  order.forEach((id, i) => { const a = p.assets[id]; assets[id] = { id, name: o.names?.[id]?.trim().slice(0, 40) || spotName(a, i), kind: a.kind, w: a.w, h: a.h, dur: a.dur, fps: a.fps, hasAudio: a.hasAudio, bytes: 0 } })
+  // the names of your files are yours: clips on the timeline are called what their spot is
+  for (const c of Object.values(comps)) for (const l of c.layers) if (l.asset && assets[l.asset]) l.name = assets[l.asset].name
   return { doc: { format: 1, id: 'tpl', name: p.comps[compId].name, assets, comps, order: [compId, ...[...need].filter(x => x !== compId)] }, slots: order.length }
+}
+/** The template as someone else gets it. The spots get new ids, because this device still has the clips behind the old ones and would draw them. */
+export function bareDoc(doc: Project): Project {
+  const p: Project = JSON.parse(JSON.stringify(doc)), to = new Map(Object.keys(p.assets).map(id => [id, 'spot-' + id]))
+  p.assets = Object.fromEntries(Object.values(p.assets).map(a => [to.get(a.id)!, { ...a, id: to.get(a.id)! }]))
+  for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.asset) l.asset = to.get(l.asset) ?? l.asset
+  return p
+}
+export const spotName = (a: Asset, i: number) => `${a.kind === 'audio' ? 'Song' : a.kind === 'image' ? 'Photo' : 'Clip'} ${i + 1}`
+/** The spots an edit would have, in order. */
+export const spotsOf = (p: Project, compId: string) => Object.values(toTemplateDoc(p, compId).doc.assets).map(a => ({ ...a, at: first(p, compId, a.id) }))
+
+/** Anyone can share a template, so one from the feed is looked over before it opens: no files, no links to people's projects, and nothing so big it could freeze a phone. */
+export function safeDoc(p: Project): Project {
+  const bad = (): never => { throw new Error('That template can’t be opened.') }, num = (v: unknown, a: number, z: number) => typeof v === 'number' && v >= a && v <= z, comps = Object.values(p.comps ?? {}), assets = Object.entries(p.assets ?? {})
+  if (!comps.length || comps.length > 60 || assets.length > 200 || !p.order?.every(id => p.comps[id])) bad()
+  let layers = 0
+  for (const c of comps) { layers += Array.isArray(c.layers) ? c.layers.length : bad(); if (!num(c.w, 16, 4320) || !num(c.h, 16, 4320) || !num(c.fps, 1, 120) || !num(c.dur, .04, 3600)) bad(); delete c.talk; delete c.parts }
+  if (layers > 1500) bad()
+  // a comp inside itself would never finish drawing
+  const seen = new Map<string, 1 | 2>(), walk = (id: string) => { if (seen.get(id) === 1) bad(); if (seen.has(id)) return; seen.set(id, 1); for (const l of p.comps[id].layers) if (l.comp) p.comps[l.comp] ? walk(l.comp) : bad(); seen.set(id, 2) }
+  for (const c of Object.keys(p.comps)) walk(c)
+  for (const [id, a] of assets) { if (a.id !== id || !['video', 'image', 'audio'].includes(a.kind)) bad(); p.assets[id] = { id, name: String(a.name ?? '').slice(0, 60), kind: a.kind, w: +a.w || 0, h: +a.h || 0, dur: +a.dur || 0, fps: +a.fps || 0, hasAudio: !!a.hasAudio, bytes: 0 } }
+  return { format: 1, id: p.id, name: String(p.name ?? '').slice(0, 80), assets: p.assets, comps: p.comps, order: p.order }
 }
 const first = (p: Project, c: string, a: string) => Math.min(9e9, ...p.comps[c].layers.filter(l => l.asset === a).map(l => l.in))
 

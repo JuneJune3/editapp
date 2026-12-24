@@ -69,12 +69,12 @@ export function Battles({ friend }: { friend: string }) {
     {list.length > 0 && <ul className="bt-list">{list.map(b => <One key={b.id} b={b} id={who.id} load={() => void load()} />)}</ul>}</>
 }
 
-/** The creators whose templates people use most. */
+/** Whose templates people use most. */
 export function TopList({ leave }: { leave: () => void }) {
   const net = useNet(s => s.on), [l, setL] = useState<Top[] | null>(null), [err, setErr] = useState(''), load = () => { setErr(''); void topCreators().then(setL, e => setErr((e as Error).message)) }
   useEffect(load, [])
   if (err) return <p className="ai-err">{net ? err : 'You’re offline. This needs a connection.'} <button className="c-link" onClick={load}>Try again</button></p>
   if (!l) return <div className="ai-prog"><div className="ai-spin" /></div>
-  if (!l.length) return <p className="ch-tip">Nobody’s templates have been used yet. Share one, and you could be first.</p>
+  if (!l.length) return <p className="ch-tip">Nobody’s templates have been used yet. Make one, and you could be first.</p>
   return <><ol className="tops">{l.map((t, i) => <li key={t.person}><button onClick={() => { leave(); doors.creator?.(t.username) }}><i className={cx(i < 3 && 'p' + (i + 1))}>{i + 1}</i><Face id={t.person} name={t.name} size={36} /><span><b>{t.name}</b><small>@{t.username}</small></span><span className="tops-n"><b>{t.month}</b><small>{t.month === 1 ? 'use' : 'uses'} this month</small></span>{t.best.thumb && <img src={t.best.thumb} alt={`Most used: ${t.best.name}`} loading="lazy" />}</button></li>)}</ol><p className="c-note">How often people used each creator’s templates in the last 30 days. Using your own doesn’t count.</p></>
 }
