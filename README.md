@@ -27,13 +27,25 @@ Sign in with Google or Discord, open a project and pick **Edit together**. You g
 
 Clips are not uploaded. Each person adds their own copy of the footage, and a clip you don't have shows up as missing until you do. Editing on your own needs no account.
 
-## AI clip finder
+## AI tools
 
-**File → Find clips with AI** picks the best short moments out of a long video and cuts each one into its own vertical comp with auto captions, ready to tweak and export for Shorts, Reels or TikTok.
+Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 
-It runs on your own AI key, so it's free on the app's side. **Google Gemini** has a free tier that needs no card; **OpenAI** works too (it charges your account, and takes videos up to ~13 minutes). Paste the key once under the dialog's **Connect an AI key** screen. The key is kept only on your device — never saved in a project, shared with co-editors, or sent anywhere but to the AI service itself.
+- **Find clips** picks the best short moments from a long video and cuts each into its own vertical comp with captions.
+- **Clips from a link** (Windows and Android apps): paste a YouTube or Twitch link, optionally just part of it, and the video downloads straight to your device with yt-dlp and FFmpeg. The tools are fetched once from their official GitHub releases and checked against the published SHA-256 sums. Not in browsers, iPhone, Mac or Linux.
+- **Auto captions**: word-by-word captions in any text look.
+- **Cut to the beat**: your clips cut on a song's beats, as a new comp. Free, runs on your device.
+- **Remove background** and **Text behind subject**: U²-Net on ONNX Runtime, on your device, free.
 
-**Posting:** YouTube Shorts upload (with scheduling) is next. TikTok has no simple sign-in-and-post path — an app has to pass TikTok's audit before posts can be public, so for now the clip is exported for you to post. See `docs/DESIGN.md`.
+**Which AI:** EditApp AI is built in. Sign in and get 30 free credits a day (a minute of audio costs 1, picking clips costs 1). Or use your own Google Gemini or OpenAI key, kept only on your device. The built-in AI runs on a Cloudflare Worker (`worker/ai.js`) that checks your credits in Supabase.
+
+## Templates
+
+A CapCut-style feed of edits shared by creators. **Use template** opens a copy with empty spots that you fill with your own clips, photos and song. Anyone signed in can **apply to be a creator**; approved creators share an edit with **Share as template** and earn 2 AI credits each time a new person uses it. Earned credits never run out.
+
+## Posting
+
+The posting schedule uploads each clip to YouTube once, with YouTube's own scheduled publish, so nothing has to stay running. Connecting YouTube asks Google for upload permission; that permission lasts an hour, then it's one tap to reconnect. Until Google reviews EditApp's YouTube access, uploads stay private. TikTok has no open auto-post, so clips are exported for you to post.
 
 ## Text looks
 
