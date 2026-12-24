@@ -21,7 +21,7 @@ ok('both start from the same project', (await run(B, e => e.get().project.name))
 await run(A, e => { (window as any).__p = []; e.watchEdits((patches: unknown) => (window as any).__p.push(patches)) })
 const flush = async () => {
   const sent = await run(A, () => { const q = (window as any).__p; (window as any).__p = []; return q })
-  for (const patches of sent as unknown[]) await B.evaluate(`window.ea.takeEdit(${JSON.stringify(patches)})`)
+  for (const patches of sent as unknown[]) await B.evaluate(`window.ea.takeOps(${JSON.stringify(patches)})`)
   return (sent as unknown[]).length
 }
 const same = async () => {
@@ -57,7 +57,7 @@ ok('B’s selection is still valid', await run(B, e => e.get().sel.every((i: str
 ok('still matching after a delete', await same())
 
 // A nonsense change from the network must not take the editor down.
-await B.evaluate(`window.ea.takeEdit([{op:'replace',path:['comps','nope','layers',4,'name'],value:'x'}])`)
+await B.evaluate(`window.ea.takeOps([{o:'set',p:['comps','nope','layers','#x','name'],v:'x'}])`)
 ok('a change for something that isn’t there is ignored', (await run(B, e => e.comp().layers.length)) === 1)
 
 await Promise.all([closeA(), closeB()])
