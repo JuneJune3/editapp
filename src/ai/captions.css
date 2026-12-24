@@ -1,0 +1,23 @@
+/* the captions tool */
+.cap-demo{position:sticky;top:0;z-index:2;height:108px;flex:none;border-radius:12px;background:linear-gradient(135deg,#24324a,#4a2c44 55%,#8a4b3a);display:grid;padding:12px 10px;overflow:hidden;justify-items:center}
+.cap-top{align-items:start}.cap-middle{align-items:center}.cap-bottom{align-items:end}
+.cap-demo p{display:flex;flex-wrap:wrap;justify-content:center;gap:.1em .3em;margin:0;line-height:1.1;max-width:100%}
+.cap-demo p>span{display:inline-block;animation-duration:.4s;animation-fill-mode:both}
+.cap-demo b{display:inline-block;transition:color .08s;paint-order:stroke fill}
+.cap-demo .cap-pop{animation:capPop .22s ease-out}
+@keyframes capPop{0%{transform:scale(.96)}55%{transform:scale(1.13)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.cap-demo p>span,.cap-demo .cap-pop{animation:none}}
+.cap-tabs{display:flex;gap:4px;background:var(--p3);border-radius:10px;padding:3px}
+.cap-tabs button{flex:1;height:30px;border-radius:8px;font-weight:700;font-size:12.5px;color:var(--mut)}
+.cap-tabs [aria-selected=true]{background:var(--p1);color:var(--tx)}
+.cap-looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));grid-auto-rows:max-content;align-content:start;gap:8px;max-height:250px;overflow:auto;padding:1px}
+.cap-looks .tp-tile{aspect-ratio:auto;height:96px}.cap-looks .tp-prev b{font-size:24px}
+.cap-pills{display:flex;flex-wrap:wrap;gap:6px;max-height:128px;overflow:auto}
+.cap-pills button{height:32px;padding:0 12px;border-radius:9px;background:var(--p3);font-weight:600;font-size:12.5px;white-space:nowrap}
+.cap-pills [aria-pressed=true]{background:var(--ac);color:#22110b}
+.cap-fonts button{font-size:15px;font-weight:400;height:36px}
+.cap-row{display:flex;align-items:center;gap:10px;min-height:32px}.cap-row>label:first-child:not(.cap-sw){width:54px;font-size:12px;font-weight:600;color:var(--mut)}.cap-row b{width:42px;text-align:right;font-size:12px}
+.cap-row input[type=range]{height:32px}.cap-row .sw,.ai-tools .hues .sw{width:26px;height:26px;border-radius:50%;flex:none}
+.ai-tools .hues{flex-wrap:wrap;align-items:center}.ai-tools .hues .sw{background-image:conic-gradient(#f55,#fd4,#5e6,#4df,#86f,#f5b,#f55)!important}
+.ai-tools .hues .cap-is{box-shadow:0 0 0 2px var(--p2),0 0 0 4px var(--tx)}
+.cap-sw{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;min-height:30px;cursor:pointer}.cap-sw input{width:17px;height:17px}

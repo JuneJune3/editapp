@@ -26,6 +26,8 @@ export interface TextPreset {
   motionBlur?: boolean
   /** how the text mixes with the video under it; 'difference' gives negative / invert text */
   blend?: 'normal' | 'difference' | 'exclusion' | 'screen' | 'overlay'
+  /** a colored box behind each line */
+  plate?: { c: number[]; o: number }
   /** faded reflection under the text */
   mirror?: boolean
   /** lay the text back in 3D by this many degrees (3D floor text) */
@@ -62,6 +64,9 @@ export const TEXT_PRESETS: TextPreset[] = [
   { id: 'punch', name: 'Punch', cat: 'Social', font: 'Montserrat', weight: 900, caps: true, fill: [1, 0.86, 0.15], stroke: [0, 0, 0], strokeW: 8, animIn: 'Elastic', animInDur: 0.6, animBy: 'word' },
   { id: 'slide', name: 'Slide', cat: 'Social', font: 'Oswald', weight: 700, caps: true, fill: [1, 1, 1], animIn: 'Slide', animInDur: 0.5, animBy: 'word' },
   { id: 'roll', name: 'Roll', cat: 'Social', font: 'Barlow Condensed', weight: 700, caps: true, fill: [1, 1, 1], stroke: [0, 0, 0], strokeW: 4, animIn: 'Roll', animInDur: 0.6, animBy: 'char' },
+  { id: 'subtitle', name: 'Subtitle', cat: 'Social', font: 'Poppins', weight: 600, fill: [1, 1, 1], plate: { c: [0, 0, 0], o: 62 }, animIn: 'Fade', animInDur: 0.2, animBy: 'line' },
+  { id: 'label', name: 'Label', cat: 'Social', font: 'Poppins', weight: 800, fill: [0.06, 0.06, 0.08], plate: { c: [1, 1, 1], o: 100 }, animIn: 'Pop', animInDur: 0.3, animBy: 'line' },
+  { id: 'tape', name: 'Tape', cat: 'Social', font: 'Archivo Black', weight: 400, caps: true, fill: [0.06, 0.06, 0.08], plate: { c: [1, 0.851, 0.149], o: 100 }, animIn: 'Stretch', animInDur: 0.3, animBy: 'line' },
   // Neon / glow
   { id: 'neon', name: 'Neon', cat: 'Neon', font: 'Bebas Neue', weight: 400, caps: true, fill: [0.45, 1, 0.95], fx: 'dglow', animIn: 'Elastic', animInDur: 0.7, animBy: 'char' },
   { id: 'hot', name: 'Hot', cat: 'Neon', font: 'Anton', weight: 400, caps: true, fill: [1, 0.42, 0.27], fx: 'dglow', animIn: 'Zoom out', animInDur: 0.5, animBy: 'char' },
@@ -97,6 +102,7 @@ export function previewStyle(p: TextPreset): Record<string, string> {
     const stops = p.gloss ? `${rgb(p.fill)}, #fff 42%, ${rgb(p.fill)} 48%, ${rgb(p.fillB)}` : `${rgb(p.fill)}, ${rgb(p.fillB)}`
     s.background = `linear-gradient(180deg, ${stops})`; s.WebkitBackgroundClip = 'text'; s.backgroundClip = 'text'; s.color = 'transparent'; s.WebkitTextFillColor = 'transparent'
   }
+  if (p.plate) { s.background = `rgba(${p.plate.c.map(x => Math.round(x * 255)).join(',')},${p.plate.o / 100})`; s.padding = '.12em .32em .16em'; s.borderRadius = '.2em' }
   const shadows: string[] = []
   if (p.strokeW) s.WebkitTextStroke = `${Math.max(1, p.strokeW / 4)}px ${rgb(p.stroke ?? [0, 0, 0])}`
   if (p.fx === 'dglow') { const g = rgb(p.glow ?? p.fill); shadows.push(`0 0 6px ${g}`, `0 0 14px ${g}`) }
@@ -109,7 +115,7 @@ export function previewStyle(p: TextPreset): Record<string, string> {
 export function lookOf(x: Layer, name: string): TextPreset | null {
   const t = x.text; if (!t) return null
   const at = (p: { v: unknown; k?: { v: unknown }[] } | undefined, d: any) => (p ? p.k?.length ? p.k[p.k.length - 1].v : p.v : d) as any, g = x.effects.find(e => e.type === 'dglow'), sh = x.effects.some(e => e.type === 'shadow'), tilt = x.threeD ? -(at(x.p.rotX, 0) as number) : 0, r = (c: number[]) => c.slice(0, 3).map(v => Math.round(v * 1000) / 1000), w = at(x.p.strokeW, 0) as number
-  return { id: '', name, cat: 'Yours', font: t.font, weight: t.weight, caps: !!t.caps, italic: !!t.italic, fill: r(at(x.p.fill, [1, 1, 1])), ...(t.fillB ? { fillB: r(t.fillB), gloss: !!t.gloss } : {}), ...(w ? { stroke: r(at(x.p.stroke, [0, 0, 0])), strokeW: Math.round(w * 10) / 10 } : {}), ...(g ? { fx: 'dglow' as const, glow: r(at(g.p.tint, [1, 1, 1])) } : sh ? { fx: 'shadow' as const } : {}), motionBlur: x.motionBlur, blend: x.blend as TextPreset['blend'], mirror: !!t.mirror, ...(tilt > 1 ? { tilt: Math.round(Math.min(80, tilt)) } : {}), animIn: t.animIn, animInDur: t.animInDur, animOut: t.animOut, animOutDur: t.animOutDur, animBy: t.animBy }
+  return { id: '', name, cat: 'Yours', font: t.font, weight: t.weight, caps: !!t.caps, italic: !!t.italic, fill: r(at(x.p.fill, [1, 1, 1])), ...(t.fillB ? { fillB: r(t.fillB), gloss: !!t.gloss } : {}), ...(w ? { stroke: r(at(x.p.stroke, [0, 0, 0])), strokeW: Math.round(w * 10) / 10 } : {}), ...(g ? { fx: 'dglow' as const, glow: r(at(g.p.tint, [1, 1, 1])) } : sh ? { fx: 'shadow' as const } : {}), motionBlur: x.motionBlur, blend: x.blend as TextPreset['blend'], mirror: !!t.mirror, ...(t.plate ? { plate: { c: r(t.plate.c), o: Math.round(t.plate.o) } } : {}), ...(tilt > 1 ? { tilt: Math.round(Math.min(80, tilt)) } : {}), animIn: t.animIn, animInDur: t.animInDur, animOut: t.animOut, animOutDur: t.animOutDur, animBy: t.animBy }
 }
 
 /** Give a text layer a whole look, style and animation, in place. Pure, so captions and the looks menu share it. */
@@ -119,7 +125,7 @@ export function stylize(x: Layer, p: TextPreset) {
     font: p.font, weight: p.weight, caps: !!p.caps, italic: !!p.italic,
     animIn: p.animIn, animInDur: p.animInDur,
     animOut: p.animOut ?? 'None', animOutDur: p.animOutDur ?? 0.4, animBy: p.animBy,
-    fillB: p.fillB ? [...p.fillB] : null, gloss: !!p.gloss, mirror: !!p.mirror,
+    fillB: p.fillB ? [...p.fillB] : null, gloss: !!p.gloss, mirror: !!p.mirror, plate: p.plate ? { c: [...p.plate.c], o: p.plate.o } : null,
   })
   x.motionBlur = !!p.motionBlur
   x.blend = p.blend ?? 'normal'

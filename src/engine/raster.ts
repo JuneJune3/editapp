@@ -1,5 +1,6 @@
 import type { Comp, Layer, MaskPoint } from '../core/types'
 import { num, vec, bezier, evalProp } from '../core/anim'
+import { capsSame, pieces } from '../core/textmarks'
 
 export const css = (c: number[], a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`
 type Ctx = OffscreenCanvasRenderingContext2D
@@ -47,17 +48,17 @@ function animUnit(name: string, u: number, size: number, i: number): Unit {
   else if (name === 'Stretch') { r.sx = Math.max(0.01, e); r.a = Math.min(1, u * 3) }
   return r
 }
-export interface TextLayout { lines: { s: string; w: number; x: number; y: number }[]; w: number; h: number; size: number; font: string; lead: number; track: number }
+export interface TextLayout { lines: { s: string; w: number; x: number; y: number; /** where it starts in the whole text */ at: number }[]; w: number; h: number; size: number; font: string; lead: number; track: number }
 const measure = canvas(4, 4).x
 export function layoutText(l: Layer, comp: { w: number; h: number }, lt: number): TextLayout {
   const d = l.text!, size = Math.max(1, num(l.p.size, lt, 100)), track = num(l.p.track, lt, 0) / 1000 * size, lead = size * num(l.p.lead, lt, 110) / 100
   const font = `${d.italic ? 'italic ' : ''}${d.weight} ${size}px "${d.font}", "Segoe UI", sans-serif`
   measure.font = font; (measure as any).letterSpacing = track + 'px'
-  const raw = (d.caps ? d.text.toUpperCase() : d.text).split('\n')
+  const raw = (d.caps ? d.marks?.length ? capsSame(d.text) : d.text.toUpperCase() : d.text).split('\n'); let from = 0
   const ws = raw.map(s => Math.max(0, textWidth(measure, s, track) - (s ? track : 0)))
   const W = Math.max(1, ...ws), H = size + lead * (raw.length - 1)
   const x0 = comp.w / 2 - W / 2, y0 = comp.h / 2 - H / 2 + size * 0.82
-  return { lines: raw.map((s, i) => ({ s, w: ws[i], x: x0 + (d.align === 'center' ? (W - ws[i]) / 2 : d.align === 'right' ? W - ws[i] : 0), y: y0 + i * lead })), w: W, h: H, size, font, lead, track }
+  return { lines: raw.map((s, i) => ({ s, w: ws[i], x: x0 + (d.align === 'center' ? (W - ws[i]) / 2 : d.align === 'right' ? W - ws[i] : 0), y: y0 + i * lead, at: (from += s.length + 1) - s.length - 1 })), w: W, h: H, size, font, lead, track }
 }
 /** Which word is being said, and how long ago it started. Times that don't match the words any more (someone edited them) are spread out evenly. */
 export function litAt(l: Layer, lt: number, n: number): { i: number; since: number } {
@@ -78,21 +79,35 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
   const tin = t - l.in, tout = l.out - t
   // a vertical gradient (and optional gloss band) in the glyph's own space, for chrome / holo / gold looks
   let ink = ''   // the color of the word that's lit
-  const paint = (py: number): string | CanvasGradient => {
+  const paint = (py: number, own?: number[] | null): string | CanvasGradient => {
     if (ink) return ink
-    if (!fillB) return fill
+    const top = own ? css(own) : fill, low = own ? css(own.map(v => v * .62)) : fillB
+    if (!fillB) return top
     const g = x.createLinearGradient(0, py - L.size * 0.95, 0, py + L.size * 0.12)
-    g.addColorStop(0, fill)
-    if (gloss) { g.addColorStop(0.4, 'rgba(255,255,255,0.95)'); g.addColorStop(0.47, fill) }
-    g.addColorStop(1, fillB)
+    g.addColorStop(0, top)
+    if (gloss) { g.addColorStop(0.4, 'rgba(255,255,255,0.95)'); g.addColorStop(0.47, top) }
+    g.addColorStop(1, low!)
     return g
   }
-  const draw = (s: string, px: number, py: number) => { if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; eachRun(x, s, px, L.track, (c, at) => x.strokeText(c, at, py)) } x.fillStyle = paint(py); eachRun(x, s, px, L.track, (c, at) => x.fillText(c, at, py)) }
-  // a mirrored copy flipped about a line just under the baseline, faded, like a reflection on a glossy floor
-  const put = (s: string, px: number, py: number) => {
-    if (d.mirror) { const a = x.globalAlpha, axis = py + L.size * 0.1; x.save(); x.globalAlpha = a * 0.28; x.translate(0, axis * 2); x.scale(1, -1); draw(s, px, py); x.restore() }
-    draw(s, px, py)
+  const draw = (s: string, px: number, py: number, from: number) => {
+    if (sw > 0) { x.strokeStyle = stroke; x.lineWidth = sw * 2; eachRun(x, s, px, L.track, (c, at) => x.strokeText(c, at, py)) }
+    const bits = d.marks?.length && !ink ? pieces(d.marks, from, from + s.length) : null
+    if (!bits || (bits.length === 1 && !bits[0].c)) { x.fillStyle = paint(py); eachRun(x, s, px, L.track, (c, at) => x.fillText(c, at, py)); return }
+    // each stretch of one color on its own, starting where it would sit in the whole line
+    for (const b of bits) { const t = s.slice(b.a - from, b.b - from); if (!t.trim()) continue; x.fillStyle = paint(py, b.c); eachRun(x, t, px + textWidth(x, s.slice(0, b.b - from), L.track) - textWidth(x, t, L.track), L.track, (c, at) => x.fillText(c, at, py)) }
   }
+  // a mirrored copy flipped about a line just under the baseline, faded, like a reflection on a glossy floor
+  const put = (s: string, px: number, py: number, from: number) => {
+    if (d.mirror) { const a = x.globalAlpha, axis = py + L.size * 0.1; x.save(); x.globalAlpha = a * 0.28; x.translate(0, axis * 2); x.scale(1, -1); draw(s, px, py, from); x.restore() }
+    draw(s, px, py, from)
+  }
+  if (d.plate && d.plate.o > 0) {
+    // it comes and goes with the words, a little ahead of them
+    const show = Math.max(0, Math.min(1, inOn ? tin / (d.animInDur * .4) : 1, outOn ? tout / (d.animOutDur * .4) : 1)), m = L.size * .26, P = new Path2D()
+    for (const n of L.lines) if (n.s.trim()) P.roundRect(n.x - m, n.y - L.size * .95, n.w + m * 2, L.size * 1.26, L.size * .2)
+    if (show > 0) { x.globalAlpha = d.plate.o / 100 * show; x.fillStyle = css(d.plate.c); x.fill(P); x.globalAlpha = 1 }
+  }
+  const lights = d.lit && d.words?.length ? { ...litAt(l, lt, d.text.split(/\s+/).filter(Boolean).length), lit: d.lit } : null
   if (d.lit && d.words?.length && !(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) {
     const { i: on, since } = litAt(l, lt, d.text.split(/\s+/).filter(Boolean).length), lit = css(d.lit.color), mode = d.lit.mode; let i = 0
     for (const n of L.lines) { let pre = ''; for (const p of n.s.split(/(\s+)/)) {
@@ -100,24 +115,27 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
         const px = n.x + textWidth(x, pre, L.track), w = textWidth(x, p, L.track), now = i === on, past = mode === 'fill' && i < on
         if (now && mode === 'box') { const m = L.size * .14, r = L.size * .16; x.fillStyle = lit; x.beginPath(); x.roundRect(px - m, n.y - L.size * .86, w + m * 2, L.size * 1.1, r); x.fill() }
         ink = (now && mode !== 'box') || past ? lit : ''
-        if (now && mode === 'pop') { const u = Math.min(1, since / .13), k = 1 + .09 * Math.sin(Math.min(1, u) * Math.PI * .72) / Math.sin(Math.PI * .72), cx = px + w / 2, cy = n.y - L.size * .35; x.save(); x.translate(cx, cy); x.scale(k, k); put(p, -w / 2, L.size * .35); x.restore() } else put(p, px, n.y)
+        if (now && mode === 'pop') { const u = Math.min(1, since / .13), k = 1 + .09 * Math.sin(Math.min(1, u) * Math.PI * .72) / Math.sin(Math.PI * .72), cx = px + w / 2, cy = n.y - L.size * .35; x.save(); x.translate(cx, cy); x.scale(k, k); put(p, -w / 2, L.size * .35, n.at + pre.length); x.restore() } else put(p, px, n.y, n.at + pre.length)
         ink = ''; i++
       }
       pre += p
     } }
     return
   }
-  if (!(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) { for (const n of L.lines) put(n.s, n.x, n.y); return }
-  const units: { s: string; x: number; y: number; w: number }[] = []
+  if (!(inOn && tin < d.animInDur) && !(outOn && tout < d.animOutDur)) { for (const n of L.lines) put(n.s, n.x, n.y, n.at); return }
+  const units: { s: string; x: number; y: number; w: number; at: number }[] = []
   for (const n of L.lines) {
-    if (d.animBy === 'line') { units.push({ s: n.s, x: n.x, y: n.y, w: n.w }); continue }
+    if (d.animBy === 'line') { units.push({ s: n.s, x: n.x, y: n.y, w: n.w, at: n.at }); continue }
     const parts = d.animBy === 'word' ? n.s.split(/(\s+)/) : [...n.s]
     let pre = ''
-    for (const p of parts) { if (p.trim()) units.push({ s: p, x: n.x + textWidth(x, pre, L.track), y: n.y, w: textWidth(x, p, L.track) }); pre += p }
+    for (const p of parts) { if (p.trim()) units.push({ s: p, x: n.x + textWidth(x, pre, L.track), y: n.y, w: textWidth(x, p, L.track), at: n.at + pre.length }); pre += p }
   }
   const N = units.length, span = 0.45
   const prog = (time: number, dur: number, i: number) => N > 1 ? (time / dur - (i / (N - 1)) * (1 - span)) / span : time / dur
+  // which word each piece belongs to, so the one being said is lit while it's still moving in
+  const nth = (u: { at: number; s: string }) => d.text.slice(0, u.at + 1).split(/\s+/).filter(Boolean).length - 1
   units.forEach((u, i) => {
+    if (lights && d.animBy !== 'line') { const w = nth(u); ink = (w === lights.i && lights.lit.mode !== 'box') || (lights.lit.mode === 'fill' && w < lights.i) ? css(lights.lit.color) : '' }
     let a = animUnit('None', 1, L.size, i)
     if (inOn && tin < d.animInDur) a = animUnit(d.animIn, prog(tin, d.animInDur, i), L.size, i)
     else if (outOn && tout < d.animOutDur) a = animUnit(d.animOut, prog(tout, d.animOutDur, N - 1 - i), L.size, i)
@@ -126,8 +144,8 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
     x.save(); x.globalAlpha = a.a
     if (a.blur > 0.3 && FILTER) x.filter = `blur(${(a.blur * k).toFixed(2)}px)`
     x.translate(cx + a.dx, cy + a.dy); x.rotate(a.rot * Math.PI / 180); x.scale(a.sc * a.sx, a.sc)
-    if (a.blur > 0.3 && !FILTER) { x.globalAlpha = a.a / 13; for (let q = 0; q < 13; q++) { const g = q * 2.4, d = q ? a.blur * Math.sqrt(q / 12) * 1.4 : 0; x.save(); x.translate(Math.cos(g) * d, Math.sin(g) * d); put(u.s, -u.w / 2, L.size * 0.35); x.restore() } }
-    else put(u.s, -u.w / 2, L.size * 0.35)
+    if (a.blur > 0.3 && !FILTER) { x.globalAlpha = a.a / 13; for (let q = 0; q < 13; q++) { const g = q * 2.4, d = q ? a.blur * Math.sqrt(q / 12) * 1.4 : 0; x.save(); x.translate(Math.cos(g) * d, Math.sin(g) * d); put(u.s, -u.w / 2, L.size * 0.35, u.at); x.restore() } }
+    else put(u.s, -u.w / 2, L.size * 0.35, u.at)
     x.restore()
   })
 }

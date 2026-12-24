@@ -128,7 +128,7 @@ describe('trending text looks', () => {
   })
 })
 
-import { chunkCaptions, buildCaptions } from '../src/ai/captions'
+import { chunkCaptions, buildCaptions, CAP_STYLE, dressCaption, fitCaption, keyWord, likeThis } from '../src/ai/captions'
 import { buildBeatEdit } from '../src/ai/beatcut'
 describe('auto captions', () => {
   const segs = [{ start: 1, end: 3, text: 'Welcome back to the channel.', words: [{ start: 1, end: 1.4, word: 'Welcome' }, { start: 1.4, end: 1.7, word: 'back' }, { start: 1.7, end: 1.9, word: 'to' }, { start: 1.9, end: 2.2, word: 'the' }, { start: 2.2, end: 3, word: 'channel.' }] }, { start: 5, end: 7, text: 'Let us go' }]
@@ -144,10 +144,35 @@ describe('auto captions', () => {
   it('places captions in comp time through the clip start, and only inside the clip', () => {
     const k = mkComp({ dur: 20 }), clip = mkLayer('video', k, { in: 2, start: 0, out: 6 })
     const look = TEXT_PRESETS.find(p => p.id === 'caption')!
-    const ls = buildCaptions(k, clip, chunkCaptions(segs, 3), look, { pos: 'bottom', size: 90 })
+    const ls = buildCaptions(k, clip, chunkCaptions(segs, 3), look, { ...CAP_STYLE, lit: 'off' })
     expect(ls.every(l => l.in >= 2 && l.out <= 6)).toBe(true)
     expect(ls[0].text!.text).toBe('the channel.'); expect(ls[0].in).toBeCloseTo(2); expect(ls[0].text!.font).toBe(look.font)   // 'Welcome back to' is spoken before the clip starts, so it's left out
     expect(ls.find(l => l.text!.text === 'Let us go')!.in).toBeCloseTo(5)
+  })
+  const make = (o = {}) => { const k = mkComp({ dur: 20 }), clip = mkLayer('video', k, { in: 0, start: 0, out: 12 }), s = { ...CAP_STYLE, ...o }; k.layers = [...buildCaptions(k, clip, chunkCaptions(segs, 3), TEXT_PRESETS.find(p => p.id === s.look)!, s), clip]; return { k, s, caps: k.layers.filter(l => l.text) } }
+  it('puts the person’s own choices on top of the look', () => {
+    const { caps, k } = make({ look: 'chrome', font: 'Bangers', fill: [1, 0, 0], caps: false, plate: { c: [0, 0, 1], o: 40 }, fx: 'shadow', anim: 'Pop', size: 50, pos: 'top', lit: 'fill', color: [0, 1, 0] }), l = caps[0]
+    expect(l.text).toMatchObject({ font: 'Bangers', caps: false, plate: { c: [0, 0, 1], o: 40 }, animIn: 'Pop', animOut: 'None', lit: { mode: 'fill', color: [0, 1, 0] } }); expect(l.text!.fillB).toBeNull(); expect(l.p.fill.v).toEqual([1, 0, 0])
+    expect(l.effects.map(e => e.type)).toEqual(['shadow']); expect(l.p.size.v).toBe(Math.round(k.w < k.h ? k.w / 22 : k.h / 22)); expect((l.p.pos.v as number[])[1]).toBeLessThan(k.h * .3); expect(caps.every(x => x.text!.animInDur <= (x.out - x.in) * .45 + .001)).toBe(true)
+  })
+  it('keeps when each word is said, so lighting them up can be turned on later', () => {
+    const { caps, k } = make({ lit: 'off' }), was = JSON.stringify(caps.map(l => [l.text!.text, l.text!.words, l.in, l.out])); expect(caps[0].text!.lit).toBeNull(); expect(caps[0].text!.words).toHaveLength(3)
+    for (const l of caps) dressCaption(l, k, TEXT_PRESETS.find(p => p.id === 'neon')!, { ...CAP_STYLE, look: 'neon', lit: 'box' })
+    expect(JSON.stringify(caps.map(l => [l.text!.text, l.text!.words, l.in, l.out]))).toBe(was); expect(caps.every(l => l.text!.lit?.mode === 'box' && l.effects.length === 1)).toBe(true)
+  })
+  it('colors the word that matters', () => {
+    const at = (s: string) => { const k = keyWord(s); return k && s.slice(k.a, k.b) }
+    expect(at('Welcome back to')).toBe('Welcome'); expect(at('the channel.')).toBe('channel.'); expect(at('there would be 100 of them')).toBe('100'); expect(at('so it is')).toBeNull()
+    const { caps } = make({ key: true, lit: 'off' }); expect(caps[1].text!.marks).toEqual([{ a: 4, b: 12, c: CAP_STYLE.color }]); expect(make().caps[1].text!.marks).toBeUndefined()
+  })
+  it('breaks a wide caption over two lines before making it smaller', () => {
+    const { caps } = make({ key: true }), l = caps[0], wide = (x: typeof l) => Math.max(...x.text!.text.split('\n').map(s => s.length)) * 60 * (x.p.size.v as number) / 100, size = l.p.size.v
+    l.p.size = { v: 100 }; fitCaption(l, { w: 700 }, wide); expect(l.text!.text).toBe('Welcome\nback to'); expect(l.p.size.v).toBe(100); expect(l.text!.marks![0]).toMatchObject({ a: 0, b: 7 })
+    fitCaption(l, { w: 300 }, wide); expect(l.text!.text.split('\n')).toHaveLength(2); expect(wide(l)).toBeLessThanOrEqual(270); void size
+  })
+  it('gives every caption the look of one of them', () => {
+    const { k, caps } = make(), [a, b] = caps; a.text!.font = 'Pacifico'; a.p.fill = { v: [0, 0, 1] }; a.p.pos = { v: [100, 200, 0] }; a.effects = [{ id: 'e1', type: 'dglow', on: true, p: {} }]; const say = b.text!.text, when = JSON.stringify(b.text!.words)
+    expect(likeThis(k, a.id)).toBe(caps.length - 1); expect(b.text!.font).toBe('Pacifico'); expect(b.p.fill.v).toEqual([0, 0, 1]); expect(b.p.pos.v).toEqual([100, 200, 0]); expect(b.effects[0].type).toBe('dglow'); expect(b.effects[0].id).not.toBe('e1'); expect(b.text!.text).toBe(say); expect(JSON.stringify(b.text!.words)).toBe(when)
   })
 })
 describe('cut to the beat', () => {

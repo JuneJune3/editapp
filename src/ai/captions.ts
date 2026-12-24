@@ -1,5 +1,7 @@
 import type { Comp, Layer, Lit } from '../core/types'
+import { uid } from '../core/anim'
 import { mkLayer, pr } from '../core/factory'
+import { moveMarks, paintLetters, wordSpans } from '../core/textmarks'
 import { stylize, type TextPreset } from '../core/textPresets'
 import type { Seg, Word } from './words'
 
@@ -37,7 +39,83 @@ export function chunkCaptions(segs: Seg[], maxWords = 3): Cap[] {
   return out.filter(c => c.text.trim() && c.t1 - c.t0 > 0.05)
 }
 
-export interface CapOpts { pos: 'bottom' | 'middle' | 'top'; size: number; lit?: Lit | null }
+/** How captions look, on top of a ready-made look. What's left out stays as the look has it. */
+export interface CapStyle {
+  look: string
+  font?: string; fill?: number[]; caps?: boolean
+  outline?: number; edge?: number[]
+  plate?: { c: number[]; o: number } | null
+  fx?: 'none' | 'dglow' | 'shadow'
+  /** how they appear: 'look' is the look's own way */
+  anim: string
+  /** what happens to each word as it's said */
+  lit: Lit['mode'] | 'off'; color: number[]
+  /** the word that matters most in each caption gets the color too */
+  key: boolean
+  /** 100 is the usual size */
+  size: number
+  pos: 'bottom' | 'middle' | 'top'; words: number
+}
+export const CAP_STYLE: CapStyle = { look: 'caption', anim: 'look', lit: 'pop', color: [1, .85, .15], key: false, size: 100, pos: 'bottom', words: 3 }
+
+/** The look with the person's own changes in it. */
+export function styled(p: TextPreset, s: CapStyle): TextPreset {
+  const o: TextPreset = { ...p }
+  if (s.font) { o.font = s.font; if (s.font !== p.font) o.weight = 800 }
+  if (s.fill) { o.fill = s.fill; delete o.fillB; o.gloss = false }
+  if (s.caps !== undefined) o.caps = s.caps
+  if (s.outline !== undefined) { o.strokeW = s.outline; o.stroke = s.edge ?? p.stroke ?? [0, 0, 0] } else if (s.edge) o.stroke = s.edge
+  if (s.plate !== undefined) { if (s.plate) o.plate = s.plate; else delete o.plate }
+  if (s.fx) { if (s.fx === 'none') delete o.fx; else o.fx = s.fx; if (s.fx === 'dglow') o.glow = p.fx === 'dglow' && p.glow && !s.fill ? p.glow : o.plate ? o.plate.c : o.fill }
+  if (s.anim !== 'look') { o.animIn = s.anim; o.animInDur = .25; if (o.animBy === 'line') o.animBy = 'word' }
+  o.animOut = 'None'
+  return o
+}
+
+const SMALL = new Set('the a an and or but if so to of in on at by for from with as is are was were be been am i you he she it we they me my your his her its our their this that these those there here what when who how why not no yes do does did have has had can will just like than then them him us about into out up down all some'.split(' '))
+/** The word that carries a caption: the longest one that isn't a little joining word. */
+export function keyWord(text: string): { a: number; b: number } | null {
+  let best: { a: number; b: number } | null = null, most = 3
+  for (const w of wordSpans(text)) { const t = w.s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), n = /\d/.test(t) ? t.length + 4 : t.length; if (n > most && !SMALL.has(t)) { most = n; best = { a: w.a, b: w.b } } }
+  return best
+}
+export const isCaption = (l: Layer) => l.type === 'text' && !!l.text && (!!l.cap || l.name.startsWith('Caption: '))
+
+/** Dress one caption. Its words and when they're said stay. */
+export function dressCaption(l: Layer, c: { w: number; h: number }, look: TextPreset, s: CapStyle) {
+  const t = l.text!, long = l.out - l.in, p = styled(look, s), flat = l.threeD && !p.tilt && (l.p.rotX?.v as number) < 0
+  if (flat) { l.threeD = false; l.p.rotX = { v: 0 } }   // it had a look that lies on the floor before
+  stylize(l, p); l.cap = true
+  t.animInDur = Math.min(p.animInDur, .3, Math.max(.08, long * .45)); t.animOut = 'None'
+  const n = t.text.split(/\s+/).filter(Boolean).length
+  if (t.words?.length !== n) { const a = l.in - l.start; t.words = Array.from({ length: n }, (_, i) => [a + long * i / n, a + long * (i + 1) / n] as [number, number]) }
+  t.lit = s.lit === 'off' ? null : { mode: s.lit, color: [...s.color] }
+  const k = s.key ? keyWord(t.text) : null; if (k) t.marks = paintLetters([], k.a, k.b, s.color, t.text.length); else delete t.marks
+  l.p.pos = pr([c.w / 2, Math.round({ bottom: .78, middle: .5, top: .2 }[s.pos] * c.h), 0]); l.p.scale = pr([100, 100, 100]); l.p.size = pr(Math.round(Math.min(c.w, c.h) / 11 * s.size / 100))
+}
+/** Break a wide caption over two lines, and only then make it smaller. `wide` measures it. */
+export function fitCaption(l: Layer, c: { w: number }, wide: (l: Layer) => number) {
+  const t = l.text!, room = c.w * .9; if (wide(l) <= room) return
+  const w = wordSpans(t.text); if (w.length > 1 && !t.text.includes('\n')) {
+    // where the two lines come out most alike
+    const cut = w.slice(1).map((x, i) => ({ i: x.a, d: Math.abs(w[i].b - (t.text.length - x.a)) })).sort((a, b) => a.d - b.d)[0].i
+    const now = t.text.slice(0, cut).trimEnd() + '\n' + t.text.slice(cut), was = t.text; t.text = now; if (t.marks) t.marks = moveMarks(t.marks, was, now)
+  }
+  const m = wide(l); if (m > room) l.p.size = pr(Math.max(8, Math.floor((l.p.size.v as number) * room / m)))
+}
+/** Make every other caption look like this one. What they say, and when, stays. */
+export function likeThis(c: Comp, id: string): number {
+  const from = c.layers.find(l => l.id === id); if (!from?.text) return 0
+  const { text: _t, words: _w, marks: _m, ...look } = from.text; let n = 0
+  for (const l of c.layers) if (l.id !== id && isCaption(l) && !l.locked) {
+    const long = l.out - l.in; Object.assign(l.text!, JSON.parse(JSON.stringify(look))); for (const k of ['plate', 'lit', 'fillB'] as const) if (!(k in look)) delete l.text![k]
+    l.text!.animInDur = Math.min(look.animInDur, Math.max(.08, long * .45)); l.text!.animOutDur = Math.min(look.animOutDur, Math.max(.08, long * .3))
+    for (const k of ['fill', 'stroke', 'strokeW', 'size', 'track', 'lead', 'pos', 'scale', 'rot', 'rotX', 'rotY', 'opacity']) { const q = from.p[k]; if (q && !q.k?.length) l.p[k] = JSON.parse(JSON.stringify(q)) }
+    l.effects = JSON.parse(JSON.stringify(from.effects)).map((e: Layer['effects'][0]) => ({ ...e, id: uid('e') })); l.blend = from.blend; l.motionBlur = from.motionBlur; l.threeD = from.threeD; n++
+  }
+  return n
+}
+
 /** Light the words of a caption up as they're said. `at` turns a time in the sound into a time on the timeline. */
 export function lightUp(l: Layer, cap: Cap, lit: Lit | null | undefined, at: (t: number) => number) {
   if (!lit) return
@@ -46,9 +124,8 @@ export function lightUp(l: Layer, cap: Cap, lit: Lit | null | undefined, at: (t:
 }
 
 /** Caption layers over a clip. Source times become comp times through the clip's start and speed. */
-export function buildCaptions(c: Comp, src: Layer, caps: Cap[], look: TextPreset, o: CapOpts): Layer[] {
+export function buildCaptions(c: Comp, src: Layer, caps: Cap[], look: TextPreset, s: CapStyle): Layer[] {
   const sv = src.p.speed, sp = sv && !sv.k?.length && typeof sv.v === 'number' && sv.v > 0 ? sv.v / 100 : 1
-  const y = { bottom: 0.78, middle: 0.5, top: 0.2 }[o.pos] * c.h
   const out: Layer[] = []
   for (const cap of caps) {
     let t0 = src.start + cap.t0 / sp, t1 = src.start + cap.t1 / sp
@@ -57,12 +134,8 @@ export function buildCaptions(c: Comp, src: Layer, caps: Cap[], look: TextPreset
     if (t1 - t0 < 0.05) continue
     const l = mkLayer('text', c, { name: `Caption: ${cap.text.slice(0, 24)}`, in: t0, start: t0, out: t1 })
     l.text!.text = cap.text
-    stylize(l, look)
-    l.text!.animInDur = Math.min(look.animInDur, Math.max(0.08, (t1 - t0) * 0.45))
-    l.text!.animOut = 'None'
-    l.p.pos = pr([c.w / 2, Math.round(y), 0])
-    l.p.size = pr(o.size)
-    lightUp(l, cap, o.lit, t => src.start + t / sp)
+    lightUp(l, cap, { mode: 'color', color: s.color }, t => src.start + t / sp)   // when each word is said, kept even if nothing lights up, so it can be turned on later
+    dressCaption(l, c, look, s)
     out.push(l)
   }
   return out

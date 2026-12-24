@@ -1,3 +1,4 @@
+import type { Mark } from './textmarks'
 /** Project model. Plain JSON with stable ids so it can be saved, diffed and (later) synced live. */
 export type Vec = number[]
 export type Val = number | number[] | string | boolean
@@ -18,6 +19,8 @@ export interface MaskPoint { x: number; y: number; ix: number; iy: number; ox: n
 export interface Mask { id: string; name: string; mode: 'add' | 'subtract' | 'intersect'; inverted: boolean; closed: boolean; pts: MaskPoint[]; p: Props }
 
 export interface TextDoc {
+  /** letters with a color of their own; see core/textmarks.ts */
+  marks?: Mark[]
   text: string; font: string; weight: number; italic: boolean; caps: boolean
   align: 'left' | 'center' | 'right'
   animIn: string; animInDur: number; animOut: string; animOutDur: number; animBy: 'char' | 'word' | 'line'
@@ -25,6 +28,8 @@ export interface TextDoc {
   fillB?: number[] | null
   /** add a bright specular band across the gradient, for chrome / gloss looks */
   gloss?: boolean
+  /** a colored box behind each line; `o` is how solid it is, 0 to 100 */
+  plate?: { c: number[]; o: number } | null
   /** draw a faded upside-down reflection under each line, for slide-mirror looks */
   mirror?: boolean
   /** when each word is said, from the layer's start. With `lit`, words light up as they're said */
@@ -55,6 +60,8 @@ export interface Layer {
   masks: Mask[]
   text?: TextDoc
   shape?: ShapeDoc
+  /** made by auto captions, so all of them can be changed together */
+  cap?: boolean
   /** what the clip's voice sounds like; see engine/voicefx.ts */
   voice?: string
   size?: [number, number]

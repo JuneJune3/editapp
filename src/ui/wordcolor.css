@@ -1,0 +1,14 @@
+/* giving some words their own color */
+.wc{display:grid;gap:7px;min-width:0}
+.wc-h{display:flex;align-items:center;gap:6px;margin:0;color:var(--mut);font-size:11.5px}
+.wc-w{display:flex;flex-wrap:wrap;gap:5px;max-height:92px;overflow:auto}
+.wc-w button{height:26px;padding:0 9px;border-radius:8px;background:var(--p3);font-weight:700;font-size:12.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;touch-action:manipulation}
+.wc-w button.wc-on{box-shadow:inset 0 0 0 1.5px var(--ac);background:var(--ac3)}
+.wc-c{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wc-s{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff26}
+.wc-s.wc-is{box-shadow:0 0 0 2px var(--p1),0 0 0 4px var(--tx)}
+.wc-c .sw{width:24px;height:24px;border-radius:50%;flex:none;background-image:conic-gradient(#f55,#fd4,#5e6,#4df,#86f,#f5b,#f55)!important}
+.wc-b{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:8px;background:var(--p3);font-weight:600;font-size:12px}
+.wc-all{justify-self:start}
+.mob .wc-h{font-size:12.5px}.mob .wc-w{max-height:112px;gap:7px}.mob .wc-w button{height:34px;padding:0 12px;font-size:14px;border-radius:10px}
+.mob .wc-c{gap:11px}.mob .wc-s,.mob .wc-c .sw{width:32px;height:32px;border-radius:50%}.mob .wc-b{height:34px;padding:0 13px;font-size:13px;border-radius:10px}

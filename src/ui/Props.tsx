@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, GripVertical, Link2, Link2Off, Plus, Snowflake, Spline, Timer, Trash2, Upload } from 'lucide-react'
 import { FX, type Param } from '../core/effects'
 import { animated, evalProp, num } from '../core/anim'
@@ -9,6 +9,8 @@ import { layerSize } from '../engine/renderer'
 import { Btn, Color, cx, Dial, Num, Pick, popup, Slider } from './bits'
 import { addFontFile, FONTS, loadFont } from './persist'
 import { TextPresetGrid } from './textfx'
+import { AllCaptions, WordColors } from './wordcolor'
+import { moveMarks } from '../core/textmarks'
 import { useTime } from './playback'
 import { addEffect, comp, copyEffects, editFx, editLayers, editMask, fit, freeze, get, jumpKey, layer, moveFx, set, setProp, setSpeed, toggleAnim, toggleKey, toggleRemap, useS } from './store'
 import { mkMask } from '../core/factory'
@@ -45,14 +47,16 @@ function Section({ id, title, children, right, on = true }: { id: string; title:
 }
 
 function TextBox({ l }: { l: Layer }) {
-  const d = l.text!, extra = useS(s => s.fonts), put = (o: Partial<TextDoc>, k = '') => { editLayers('Text', [l.id], x => { Object.assign(x.text!, o); if (o.text !== undefined && /^(Text \d+|.{0,40})$/s.test(x.name)) x.name = o.text.split('\n')[0].slice(0, 40) || 'Text' }, k); if (o.font || o.weight || o.italic !== undefined) void loadFont(o.font ?? d.font, o.weight ?? d.weight, o.italic ?? d.italic) }
+  const box = useRef<HTMLTextAreaElement>(null), d = l.text!, extra = useS(s => s.fonts), put = (o: Partial<TextDoc>, k = '') => { editLayers('Text', [l.id], x => { if (o.text !== undefined && x.text!.marks) x.text!.marks = moveMarks(x.text!.marks, x.text!.text, o.text); Object.assign(x.text!, o); if (o.text !== undefined && /^(Text \d+|.{0,40})$/s.test(x.name)) x.name = o.text.split('\n')[0].slice(0, 40) || 'Text' }, k); if (o.font || o.weight || o.italic !== undefined) void loadFont(o.font ?? d.font, o.weight ?? d.weight, o.italic ?? d.italic) }
   return <div className="tb">
-    <textarea id="textbox" value={d.text} rows={3} aria-label="Text" spellCheck={false} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') e.currentTarget.blur() }} onChange={e => put({ text: e.target.value }, 'text' + l.id)} />
+    <textarea ref={box} id="textbox" value={d.text} rows={3} aria-label="Text" spellCheck={false} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') e.currentTarget.blur() }} onChange={e => put({ text: e.target.value }, 'text' + l.id)} />
+    <WordColors l={l} box={box} /><AllCaptions l={l} />
     <details className="looks"><summary>Ready-made looks</summary><TextPresetGrid layerId={l.id} /></details>
     <div className="row"><Pick v={d.font} label="Font" on={font => put({ font })} opts={[...new Set([...extra, ...FONTS, d.font])].map(f => [f, f])} /><Btn title="Add a font file" onClick={addFontFile}><Upload size={13} /></Btn></div>
     <div className="row"><Pick v={d.weight} label="Weight" on={weight => put({ weight })} opts={[[300, 'Light'], [400, 'Regular'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]} />
       <Btn title="Italic" on={d.italic} onClick={() => put({ italic: !d.italic })}><i>I</i></Btn><Btn title="All caps" on={d.caps} onClick={() => put({ caps: !d.caps })}>AA</Btn>
       <Pick v={d.align} label="Align" on={align => put({ align })} opts={[['left', 'Left'], ['center', 'Center'], ['right', 'Right']]} /></div>
+    <div className="row lab"><span>Box</span><input type="checkbox" aria-label="Box behind the text" checked={!!d.plate} onChange={e => put({ plate: e.target.checked ? { c: [0, 0, 0], o: 65 } : null })} />{d.plate && <><Color v={d.plate.c} label="Box color" on={c => put({ plate: { ...d.plate!, c } }, 'plate')} /><Num v={d.plate.o} step={1} min={0} max={100} unit="%" label="How solid the box is" on={o => put({ plate: { ...d.plate!, o } }, 'plate')} /></>}</div>
     <div className="row lab"><span>In</span><Pick v={d.animIn} label="Text animation in" on={animIn => put({ animIn })} opts={TEXT_ANIMS.map(a => [a, a])} /><Num v={d.animInDur} step={0.05} min={0.05} max={10} unit="s" label="In duration" on={animInDur => put({ animInDur }, 'ai')} /></div>
     <div className="row lab"><span>Out</span><Pick v={d.animOut} label="Text animation out" on={animOut => put({ animOut })} opts={TEXT_ANIMS.map(a => [a, a])} /><Num v={d.animOutDur} step={0.05} min={0.05} max={10} unit="s" label="Out duration" on={animOutDur => put({ animOutDur }, 'ao')} /></div>
     <div className="row lab"><span>By</span><Pick v={d.animBy} label="Animate by" on={animBy => put({ animBy })} opts={[['char', 'Letter'], ['word', 'Word'], ['line', 'Line']]} /></div>

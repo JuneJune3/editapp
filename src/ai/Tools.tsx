@@ -18,7 +18,6 @@ import { aiReady, currentKey, useAI } from './key'
 import { CreditsLine, KeySetup, openAIClips } from './AI'
 import { openClips, openSchedule } from './ClipsTab'
 import { transcribeAsset } from './transcribe'
-import { buildCaptions, chunkCaptions } from './captions'
 import { buildBeatEdit } from './beatcut'
 import { attachMask, makeMask, subjectInFront } from './cutout'
 import { linkSupported } from './link'
@@ -55,7 +54,7 @@ function Home() {
       {card(Calendar, 'Posting schedule', 'When they post, or how far apart', () => { shut(); openSchedule() })}
     </div>
     <h3 className="ai-h">Words</h3><div className="ai-cards two">
-      {card(AudioLines, 'Auto captions', 'Each word lights up as it’s said', () => go('captions'), 'Uses AI', !on)}
+      {card(AudioLines, 'Auto captions', 'Looks, effects and words that light up as they’re said', () => go('captions'), 'Uses AI', !on)}
       {card(TextSelect, 'Edit by words', 'Strike words out and the video closes up', () => go('words'), 'Uses AI')}
       {card(Heading, 'Opening line', 'A first line that makes people stay', () => go('hook'), 'Uses AI', !on)}
       {card(Smile, 'Emojis and zooms', 'On the moments that deserve it', () => go('moments'), 'Uses AI', !on)}
@@ -90,52 +89,12 @@ function Home() {
   </Sheet>
 }
 
-type LitPick = 'pop' | 'color' | 'box' | 'fill' | 'off'
-const HUES = [[1, .85, .15], [.45, 1, .5], [.35, .85, 1], [1, .45, .75], [1, .42, .27]]
-const CAPTION_LOOKS = ['caption', 'punch', 'title', 'clean', 'neon', 'kinetic', 'chrome', 'comic']
+export const HUES = [[1, .85, .15], [.45, 1, .5], [.35, .85, 1], [1, .45, .75], [1, .42, .27]]
 const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
 const clock = (s: number) => `${Math.floor(s / 60)}:${two(s % 60)}`
 
 /** Layers in the open comp that have speech to caption. */
 export const talkers = () => { const s = get(), c = comp(); return c.layers.filter(l => l.asset && s.project.assets[l.asset]?.hasAudio && (l.type === 'video' || l.type === 'audio')) }
-
-function Captions() {
-  useS(s => s.project); useS(s => s.comp); const sel = useS(s => s.sel), layers = talkers()
-  const [src, setSrc] = useState<string>(layers.find(l => sel.includes(l.id))?.id ?? layers[0]?.id ?? '')
-  const [look, setLook] = useState('caption'), [lit, setLit] = useState<LitPick>('pop'), brand = useBrand(s => s.b), [hue, setHue] = useState(0), hues = [...brand.colors, ...HUES].slice(0, 6), [words, setWords] = useState(3), [pos, setPos] = useState<'bottom' | 'middle' | 'top'>('bottom')
-  const [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState('')
-  const run = async () => {
-    const s = get(), c = comp(), l = c.layers.find(x => x.id === src), a = l?.asset ? s.project.assets[l.asset] : undefined
-    if (!l || !a) return
-    setErr(''); setBusy('Getting ready…')
-    try {
-      const sv = l.p.speed, sp = sv && !sv.k?.length && typeof sv.v === 'number' && sv.v > 0 ? sv.v / 100 : 1
-      const range: [number, number] = [Math.max(0, (l.in - l.start) * sp), Math.min(a.dur, (l.out - l.start) * sp)]
-      const segs = await transcribeAsset(currentKey(), a, t => setBusy(t), range)
-      if (!segs.length) throw new Error('No speech was found in that clip.')
-      const p = TEXT_PRESETS.find(x => x.id === look)!
-      await loadFont(p.font, p.weight, false)
-      let made = 0
-      editComp('Auto captions', k => { const src2 = k.layers.find(x => x.id === src)!; const ls = buildCaptions(k, src2, chunkCaptions(segs, words), p, { pos, size: Math.round(Math.min(k.w, k.h) / 11), lit: lit === 'off' ? null : { mode: lit, color: hues[hue] } }); made = ls.length; k.layers.unshift(...ls) })
-      toast(`Added ${made} captions. Tap one to edit its words.`); shut()
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(null) }
-  }
-  if (!aiReady()) return <KeySetup onDone={() => go('captions')} onClose={shut} />
-  if (busy) return <Sheet title="Auto captions" back><div className="ai-prog"><div className="ai-spin" /><p>{busy}</p><p className="c-note">A minute of speech takes a few seconds.</p></div></Sheet>
-  return <Sheet title="Auto captions" back foot={<button className="c-b pri" disabled={!src} onClick={run}><Wand2 size={15} />Add captions</button>}>
-    {!layers.length ? <p className="c-lead">Add a clip with talking in it first. Captions follow what's said.</p> : <>
-      <div className="ai-field"><label>Clip</label><ul className="ai-src">{layers.map(l => <li key={l.id}><button className={cx(src === l.id && 'on')} onClick={() => setSrc(l.id)}><AudioLines size={15} /><span>{l.name}</span><span className="dur">{clock(l.in)}–{clock(l.out)}</span></button></li>)}</ul></div>
-      <div className="ai-field"><label>Look</label><div className="ai-looks">{CAPTION_LOOKS.map(id => { const p = TEXT_PRESETS.find(x => x.id === id)!; return <button key={id} className={cx(look === id && 'on')} onClick={() => setLook(id)} title={p.name}><b style={previewStyle(p)}>Aa</b><span>{p.name}</span></button> })}</div></div>
-      <div className="ai-field"><label>As words are said</label><div className="ai-seg">{([['pop', 'Pop'], ['color', 'Color'], ['box', 'Box'], ['fill', 'Fill up'], ['off', 'Nothing']] as const).map(([k, n]) => <button key={k} className={cx(lit === k && 'on')} onClick={() => setLit(k)}>{n}</button>)}</div>{lit !== 'off' && <div className="hues" role="radiogroup" aria-label="Color">{hues.map((h, i) => <button key={i} role="radio" aria-checked={hue === i} aria-label={`Color ${i + 1}`} style={{ background: rgb(h) }} onClick={() => setHue(i)} />)}</div>}</div>
-      <div className="ai-row">
-        <div className="ai-field" style={{ flex: 1 }}><label>Words at a time</label><div className="ai-seg">{[1, 2, 3, 4].map(n => <button key={n} className={cx(words === n && 'on')} onClick={() => setWords(n)}>{n}</button>)}</div></div>
-        <div className="ai-field" style={{ flex: 1.3 }}><label>Where</label><div className="ai-seg">{(['top', 'middle', 'bottom'] as const).map(p => <button key={p} className={cx(pos === p && 'on')} onClick={() => setPos(p)}>{p[0].toUpperCase() + p.slice(1)}</button>)}</div></div>
-      </div>
-    </>}
-    {err && <p className="ai-err">{err}</p>}
-    <CreditsLine />
-  </Sheet>
-}
 
 function Beat() {
   const assets = useS(s => s.project.assets), list = Object.values(assets) as Asset[]
@@ -258,14 +217,13 @@ function Cutout() {
 const Missing = () => <Sheet title="Not loaded" back foot={<button className="c-b pri" onClick={() => location.reload()}>Reload</button>}><p className="c-lead">This tool couldn’t be loaded. Check your connection, then reload. Your project is saved.</p></Sheet>
 /** The tools' own screens are fetched the first time one is opened, so the app itself starts faster. */
 const from = <M extends Record<string, unknown>>(f: () => Promise<M>, k: keyof M) => lazy(() => f().catch(() => new Promise<M>((ok, no) => setTimeout(() => f().then(ok, no), 900))).then(m => ({ default: m[k] as () => React.JSX.Element }), () => ({ default: Missing })))
-const track = () => import('./TrackPanel'), words = () => import('./WordsPanel'), beat = () => import('./BeatPanel'), magic = () => import('./MagicPanel'), brandy = () => import('./BrandPanel'), look = () => import('./LookPanel')
-const PANELS: Partial<Record<ToolPanel, React.LazyExoticComponent<() => React.JSX.Element>>> = { track: from(track, 'Track'), words: from(words, 'EditWords'), find: from(words, 'FindSaid'), beatfx: from(beat, 'BeatFx'), sfx: from(beat, 'Sfx'), voice: from(beat, 'VoiceFx'), type: from(magic, 'TypeEdit'), hook: from(magic, 'Hook'), moments: from(magic, 'Moments'), lyrics: from(magic, 'Lyrics'), match: from(look, 'Match'), photo3d: from(look, 'Photo3D'), duet: from(look, 'Duet'), before: from(look, 'Before'), comment: from(look, 'Comment'), rough: from(look, 'Rough'), sizes: from(look, 'Sizes'), brand: from(brandy, 'BrandKit'), countdown: from(brandy, 'Countdown') }
+const track = () => import('./TrackPanel'), words = () => import('./WordsPanel'), beat = () => import('./BeatPanel'), magic = () => import('./MagicPanel'), brandy = () => import('./BrandPanel'), look = () => import('./LookPanel'), caps = () => import('./CaptionsPanel')
+const PANELS: Partial<Record<ToolPanel, React.LazyExoticComponent<() => React.JSX.Element>>> = { captions: from(caps, 'Captions'), track: from(track, 'Track'), words: from(words, 'EditWords'), find: from(words, 'FindSaid'), beatfx: from(beat, 'BeatFx'), sfx: from(beat, 'Sfx'), voice: from(beat, 'VoiceFx'), type: from(magic, 'TypeEdit'), hook: from(magic, 'Hook'), moments: from(magic, 'Moments'), lyrics: from(magic, 'Lyrics'), match: from(look, 'Match'), photo3d: from(look, 'Photo3D'), duet: from(look, 'Duet'), before: from(look, 'Before'), comment: from(look, 'Comment'), rough: from(look, 'Rough'), sizes: from(look, 'Sizes'), brand: from(brandy, 'BrandKit'), countdown: from(brandy, 'Countdown') }
 
 export function Tools() {
   const open = ui(s => s.open), panel = ui(s => s.panel), ready = useAI(s => s.ready)
   if (!open || !ready) return null
   if (panel === 'settings') return <KeySetup onDone={() => go('home')} onClose={shut} />
-  if (panel === 'captions') return <Captions />
   if (panel === 'beat') return <Beat />
   if (panel === 'velocity') return <Velocity />
   if (panel === 'silence') return <Silence />
