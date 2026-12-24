@@ -19,9 +19,12 @@ import { transcribeAsset, transcriptLines } from './transcribe'
 const Busy = ({ title, text }: { title: string; text: string }) => <Sheet title={title} back><div className="ai-prog"><div className="ai-spin" /><p>{text}</p></div></Sheet>
 
 const IDEAS = ['Zoom and flash on every beat', 'Shake hard on the drop', 'Make it black and white', 'Slow the selected clip to half speed', 'Fade out at the end', 'Put “wait for it” at the start']
+let start = ''
+/** Open the typing tool with something already written. */
+export const typeThis = (t: string) => { start = t }
 /** Say what you want and it's done, as ordinary layers you can change. */
 export function TypeEdit() {
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false), [log, setLog] = useState<{ ask: string; say: string; done: Done }[]>([]), [err, setErr] = useState(''), end = useRef<HTMLDivElement>(null)
+  const [text, setText] = useState(() => { const t = start; start = ''; return t }), [busy, setBusy] = useState(false), [log, setLog] = useState<{ ask: string; say: string; done: Done }[]>([]), [err, setErr] = useState(''), end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [log.length, busy])
   if (!aiReady()) return <KeySetup onDone={() => {}} onClose={shut} />
   const run = async (q = text) => {

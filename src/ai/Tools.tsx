@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { AudioLines, Calendar, ChevronLeft, CloudOff, Film, Gauge, GraduationCap, Heading, Link2, MessageSquareText, Mic, MicOff, MicVocal, Music2, ScanFace, Scissors, Search, Smile, Sparkles, TextSelect, Type, UserRoundX, Volume2, Wand2, X, Zap } from 'lucide-react'
+import { ArrowLeftRight, AudioLines, Box, Calendar, ChevronLeft, Clapperboard, CloudOff, Columns2, Film, Gauge, GraduationCap, Heading, Images, Link2, MessageCircle, MessageSquareText, Mic, MicOff, MicVocal, Music2, Palette, ScanFace, Scissors, Search, Smile, Sparkles, TextSelect, Type, UserRoundX, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { cloneLayer, comp, edit, editComp, fail, findBeats, get, importMedia, openComp, placeAssets, set, toast, useS, velocityOnBeats } from '../ui/store'
 import { useNet } from '../cloud/net'
@@ -23,12 +23,13 @@ import { Track } from './TrackPanel'
 import { EditWords, FindSaid } from './WordsPanel'
 import { BeatFx, Sfx, VoiceFx } from './BeatPanel'
 import { Hook, Lyrics, Moments, TypeEdit } from './MagicPanel'
+import { Before, Comment, Duet, Match, Photo3D, Rough, Sizes } from './LookPanel'
 import { attachMask, makeMask, subjectInFront } from './cutout'
 import { linkSupported } from './link'
 import { loadFont, usedFonts } from '../ui/persist'
 import './ai.css'
 
-export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence' | 'track' | 'words' | 'find' | 'beatfx' | 'sfx' | 'voice' | 'type' | 'hook' | 'moments' | 'lyrics'
+export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence' | 'track' | 'words' | 'find' | 'beatfx' | 'sfx' | 'voice' | 'type' | 'hook' | 'moments' | 'lyrics' | 'match' | 'photo3d' | 'duet' | 'before' | 'comment' | 'rough' | 'sizes'
 const ui = create<{ open: boolean; panel: ToolPanel }>(() => ({ open: false, panel: 'home' }))
 export const openTools = (panel: ToolPanel = 'home') => ui.setState({ open: true, panel })
 export const shut = () => ui.setState({ open: false })
@@ -53,6 +54,8 @@ function Home() {
       {card(Scissors, 'Find clips', 'Pick the best short moments from a long video', () => { shut(); openAIClips() }, 'Uses AI', !on)}
       {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link', () => { shut(); openAIClips() }, 'Uses AI', !on)}
       {card(Film, 'My clips', 'Every clip you’ve saved, ready to post', () => { shut(); openClips() })}
+      {card(Clapperboard, 'Rough cut', 'The best bits of your clips, in a row', () => go('rough'))}
+      {card(Images, 'Every size', 'One edit for TikTok, YouTube and more', () => go('sizes'))}
       {card(Calendar, 'Posting schedule', 'When they post, or how far apart', () => { shut(); openSchedule() })}
     </div>
     <h3 className="ai-h">Words</h3><div className="ai-cards two">
@@ -70,6 +73,13 @@ function Home() {
       {card(Gauge, 'Auto velocity', 'Fast on the beat, slow in between', () => go('velocity'))}
       {card(Volume2, 'Sound effects', 'Whooshes and hits on your cuts', () => go('sfx'))}
       {card(Mic, 'Voice effects', 'Deep, robot, radio, or cleaned up', () => go('voice'))}
+    </div>
+    <h3 className="ai-h">Look and layout</h3><div className="ai-cards two">
+      {card(Palette, 'Match colors', 'Give one clip the colors of another', () => go('match'))}
+      {card(Box, '3D photo', 'A still photo that moves like film', () => go('photo3d'))}
+      {card(Columns2, 'Split screen', 'Duets, reactions and side by side', () => go('duet'))}
+      {card(ArrowLeftRight, 'Before and after', 'Your raw clips next to the edit', () => go('before'))}
+      {card(MessageCircle, 'Comment card', 'Answer a comment in your video', () => go('comment'))}
     </div>
     <h3 className="ai-h">People and things</h3><div className="ai-cards two">
       {card(ScanFace, 'Face and object tracking', 'Stick things to it, hide it, or follow it', () => go('track'))}
@@ -247,7 +257,7 @@ function Cutout() {
   </Sheet>
 }
 
-const PANELS: Partial<Record<ToolPanel, () => React.JSX.Element>> = { track: Track, words: EditWords, find: FindSaid, beatfx: BeatFx, sfx: Sfx, voice: VoiceFx, type: TypeEdit, hook: Hook, moments: Moments, lyrics: Lyrics }
+const PANELS: Partial<Record<ToolPanel, () => React.JSX.Element>> = { track: Track, words: EditWords, find: FindSaid, beatfx: BeatFx, sfx: Sfx, voice: VoiceFx, type: TypeEdit, hook: Hook, moments: Moments, lyrics: Lyrics, match: Match, photo3d: Photo3D, duet: Duet, before: Before, comment: Comment, rough: Rough, sizes: Sizes }
 
 export function Tools() {
   const open = ui(s => s.open), panel = ui(s => s.panel), ready = useAI(s => s.ready)

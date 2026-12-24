@@ -29,13 +29,13 @@ export function loadModel(): Promise<Model> {
   })().catch(e => { loading = null; throw new Error('The background remover couldn’t start: ' + (e instanceof Error ? e.message : String(e))) })
 }
 
-const inC = new OffscreenCanvas(S, S), inX = inC.getContext('2d', { willReadFrequently: true })!
-const mC = new OffscreenCanvas(S, S), mX = mC.getContext('2d')!
-const mImg = new ImageData(S, S)
+/** Made the first time they're needed. */
+let work: { inX: OffscreenCanvasRenderingContext2D; mC: OffscreenCanvas; mX: OffscreenCanvasRenderingContext2D; mImg: ImageData } | null = null
+const bench = () => { if (work) return work; const mC = new OffscreenCanvas(S, S); return work = { inX: new OffscreenCanvas(S, S).getContext('2d', { willReadFrequently: true })!, mC, mX: mC.getContext('2d')!, mImg: new ImageData(S, S) } }
 
 /** Work out the subject mask for one picture, at the model's size (white = keep). */
 export async function maskOf(src: CanvasImageSource): Promise<OffscreenCanvas> {
-  const { ort, s } = await loadModel()
+  const { ort, s } = await loadModel(), { inX, mC, mX, mImg } = bench()
   inX.drawImage(src, 0, 0, S, S)
   const px = inX.getImageData(0, 0, S, S).data, n = S * S, t = new Float32Array(3 * n)
   for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) t[c * n + i] = (px[i * 4 + c] / 255 - MEAN[c]) / STD[c]
