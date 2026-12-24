@@ -83,6 +83,11 @@ export const EFFECTS: EffectDef[] = [
   { type: 'blocks', name: 'Block Dissolve', cat: 'Transition', params: [n('p', 'Hidden', 0, 0, 100, '%'), n('size', 'Block size', 40, 1, 400, 'px'), n('seed', 'Seed', 1, 0, 999)] },
   { type: 'slices', name: 'Slices', cat: 'Transition', tags: 'venetian blinds', params: [n('p', 'Hidden', 0, 0, 100, '%'), n('n', 'Slices', 12, 1, 100, '', 1), ang('angle', 'Angle', 0), n('soft', 'Feather', 5, 0, 100, '%')] },
   { type: 'burn', name: 'Burn Away', cat: 'Transition', tags: 'dissolve fire', params: [n('p', 'Hidden', 0, 0, 100, '%'), n('size', 'Detail', 160, 4, 1000, 'px'), col('color', 'Edge color', [1, 0.45, 0.1]), n('w', 'Edge width', 12, 0, 60, '%')] },
+  // ---- party: drawn over the clip, and light enough for a phone
+  { type: 'fireworks', name: 'Fireworks', cat: 'Party', tags: 'new year celebrate burst sparks 4th', params: [n('int', 'Brightness', 1, 0, 4), n('size', 'Size', 100, 20, 300, '%'), n('rate', 'How often', 1, 0.1, 4, '', 0.05), col('a', 'Color 1', [1, 0.78, 0.3]), col('b', 'Color 2', [1, 0.3, 0.45]), col('c', 'Color 3', [0.4, 0.7, 1]), n('seed', 'Seed', 1, 0, 999)] },
+  { type: 'confetti', name: 'Confetti', cat: 'Party', tags: 'new year birthday celebrate paper', params: [n('amt', 'How much', 55, 0, 100, '%'), n('size', 'Size', 100, 20, 400, '%'), n('speed', 'Speed', 1, 0, 5), n('seed', 'Seed', 1, 0, 999)] },
+  { type: 'snow', name: 'Snow', cat: 'Party', tags: 'winter christmas snowfall', params: [n('amt', 'How much', 60, 0, 100, '%'), n('size', 'Size', 100, 20, 400, '%'), n('speed', 'Speed', 1, 0, 5), n('wind', 'Wind', 0.15, -2, 2), n('seed', 'Seed', 1, 0, 999)] },
+  { type: 'hearts', name: 'Hearts', cat: 'Party', tags: 'valentine love', params: [n('amt', 'How much', 45, 0, 100, '%'), n('size', 'Size', 100, 20, 400, '%'), n('speed', 'Speed', 1, 0, 5), col('color', 'Color', [1, 0.25, 0.42]), n('seed', 'Seed', 1, 0, 999)] },
 ]
 export const FX = Object.fromEntries(EFFECTS.map(e => [e.type, e])) as Record<string, EffectDef>
 export const CATS = [...new Set(EFFECTS.map(e => e.cat))]

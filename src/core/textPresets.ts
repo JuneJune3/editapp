@@ -5,7 +5,7 @@ import { mkEffect } from './factory'
 export interface TextPreset {
   id: string
   name: string
-  cat: 'Trending' | 'Clean' | 'Bold' | 'Social' | 'Neon' | 'Fun' | 'Cinematic'
+  cat: 'Trending' | 'Clean' | 'Bold' | 'Social' | 'Neon' | 'Fun' | 'Cinematic' | 'Seasonal' | 'Yours'
   sample?: string
   font: string
   weight: number
@@ -74,9 +74,16 @@ export const TEXT_PRESETS: TextPreset[] = [
   { id: 'marker', name: 'Marker', cat: 'Fun', font: 'Permanent Marker', weight: 400, fill: [1, 1, 1], animIn: 'Drop', animInDur: 0.5, animBy: 'word' },
   { id: 'glitch', name: 'Glitch', cat: 'Fun', font: 'Rubik Glitch', weight: 400, fill: [1, 1, 1], animIn: 'Flicker', animInDur: 0.6, animBy: 'char' },
   { id: 'spin', name: 'Spin Pop', cat: 'Fun', font: 'Montserrat', weight: 900, fill: [1, 0.85, 0.2], animIn: 'Spin', animInDur: 0.6, animBy: 'char' },
+  // Seasonal
+  { id: 'nye', name: 'New Year Gold', cat: 'Seasonal', sample: '2027', font: 'Cinzel', weight: 800, caps: true, fill: [1, 0.96, 0.78], fillB: [0.86, 0.6, 0.18], gloss: true, fx: 'dglow', glow: [1, 0.72, 0.25], animIn: 'Zoom out', animInDur: 0.7, animBy: 'word' },
+  { id: 'countdown', name: 'Countdown', cat: 'Seasonal', sample: '3 2 1', font: 'Anton', weight: 400, caps: true, fill: [1, 1, 1], fx: 'dglow', glow: [1, 0.62, 0.2], motionBlur: true, animIn: 'Zoom out', animInDur: 0.3, animOut: 'Fade', animOutDur: 0.2, animBy: 'line' },
+  { id: 'sparkler', name: 'Sparkler', cat: 'Seasonal', font: 'Pacifico', weight: 400, fill: [1, 0.93, 0.75], fx: 'dglow', glow: [1, 0.7, 0.3], animIn: 'Typewriter', animInDur: 1.2, animBy: 'char' },
+  { id: 'party', name: 'Party', cat: 'Seasonal', font: 'Bangers', weight: 400, caps: true, fill: [1, 0.36, 0.62], fillB: [1, 0.78, 0.2], stroke: [0.16, 0.05, 0.25], strokeW: 8, animIn: 'Elastic', animInDur: 0.6, animBy: 'char' },
+  { id: 'frost', name: 'Frost', cat: 'Seasonal', font: 'Playfair Display', weight: 800, fill: [1, 1, 1], fillB: [0.62, 0.85, 1], fx: 'dglow', glow: [0.5, 0.8, 1], animIn: 'Blur', animInDur: 0.9, animBy: 'word' },
+  { id: 'sweet', name: 'Sweetheart', cat: 'Seasonal', font: 'Pacifico', weight: 400, fill: [1, 0.45, 0.62], stroke: [1, 1, 1], strokeW: 7, animIn: 'Pop', animInDur: 0.5, animBy: 'word' },
 ]
 
-export const TEXT_CATS = ['Trending', 'Clean', 'Bold', 'Social', 'Neon', 'Fun', 'Cinematic'] as const
+export const TEXT_CATS = ['Trending', 'Clean', 'Bold', 'Social', 'Neon', 'Fun', 'Cinematic', 'Seasonal'] as const
 
 export const rgb = (c: number[]) => `rgb(${c.slice(0, 3).map(x => Math.round(Math.max(0, Math.min(1, x)) * 255)).join(',')})`
 
@@ -96,6 +103,13 @@ export function previewStyle(p: TextPreset): Record<string, string> {
   if (p.fx === 'shadow') shadows.push('2px 3px 4px rgba(0,0,0,.6)')
   if (shadows.length) s.textShadow = shadows.join(',')
   return s
+}
+
+/** The other way round: the look of a text layer, to keep or to send to someone. What was typed isn't part of it. */
+export function lookOf(x: Layer, name: string): TextPreset | null {
+  const t = x.text; if (!t) return null
+  const at = (p: { v: unknown; k?: { v: unknown }[] } | undefined, d: any) => (p ? p.k?.length ? p.k[p.k.length - 1].v : p.v : d) as any, g = x.effects.find(e => e.type === 'dglow'), sh = x.effects.some(e => e.type === 'shadow'), tilt = x.threeD ? -(at(x.p.rotX, 0) as number) : 0, r = (c: number[]) => c.slice(0, 3).map(v => Math.round(v * 1000) / 1000), w = at(x.p.strokeW, 0) as number
+  return { id: '', name, cat: 'Yours', font: t.font, weight: t.weight, caps: !!t.caps, italic: !!t.italic, fill: r(at(x.p.fill, [1, 1, 1])), ...(t.fillB ? { fillB: r(t.fillB), gloss: !!t.gloss } : {}), ...(w ? { stroke: r(at(x.p.stroke, [0, 0, 0])), strokeW: Math.round(w * 10) / 10 } : {}), ...(g ? { fx: 'dglow' as const, glow: r(at(g.p.tint, [1, 1, 1])) } : sh ? { fx: 'shadow' as const } : {}), motionBlur: x.motionBlur, blend: x.blend as TextPreset['blend'], mirror: !!t.mirror, ...(tilt > 1 ? { tilt: Math.round(Math.min(80, tilt)) } : {}), animIn: t.animIn, animInDur: t.animInDur, animOut: t.animOut, animOutDur: t.animOutDur, animBy: t.animBy }
 }
 
 /** Give a text layer a whole look, style and animation, in place. Pure, so captions and the looks menu share it. */

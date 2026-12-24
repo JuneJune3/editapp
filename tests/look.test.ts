@@ -60,3 +60,23 @@ describe('rough cut', () => {
   it('cuts on the beats of a song, and only the song is heard', () => { const beats = Array.from({ length: 60 }, (_, i) => .4 + i * .5), k = buildRough([{ a: asset('a'), r: flat([[4, 9]]) }], { w: 1080, h: 1920, fps: 30, total: 10, piece: 2 }, { a: { ...asset('m'), kind: 'audio', dur: 30 }, beats, every: 2 }); expect(k.dur).toBe(10); expect(k.layers.filter(l => l.audio)).toHaveLength(1); for (const l of k.layers.slice(1, -1)) expect(Math.min(...beats.map(b => Math.abs(b - l.in)))).toBeLessThan(1e-6) })
 })
 it('comments wrap, split long words and end in dots when they run out of room', () => { const w = (s: string) => s.length; expect(wrap('one two three four', 9, 5, w)).toEqual(['one two', 'three', 'four']); expect(wrap('aaaaaaaaaaaa b', 5, 5, w)).toEqual(['aaaaa', 'aaaaa', 'aa b']); const r = wrap('a b c d e f g h i j k', 3, 2, w); expect(r).toHaveLength(2); expect(r[1].endsWith('…')).toBe(true); expect(r.every(x => x.length <= 3)).toBe(true) })
+
+import { packLook, readLook } from '../src/core/lookLink'
+import { lookOf, stylize, TEXT_PRESETS } from '../src/core/textPresets'
+import { nextYear, season } from '../src/core/season'
+import { readLink, linkTo } from '../src/cloud/linkparse'
+import { countdown } from '../src/ai/countdown'
+const FONTS = ['Montserrat', ...new Set(TEXT_PRESETS.map(p => p.font))]
+describe('a text look in a link', () => {
+  it('comes out the way it went in, for every look we have', () => { for (const p of TEXT_PRESETS) { const c = mkComp(), a = mkLayer('text', c), b = mkLayer('text', c); stylize(a, p); const url = linkTo('look', packLook(lookOf(a, p.name)!)), go = readLink(url)!; expect(url.length).toBeLessThan(600); expect(go.to).toBe('look'); stylize(b, readLook(go.id, FONTS)!); const strip = (l: any) => { const { id: _i, ...r } = l; return JSON.stringify({ ...r, effects: r.effects.map((e: any) => ({ t: e.type, p: Object.fromEntries(Object.entries(e.p).map(([k, v]: any) => [k, Array.isArray(v.v) ? v.v.map((x: number) => Math.round(x * 100) / 100) : v.v])) })), p: { ...r.p, fill: 0, stroke: 0 }, text: { ...r.text, fillB: 0 } }) }; expect(strip(b), p.id).toBe(strip(a)); for (const k of ['fill', 'stroke'] as const) (b.p[k].v as number[]).forEach((v, i) => expect(v).toBeCloseTo((a.p[k].v as number[])[i], 1)) } })
+  it('refuses anything else, and keeps numbers and names in line', () => {
+    const enc = (x: unknown) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(x)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    for (const x of ['', 'abc', 'a'.repeat(5000), enc({ a: 1, b: 'aaaaaaaaaaaaaaaaaaaaaaa' }), enc([2, 'x', 'Anton', 400, 0, 'ffffff']), enc(Array(18).fill(null)), '../../etc/passwd/////////////']) expect(readLook(x, FONTS), x.slice(0, 20)).toBeNull()
+    const p = readLook(enc([1, '<img src=x onerror=alert(1)>\u202e', 'Evil", url(https://x.example)', 1e9, 999, 'ff0000', 0, 'zz', 1e9, 7, 0, 99, -4000, '__proto__', 1e9, {}, -5, 44]), FONTS)!; expect(p).toMatchObject({ font: 'Montserrat', weight: 900, fill: [1, 0, 0], stroke: [0, 0, 0], strokeW: 60, animIn: 'None', animOut: 'None', animInDur: 5, animOutDur: 0, animBy: 'line', blend: 'overlay' }); expect(p.name).not.toMatch(/[<>\u202e]/); expect(p.tilt).toBeUndefined(); expect(p.fx).toBeUndefined()
+  })
+  it('keeps upper and lower case, which other links don’t need', () => { expect(readLink('https://editapp.pages.dev/look/AbCdEfGhIjKlMnOpQrStUv')).toEqual({ to: 'look', id: 'AbCdEfGhIjKlMnOpQrStUv' }); expect(readLink('editapp://look/<script>aaaaaaaaaaaaaaaaaaaaa')).toBeNull(); expect(readLink('https://editapp.pages.dev/c/@June')).toEqual({ to: 'creator', id: 'june' }) })
+})
+describe('seasons', () => {
+  it('know the date', () => { const s = (d: string) => season(new Date(d + 'T12:00')); expect([s('2026-12-10'), s('2026-12-24'), s('2027-01-01'), s('2027-01-09'), s('2027-02-14'), s('2027-06-01')]).toEqual(['winter', 'newyear', 'newyear', null, 'valentine', null]); expect(nextYear(new Date('2026-12-31T23:00'))).toBe(2027); expect(nextYear(new Date('2027-01-01T00:10'))).toBe(2027) })
+  it('the countdown shows one number a second and ends on zero', () => { const c = mkComp({ dur: 20, w: 1080, h: 1920 }), l = countdown(c, { from: 10, at: 2, end: 'HAPPY NEW YEAR 2027', look: 'nye', burst: 'fireworks', stay: 5 }), n = l.filter(x => /^\d+$/.test(x.name)); expect(n.map(x => x.name)).toEqual(['10', '9', '8', '7', '6', '5', '4', '3', '2', '1']); n.forEach((x, i) => expect([x.in, x.out]).toEqual([2 + i, 3 + i])); const end = l.find(x => x.name === 'HAPPY NEW YEAR 2027')!; expect([end.in, end.out]).toEqual([12, 17]); expect(end.text!.text.split('\n').length).toBeGreaterThan(1); expect(l.at(-1)!.effects[0].type).toBe('fireworks') })
+})

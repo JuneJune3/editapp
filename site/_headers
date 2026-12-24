@@ -45,6 +45,10 @@
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src https://dkvcuzqrjramglugridj.supabase.co; img-src 'self' https://dkvcuzqrjramglugridj.supabase.co; media-src https://dkvcuzqrjramglugridj.supabase.co; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
+/look/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self';  img-src 'self';  style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+
 /plus/*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self' https://js.stripe.com https://*.js.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://*.link.com; connect-src https://editapp-ai.junejuneeditz.workers.dev https://api.stripe.com https://*.link.com; img-src 'self' https://*.stripe.com https://*.link.com; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'

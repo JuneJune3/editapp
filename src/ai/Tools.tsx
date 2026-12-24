@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { ArrowLeftRight, AudioLines, Box, Calendar, ChevronLeft, Clapperboard, CloudOff, Columns2, Film, Gauge, GraduationCap, Heading, Images, Link2, MessageCircle, MessageSquareText, Mic, MicOff, MicVocal, Music2, Palette, ScanFace, Scissors, Search, Smile, Sparkles, TextSelect, Type, UserRoundX, Volume2, Wand2, X, Zap } from 'lucide-react'
+import { ArrowLeftRight, AudioLines, BadgeCheck, Box, Calendar, ChevronLeft, Clapperboard, CloudOff, Columns2, Film, Gauge, GraduationCap, Heading, Images, Link2, MessageCircle, MessageSquareText, Mic, MicOff, MicVocal, Music2, Palette, PartyPopper, ScanFace, Scissors, Search, Smile, Sparkles, TextSelect, Type, UserRoundX, Volume2, Wand2, X, Zap } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { cloneLayer, comp, edit, editComp, fail, findBeats, get, importMedia, openComp, placeAssets, set, toast, useS, velocityOnBeats } from '../ui/store'
 import { useNet } from '../cloud/net'
@@ -9,6 +9,7 @@ import { RATE } from '../engine/media'
 import { cutPauses, pauses, steady } from './silence'
 import { uid } from '../core/anim'
 import { mkLayer, pr } from '../core/factory'
+import { season } from '../core/season'
 import { previewStyle, rgb, stylize, TEXT_PRESETS } from '../core/textPresets'
 import { useBrand } from './brand'
 import type { Asset, Layer } from '../core/types'
@@ -23,13 +24,14 @@ import { Track } from './TrackPanel'
 import { EditWords, FindSaid } from './WordsPanel'
 import { BeatFx, Sfx, VoiceFx } from './BeatPanel'
 import { Hook, Lyrics, Moments, TypeEdit } from './MagicPanel'
+import { BrandKit, Countdown } from './BrandPanel'
 import { Before, Comment, Duet, Match, Photo3D, Rough, Sizes } from './LookPanel'
 import { attachMask, makeMask, subjectInFront } from './cutout'
 import { linkSupported } from './link'
 import { loadFont, usedFonts } from '../ui/persist'
 import './ai.css'
 
-export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence' | 'track' | 'words' | 'find' | 'beatfx' | 'sfx' | 'voice' | 'type' | 'hook' | 'moments' | 'lyrics' | 'match' | 'photo3d' | 'duet' | 'before' | 'comment' | 'rough' | 'sizes'
+export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence' | 'track' | 'words' | 'find' | 'beatfx' | 'sfx' | 'voice' | 'type' | 'hook' | 'moments' | 'lyrics' | 'match' | 'photo3d' | 'duet' | 'before' | 'comment' | 'rough' | 'sizes' | 'brand' | 'countdown'
 const ui = create<{ open: boolean; panel: ToolPanel }>(() => ({ open: false, panel: 'home' }))
 export const openTools = (panel: ToolPanel = 'home') => ui.setState({ open: true, panel })
 export const shut = () => ui.setState({ open: false })
@@ -79,6 +81,8 @@ function Home() {
       {card(Box, '3D photo', 'A still photo that moves like film', () => go('photo3d'))}
       {card(Columns2, 'Split screen', 'Duets, reactions and side by side', () => go('duet'))}
       {card(ArrowLeftRight, 'Before and after', 'Your raw clips next to the edit', () => go('before'))}
+      {card(PartyPopper, 'Countdown', season() === 'newyear' ? '3, 2, 1, Happy New Year' : '3, 2, 1, and a big finish', () => go('countdown'))}
+      {card(BadgeCheck, 'Your brand', 'Your colors, captions and logo, on every clip', () => go('brand'))}
       {card(MessageCircle, 'Comment card', 'Answer a comment in your video', () => go('comment'))}
     </div>
     <h3 className="ai-h">People and things</h3><div className="ai-cards two">
@@ -257,7 +261,7 @@ function Cutout() {
   </Sheet>
 }
 
-const PANELS: Partial<Record<ToolPanel, () => React.JSX.Element>> = { track: Track, words: EditWords, find: FindSaid, beatfx: BeatFx, sfx: Sfx, voice: VoiceFx, type: TypeEdit, hook: Hook, moments: Moments, lyrics: Lyrics, match: Match, photo3d: Photo3D, duet: Duet, before: Before, comment: Comment, rough: Rough, sizes: Sizes }
+const PANELS: Partial<Record<ToolPanel, () => React.JSX.Element>> = { track: Track, words: EditWords, find: FindSaid, beatfx: BeatFx, sfx: Sfx, voice: VoiceFx, type: TypeEdit, hook: Hook, moments: Moments, lyrics: Lyrics, match: Match, photo3d: Photo3D, duet: Duet, before: Before, comment: Comment, rough: Rough, sizes: Sizes, brand: BrandKit, countdown: Countdown }
 
 export function Tools() {
   const open = ui(s => s.open), panel = ui(s => s.panel), ready = useAI(s => s.ready)

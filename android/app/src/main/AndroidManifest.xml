@@ -42,6 +42,7 @@
                 <data android:pathPrefix="/c/" />
                 <data android:pathPrefix="/add/" />
                 <data android:pathPrefix="/hi/" />
+                <data android:pathPrefix="/look/" />
             </intent-filter>
 
         </activity>

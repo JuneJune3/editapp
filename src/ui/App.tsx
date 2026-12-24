@@ -1,3 +1,4 @@
+import { LookGot } from './LookGot'
 import { useEffect, useRef, useState } from 'react'
 import { Anchor, Copy as CopyI, Hand, Minus, MousePointer2, PenTool, Redo2, RotateCw, Search, Shapes, Square, SquareDashed, Type, Undo2, Video, X } from 'lucide-react'
 import { SHAPES } from '../engine/raster'
@@ -104,7 +105,7 @@ function keyup(e: KeyboardEvent) { if (e.code === 'Space' && document.body.datas
 function Over() {
   const toasts = useS(s => s.toasts)
   return <><div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.text}{t.act && <button onClick={() => { set(s => ({ toasts: s.toasts.filter(x => x.id !== t.id) })); t.act!.run() }}>{t.act.label}</button>}</div>)}</div>
-    <Dialogs /><MenuHost /><Look /><Team /><AIClips /><Clips onFind={openAIClips} /><AITools /><Challenge /><Inbox /><Versions /><Account /><Support /><Templates /><FillSlots /><CloudUI /><CallUI /></>
+    <Dialogs /><MenuHost /><Look /><Team /><AIClips /><Clips onFind={openAIClips} /><AITools /><Challenge /><Inbox /><Versions /><Account /><Support /><Templates /><FillSlots /><LookGot /><CloudUI /><CallUI /></>
 }
 
 export function App() {

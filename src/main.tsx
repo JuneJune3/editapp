@@ -27,8 +27,9 @@ import { startPosting } from './ai/posting'
 import { loadAIKey } from './ai/key'
 import { loadClips } from './ai/myclips'
 import { loadBrand } from './ai/brand'
+import { loadLooks } from './ui/looks'
 import { startAccent } from './account/accent'
-void boot(); void loadAIKey(); void loadClips(); void loadBrand()
+void boot(); void loadAIKey(); void loadClips(); void loadBrand(); void loadLooks()
 // the person's choices come first: they decide what may talk to the account at all
 void loadSettings().then(() => {
   void startAccounts(); startRooms(); startLinks(openSignIn); startProfile(); startCalls(); startSync(); startVersions(); startPosting(); startAccent(); void startUpdates()

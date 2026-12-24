@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Play, Plus, Zap } from 'lucide-react'
-import { uid } from '../core/anim'
-import { layerFromAsset, pr } from '../core/factory'
-import type { Layer } from '../core/types'
+import type { Comp, Layer } from '../core/types'
 import { VOICES } from '../engine/voicefx'
 import { cx } from '../ui/bits'
-import { importFile } from '../ui/addfile'
 import { comp, editComp, editLayers, fail, get, importMedia, placeAssets, set, toast, useS } from '../ui/store'
 import { HITS, hitsLayer } from './beatfx'
 import { songOf, when } from './command'
+import { soundAsset, soundsAt } from './putsound'
 import { soundFile, SOUNDS } from './sounds'
 import { Sheet, shut, talkers } from './Tools'
 
@@ -36,8 +34,7 @@ export function Sfx() {
   const hear = (k: string) => { setId(k); snd.current?.pause(); const u = URL.createObjectURL(soundFile(k)), a = snd.current = new Audio(u); a.onended = () => URL.revokeObjectURL(u); void a.play().catch(() => {}) }
   const add = async (times: number[]) => {
     setBusy(true); try {
-      const q = SOUNDS[id], name = q.name + '.wav', old = Object.values(get().project.assets).find(a => a.name === name && a.kind === 'audio'), asset = old?.id ?? await importFile(soundFile(id)), a = get().project.assets[asset]
-      editComp(`Sound: ${q.name}`, c => { for (const t of times) { const l = layerFromAsset(a, c, 0), s = t - q.at; l.id = uid('l'); l.start = s; l.in = Math.max(0, s); l.out = Math.min(c.dur, s + a.dur); l.p.volume = pr(70); if (l.out - l.in > .03) c.layers.push(l) } })
+      const q = SOUNDS[id], a = await soundAsset(id); editComp(`Sound: ${q.name}`, c => { c.layers.push(...soundsAt(c as Comp, a, id, times)) })
       toast(times.length === 1 ? `${q.name} added.` : `${q.name} on ${times.length} cuts.`); shut()
     } catch (e) { fail(e) } finally { setBusy(false) }
   }

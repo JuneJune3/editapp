@@ -6,9 +6,9 @@
   let id; try { id = decodeURIComponent(raw) } catch { id = '' }
   const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
   const say = (title, text = '', hint = '') => { $('title').textContent = title; $('text').textContent = text; $('hint').textContent = hint; document.title = title + ': EditApp' }
-  const fit = { join: /^[a-z0-9]{4,8}$/i, t: /^[0-9a-f-]{36}$/i, c: /^@?[a-z0-9_-]{3,40}$/i, add: /^@?[a-z0-9_]{3,20}$/i, hi: /^[a-z0-9]{6,12}$/i }[word]
+  const fit = { join: /^[a-z0-9]{4,8}$/i, t: /^[0-9a-f-]{36}$/i, c: /^@?[a-z0-9_-]{3,40}$/i, add: /^@?[a-z0-9_]{3,20}$/i, hi: /^[a-z0-9]{6,12}$/i, look: /^[\w-]{20,1200}$/ }[word]
   if (!fit || !fit.test(id)) { say('This link doesn’t work', 'Check that it was copied whole, or ask for a new one.'); $('buttons').append(make('a', { className: 'button', href: '/' , textContent: 'What is EditApp?' })); return }
-  id = word === 'join' ? id.toUpperCase() : id.toLowerCase().replace(/^@/, '')
+  id = word === 'look' ? id : word === 'join' ? id.toUpperCase() : id.toLowerCase().replace(/^@/, '')
   const web = `/app/#${word}=${id}`, deep = `editapp://${word}/${id}`
   const app = android ? `intent://${word}/${id}#Intent;scheme=editapp;package=app.editapp.mobile;S.browser_fallback_url=${encodeURIComponent(location.origin + web)};end` : deep
   // Phones with the app and Windows get the app first; everything else runs in the browser
@@ -22,6 +22,7 @@
 
   if (word === 'join') { say('Come edit with me', 'You’re invited to a shared project. Everyone edits the same timeline, live.', 'If it asks for a code, it’s ' + id + '.'); $('show').append(make('p', { className: 'code', textContent: id })); return buttons('Join') }
   if (word === 'hi') { say('You’re invited to EditApp', 'A free video editor for computers and phones. Sign up with this link and you both get 20 AI credits.', 'The credits are for new accounts.'); buttons('Start'); if (android) $('hint').append(' ', make('a', { href: GET + 'EditApp.apk', textContent: 'Get the Android app' })); return }
+  if (word === 'look') { say('A text look for you', 'Someone made this look in EditApp. Open it to see it, keep it and use it on your own words.'); return buttons('Open') }
   if (word === 'add') { say('@' + id + ' is on EditApp', 'Add them as a friend to text, call and edit together.'); return buttons('Add friend') }
   try {
     if (word === 't') {
