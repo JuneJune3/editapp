@@ -13,7 +13,7 @@ const offline = () => ({
   name: 'offline', apply: 'build' as const,
   writeBundle(_o: unknown, bundle: Record<string, unknown>) {
     const pub = (d: string): string[] => readdirSync(join('public', d), { withFileTypes: true }).flatMap(f => f.isDirectory() ? pub(join(d, f.name)) : [join(d, f.name).replace(/\\/g, '/')])
-    const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html'), ...pub('')].filter(f => !/\.woff$|\.map$/.test(f)), id = createHash('sha1').update(Object.keys(bundle).sort().join() + JSON.stringify(files)).digest('hex').slice(0, 12)
+    const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html'), ...pub('')].filter(f => !/\.woff$|\.map$/.test(f) && !f.startsWith('ai/'))   // the background-removal model (19 MB) loads only when used, id = createHash('sha1').update(Object.keys(bundle).sort().join() + JSON.stringify(files)).digest('hex').slice(0, 12)
     writeFileSync('site/app/sw.js', `const C='editapp-${id}',F=${JSON.stringify(files)};
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('editapp-')&&n!==C).map(n=>caches.delete(n))))));
@@ -21,7 +21,9 @@ self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.me
   },
 })
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), { name: 'csp', apply: 'build', transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' }] }, ...(mode === 'web' ? [offline()] : [])],
+  plugins: [react(), { name: 'csp', apply: 'build', transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' }] },
+    // ONNX Runtime's own copy of its wasm is never used (it loads from /ai/ on demand), so don't ship it twice
+    { name: 'no-dup-ort', apply: 'build', generateBundle(_, b) { for (const k of Object.keys(b)) if (/ort-wasm.*\.wasm$/.test(k)) delete b[k] } }, ...(mode === 'web' ? [offline()] : [])],
   base: './',
   build: { outDir: mode === 'web' ? 'site/app' : 'dist', emptyOutDir: true, target: 'chrome130', chunkSizeWarningLimit: 3000 },
   server: { port: 5199, strictPort: true },

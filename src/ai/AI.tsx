@@ -35,8 +35,8 @@ export function startClipping() {
   openAIClips()
 }
 
-function Sheet({ title, children, foot }: { title: string; children: React.ReactNode; foot?: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null)
+function Sheet({ title, children, foot, close = shut }: { title: string; children: React.ReactNode; foot?: React.ReactNode; close?: () => void }) {
+  const box = useRef<HTMLDivElement>(null), shut = close
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [])
   return <div className="c-veil" onPointerDown={e => { if (e.target === e.currentTarget) shut() }}>
     <div className="c-sheet" role="dialog" aria-modal="true" aria-label={title} ref={box} onKeyDown={e => e.stopPropagation()}>
@@ -57,7 +57,7 @@ export function CreditsLine() {
 }
 
 /** Pick which AI does the work: EditApp's own (free credits) or your own key. */
-export function KeySetup({ onDone }: { onDone: () => void }) {
+export function KeySetup({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
   const cur = useAI(), who = useAcc(s => s.me)
   const [provider, setProvider] = useState<AIProvider>(cur.provider)
   const [key, setKey] = useState(cur.key)
@@ -72,7 +72,7 @@ export function KeySetup({ onDone }: { onDone: () => void }) {
       onDone()
     } catch (e) { fail(e) } finally { setBusy(false) }
   }
-  return <Sheet title="Choose your AI" foot={<>
+  return <Sheet title="Choose your AI" close={onClose} foot={<>
     {own && cur.key && <button className="c-b bad" onClick={async () => { await forgetAIKey(); setKey(''); setProvider('builtin'); toast('Key removed from this device.') }}>Remove key</button>}
     {own && <button className="c-b" disabled={busy || !key.trim()} onClick={() => save(true)}>Test</button>}
     {!own && !who ? <button className="c-b pri" onClick={() => openPanel('signin')}>Sign in for free credits</button>
