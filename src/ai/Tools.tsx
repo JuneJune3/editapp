@@ -38,7 +38,7 @@ export const go = (panel: ToolPanel) => ui.setState({ panel })
 export function Sheet({ title, children, foot, back, wide }: { title: string; children: React.ReactNode; foot?: React.ReactNode; back?: boolean; wide?: boolean }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [])
   return <div className="c-veil" onPointerDown={e => { if (e.target === e.currentTarget) shut() }}>
-    <div className={cx('c-sheet ai-tools', wide && 'big')} role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => e.stopPropagation()}>
+    <div className={cx('c-sheet ai-tools', wide && 'ai-wide')} role="dialog" aria-modal="true" aria-label={title} onKeyDown={e => e.stopPropagation()}>
       <header>{back && <button className="x" aria-label="Back" onClick={() => go('home')}><ChevronLeft size={18} /></button>}<h2>{title}</h2><button className="x" aria-label="Close" onClick={shut}><X size={18} /></button></header>
       <div className="c-body">{children}</div>
       {foot && <footer>{foot}</footer>}
