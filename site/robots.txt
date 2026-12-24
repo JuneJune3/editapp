@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /auth/
+Disallow: /open/
+Disallow: /plus/
+
+Sitemap: https://editapp.pages.dev/sitemap.xml
