@@ -83,6 +83,8 @@ export interface Comp {
   auto?: boolean
   /** a photo project: exports a still picture instead of a video */
   photo?: boolean
+  /** the frame someone picked to stand for the project */
+  cover?: { t: number; pic: string }
   /** notes pinned to a moment, for whoever is editing */
   talk?: Talk[]
   /** stretches of the timeline someone has taken on */

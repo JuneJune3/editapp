@@ -15,8 +15,8 @@ describe('making a template', () => {
   })
   it('lets every ready-made one through unchanged', () => { for (const s of STARTERS) { const p = starterDoc(s.id)!, q = safeDoc(copy(p)); expect(q.comps).toEqual(p.comps); expect(Object.keys(q.assets)).toEqual(Object.keys(p.assets)) } })
   it('takes files and links to other people out', () => {
-    const p = starterDoc('s-quote')! as any, id = Object.keys(p.assets)[0]; p.assets[id].path = 'C:/Users/me/secret.mp4'; p.assets[id].bytes = 99; p.from = { id: 'x', name: 'y', by: 'z' }; p.room = 'abc'; const c = p.comps[p.order[0]]; c.talk = [{}]; c.parts = [{}]
-    const q = safeDoc(p) as any; expect(q.assets[id].path).toBeUndefined(); expect(q.assets[id].bytes).toBe(0); expect(q.from).toBeUndefined(); expect(q.room).toBeUndefined(); expect(q.comps[q.order[0]].talk).toBeUndefined(); expect(q.comps[q.order[0]].parts).toBeUndefined()
+    const p = starterDoc('s-quote')! as any, id = Object.keys(p.assets)[0]; p.assets[id].path = 'C:/Users/me/secret.mp4'; p.assets[id].bytes = 99; p.from = { id: 'x', name: 'y', by: 'z' }; p.room = 'abc'; const c = p.comps[p.order[0]]; c.talk = [{}]; c.parts = [{}]; c.cover = { t: 0, pic: 'data:image/jpeg;base64,x' }
+    const q = safeDoc(p) as any; expect(q.assets[id].path).toBeUndefined(); expect(q.assets[id].bytes).toBe(0); expect(q.from).toBeUndefined(); expect(q.room).toBeUndefined(); expect(q.comps[q.order[0]].talk).toBeUndefined(); expect(q.comps[q.order[0]].parts).toBeUndefined(); expect(q.comps[q.order[0]].cover).toBeUndefined()
   })
   it('refuses anything that could freeze a phone', () => {
     const copyOf = (x: any) => JSON.parse(JSON.stringify(x)), try1 = (f: (p: any, c: any) => void) => () => { const p = starterDoc('s-quote')!; f(p, p.comps[p.order[0]]); safeDoc(p) }

@@ -41,7 +41,9 @@ export function Num({ v, on, step = 1, min = -1e9, max = 1e9, unit = '', label, 
     onKeyDown={e => { const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0; if (d) { e.preventDefault(); e.stopPropagation(); on(c(v + d * step * (e.shiftKey ? 10 : 1))) } else if (e.key === 'Enter') { e.stopPropagation(); setEd(fmt(v, step)) } }}>{fmt(v, step)}{unit && <i>{unit}</i>}</span>
 }
 export function Slider({ v, on, min, max, step = 1, label }: { v: number; on: (v: number) => void; min: number; max: number; step?: number; label?: string }) {
-  return <input type="range" aria-label={label} min={min} max={max} step={step} value={v} style={{ '--f': `${Math.max(0, Math.min(1, (v - min) / (max - min))) * 100}%` } as CSSProperties} onChange={e => on(+e.target.value)} onPointerUp={endMerge} />
+  // the colored part starts at zero, wherever that is
+  const at = (x: number) => `${Math.max(0, Math.min(1, (x - min) / (max - min))) * 100}%`
+  return <input type="range" aria-label={label} min={min} max={max} step={step} value={v} style={{ '--f': at(v), '--z': at(min < 0 ? 0 : min) } as CSSProperties} onChange={e => on(+e.target.value)} onPointerUp={endMerge} />
 }
 const hex = (c: number[]) => '#' + c.slice(0, 3).map(x => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('')
 export function Color({ v, on, label }: { v: number[]; on: (c: number[]) => void; label?: string }) {

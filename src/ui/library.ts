@@ -33,7 +33,7 @@ export async function shot(size = 240): Promise<string | undefined> {
 }
 export async function saveLib(p = get().project) {
   const id = get().lib; if (!id) return
-  const c = p.comps[p.order[0]], thumb = await shot().catch(() => undefined)
+  const c = p.comps[p.order[0]], thumb = c.cover?.pic ?? await shot().catch(() => undefined)
   await setData('proj-' + id, p)
   await index(l => { const old = l.find(x => x.id === id); return [{ ...old, id, name: p.name, at: Date.now(), dur: c.dur, w: c.w, h: c.h, thumb: thumb ?? old?.thumb }, ...l.filter(x => x.id !== id)] })
   if (get().lib === id && get().project === p) set({ saved: p })

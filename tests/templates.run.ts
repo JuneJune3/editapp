@@ -10,7 +10,7 @@ async function go(phone: boolean) {
   const comp = () => page.evaluate(`JSON.parse(JSON.stringify(ea.get().project.comps[ea.get().project.order[0]]))`) as Promise<any>
   await page.click(phone ? 'text=Mobile style' : 'text=Pro style'); await page.waitForSelector(phone ? '.m-home' : '.home'); await page.waitForSelector('.tg-row .tg-card')
   ok('templates are right there on the home screen', await count('.tg-row .tg-card') >= 8)
-  await page.click(phone ? '.m-ctas button:has-text("Templates")' : '.home button:has-text("Templates")'); await page.waitForSelector('.tg-grid .tg-card:not(.tg-ghost)'); await wait(1200)
+  await page.click(phone ? '.m-nav button:has-text("Templates")' : '.home button:has-text("Templates")'); await page.waitForSelector('.tg-grid .tg-card:not(.tg-ghost)'); await wait(1200)
   const all = await count('.tg-grid .tg-card:not(.tg-ghost)'); ok('the page has all of them', all >= 20, all); await sh('page')
   ok('only a few move at a time', await page.evaluate(`[...document.querySelectorAll('.tg video, .tg-row video')].filter(v => !v.paused).length`) as number <= (phone ? 4 : 10))
   await page.click('.tg-cats button:has-text("Photos")'); await wait(200); const some = await count('.tg-grid .tg-card:not(.tg-ghost)'); ok('a kind shows only its own', some >= 3 && some < all, some)
