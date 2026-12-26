@@ -4,6 +4,8 @@ import { FX } from '../core/effects'
 import { apply, ident, invert, lookAt, mul, ortho, perspective, rotX, rotY, rotZ, scaling, translate, type M4 } from '../core/mat'
 import { GL, type RT, type Tex } from './gl'
 import { blur, COPY, RUN, type FxCtx, type P } from './fxrun'
+import { canDraw, draw as drawPlus, plusRev } from '../plus/run'
+import { behind, type Early } from '../plus/behind'
 import { available, isSpot, FrameProvider, type Frame } from './media'
 import { canvas, css, drawMasks, drawShape, drawText, litKey } from './raster'
 
@@ -111,7 +113,10 @@ export class Renderer {
 
   private fxOf(l: Layer) { return l.fx && !this.o.ignoreFx ? l.effects.filter(e => e.on) : [] }
   private live(c: Comp, l: Layer, t: number) { return t >= l.in - 1e-6 && t < l.out - 1e-6 && l.type !== 'audio' && l.type !== 'null' && l.type !== 'camera' }
-  private shown(c: Comp, t: number) { const solo = c.layers.some(l => l.solo); return c.layers.filter(l => (solo ? l.solo : l.visible) && this.live(c, l, t)) }
+  private shown(c: Comp, t: number) {
+    const solo = c.layers.some(l => l.solo), list = c.layers.filter(l => (solo ? l.solo : l.visible) && this.live(c, l, t))
+    return list.flatMap(l => { const n = l.fx && !this.o.ignoreFx && l.effects.some(e => e.tr === 'out') ? behind(c, l, t) : null; return n && !list.includes(n) ? [l, n] : [l] })
+  }
   /** Times to draw this layer at: itself, preceded by echoes. */
   private instances(l: Layer, t: number): { t: number; a: number }[] {
     const e = this.fxOf(l).find(x => x.type === 'echo')
@@ -121,6 +126,7 @@ export class Renderer {
     return [...o, { t, a: 1 }]
   }
   private srcT(l: Layer, t: number, dur: number) {
+    t = Math.max(t, (l as Partial<Early>).hold ?? t)
     const e = this.fxOf(l).find(x => x.type === 'poster')
     if (e) { const f = Math.max(1, num(e.p.fps, t - l.start)); t = Math.max(l.in, Math.floor((t - l.in) * f + 1e-4) / f + l.in) }
     return sourceTime(l, t, dur)
@@ -180,7 +186,7 @@ export class Renderer {
       const lt = t - l.start, sc = vec(l.p.scale, lt, [100, 100]), k = Math.min(3, s * Math.max(1, Math.min(3, Math.ceil(Math.max(Math.abs(sc[0]), Math.abs(sc[1])) / 100))), 4096 / Math.max(c.w, c.h))
       const moving = l.type === 'text' && l.text && ((l.text.animIn !== 'None' && t - l.in < l.text.animInDur) || (l.text.animOut !== 'None' && l.out - t < l.text.animOutDur))
       const vals = Object.keys(l.p).filter(n => !XFORM.has(n)).map(n => JSON.stringify(evalProp(l.p[n], lt))).join()
-      const sig = `${k}|${c.w}x${c.h}|${moving ? t : l.text ? litKey(l, lt) : ''}|${vals}|${JSON.stringify(l.text ?? l.shape)}|${fontRev}`
+      const sig = `${k}|${c.w}x${c.h}|${moving ? t : l.text ? litKey(l, lt) : ''}|${vals}|${JSON.stringify(l.text ?? l.shape)}|${fontRev}|${plusRev()}`
       const old = this.rasters.get(path + l.id)
       if (old && old.sig === sig) { old.used = g.tick; return { tex: old.tex, w, h, own: null } }
       const { c: cv, x } = canvas(c.w * k, c.h * k)
@@ -194,7 +200,7 @@ export class Renderer {
 
   /** Masks and effects, in the layer's own pixels. */
   private effects(c: Comp, l: Layer, src: Src, t: number, disp: number, dof = 0, exact = false): { tex: Tex; own: RT | null; ext: [number, number]; edge: number } {
-    const g = this.g, list = this.fxOf(l).filter(e => RUN[e.type]), masks = l.masks.length > 0
+    const g = this.g, list = this.fxOf(l).filter(e => RUN[e.type] || canDraw(e.type)), masks = l.masks.length > 0
     if (!list.length && !masks && dof < 0.5) return { tex: src.tex, own: null, ext: [1, 1], edge: 0 }
     const lt = t - l.start
     // text and shapes may be rasterised above 1:1, so let their effects run at that detail too
@@ -207,7 +213,7 @@ export class Renderer {
     if (mc) { const mt = g.upload(mc, mc.width, mc.height); g.pass(`uniform sampler2D m; void main(){ o=textureLod(tex,uv,0.)*textureLod(m,uv,0.).a; }`, { tex: src.tex, m: mt }, cur); g.del(mt) }
     else g.pass(COPY, { tex: src.tex }, cur)
     const step = (n: Tex) => { if (n !== cur) { g.free(cur); cur = n as RT } }
-    for (const e of list) step(RUN[e.type](ctx, cur, params(e, lt)))
+    for (const e of list) step(RUN[e.type] ? RUN[e.type](ctx, cur, params(e, lt)) : drawPlus(e.type, ctx, cur, params(e, lt)))
     if (dof >= 0.5) step(blur(ctx, cur, dof * q, dof * q, 0))
     return { tex: cur, own: cur, ext: ctx.ext, edge: ctx.edge }
   }

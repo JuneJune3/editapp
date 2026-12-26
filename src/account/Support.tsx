@@ -28,7 +28,7 @@ function Page() {
   useEffect(load, [p?.tipped, p?.thanks])
   if (!tips || !p) return <Sheet title="Support EditApp" onClose={shut}><div className="ai-prog"><div className="ai-spin" /></div></Sheet>
   const cents = other ? Math.round(Number(own.replace(/[^\d.]/g, '')) * 100) : amount, fine = cents >= 200 && cents <= 50000, had = p.tipped, off = had + (fine ? cents : 0) >= tips.off_from
-  const give = async () => { setBusy(true); try { await getPlus(cents, async () => { await loadProfile(); return (useProfile.getState().p?.tipped ?? 0) > had }) } catch (e) { fail(e) } finally { setBusy(false) } }
+  const give = async () => { setBusy(true); try { await getPlus({ tip: cents, done: async () => { await loadProfile(); return (useProfile.getState().p?.tipped ?? 0) > had } }) } catch (e) { fail(e) } finally { setBusy(false) } }
   return <Sheet title="Support EditApp" onClose={shut} foot={tips.open ? <button className="c-b pri" disabled={!fine || busy} onClick={() => void give()}><Heart size={15} />{busy ? 'Opening…' : fine ? `Give ${money(cents)}` : 'Give'}</button> : undefined}>
     {p.supporter ? <div className="su-thanks"><Badge s={22} /><div><b>Thank you, {p.name}</b><span>You’ve given {money(had)}.</span></div></div> : <p className="c-lead">EditApp is free and has no ads. A tip helps pay for the servers and the AI.</p>}
     {p.supporter && <>
@@ -41,7 +41,7 @@ function Page() {
         <li><Heart size={16} />A heart next to your name, for good</li>
         <li><Palette size={16} />Pick the app’s color</li>
         <li><Sparkles size={16} />{fine ? Math.floor(cents * tips.credits / 100).toLocaleString() : tips.credits} AI credits{fine ? '' : ' for every dollar'}, and they never run out</li>
-        <li className={cx(!off && 'not')}><Percent size={16} />{tips.off}% off EditApp Plus{off ? ', every month' : ` once you’ve given ${money(tips.off_from).replace('.00', '')} in total`}</li>
+        <li className={cx(!off && 'not')}><Percent size={16} />{tips.off}% off EditApp Plus{off ? ', every time' : ` once you’ve given ${money(tips.off_from).replace('.00', '')} in total`}</li>
       </ul>
       <p className="c-note">One payment, not a subscription. It’s a tip, not a charity donation, so it can’t be taken off your taxes.</p></>}
     {names.length > 0 && <div className="su-list"><h4>Thank you</h4><p>{names.map(n => <span key={n.id}>{n.name}</span>)}</p></div>}

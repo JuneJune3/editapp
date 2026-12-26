@@ -1,12 +1,12 @@
 /**
- * EditApp's built-in AI. Runs on Cloudflare Workers AI's free tier, so nobody needs their own key.
- * Every request is from a signed-in person, and costs AI credits from their daily allowance:
+ * EditApp's built-in AI. Runs on Cloudflare Workers AI's free tier, so nobody needs an account anywhere else.
+ * Every request is from a signed-in person, and costs AI credits, which come with EditApp Plus or are earned:
  *   POST /transcribe   body: base64 WAV (16 kHz mono, up to ~1 minute), header x-seconds   → { text, segments }
  *   POST /highlights   body: JSON { transcript, count, minSec, maxSec, want, dur }          → { clips }
  *   POST /write        body: JSON { kind: hook | moments | edit, … }                        → { out }   see prompts.js
  *   GET  /credits                                                                          → { daily, earned, per_day }
  *   GET  /ice          helpers two devices need to find each other for a voice call (free) → { iceServers }
- *   /plus/*, /stripe   EditApp Plus, the monthly plan: see pay.js
+ *   /plus/*, /stripe   EditApp Plus, by the week, month or year: see pay.js
  * Credits are spent through a database function that only accepts this worker's secret
  * (WORKER_SECRET, set as an encrypted Cloudflare setting, never in this file).
  */
@@ -74,7 +74,8 @@ export default {
       const audio = await req.text()
       if (audio.length < 100) return fail('No audio was sent.')
       if (audio.length > 6_000_000) return fail('Send the audio in pieces of about a minute.')
-      const cost = Math.ceil(secs / 60)
+      // what it costs goes by the sound itself, not by what the app says: 16 kHz, 16 bit, one channel
+      const cost = Math.max(1, Math.ceil((Math.max(secs, audio.length * .75 / 32000) - 1) / 60))
       try { await spend(env, me.id, cost) } catch (e) { return fail(e.message, 402) }
       try {
         const r = await env.AI.run(STT, { audio, task: 'transcribe', vad_filter: true, condition_on_previous_text: false })

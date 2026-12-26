@@ -1,4 +1,5 @@
 /** Effect catalogue: names, categories and parameters. No GPU code here, so every platform can share it. */
+import { PLUS_EFFECTS } from '../plus/list'
 export type ParamKind = 'num' | 'angle' | 'color' | 'bool' | 'select' | 'point'
 export interface Param { id: string; name: string; kind: ParamKind; def: number | number[] | boolean; min?: number; max?: number; step?: number; unit?: string; options?: string[] }
 export interface EffectDef { type: string; name: string; cat: string; params: Param[]; hint?: string; moves?: boolean; tags?: string }
@@ -89,5 +90,6 @@ export const EFFECTS: EffectDef[] = [
   { type: 'snow', name: 'Snow', cat: 'Party', tags: 'winter christmas snowfall', params: [n('amt', 'How much', 60, 0, 100, '%'), n('size', 'Size', 100, 20, 400, '%'), n('speed', 'Speed', 1, 0, 5), n('wind', 'Wind', 0.15, -2, 2), n('seed', 'Seed', 1, 0, 999)] },
   { type: 'hearts', name: 'Hearts', cat: 'Party', tags: 'valentine love', params: [n('amt', 'How much', 45, 0, 100, '%'), n('size', 'Size', 100, 20, 400, '%'), n('speed', 'Speed', 1, 0, 5), col('color', 'Color', [1, 0.25, 0.42]), n('seed', 'Seed', 1, 0, 999)] },
 ]
+EFFECTS.push(...PLUS_EFFECTS)
 export const FX = Object.fromEntries(EFFECTS.map(e => [e.type, e])) as Record<string, EffectDef>
-export const CATS = [...new Set(EFFECTS.map(e => e.cat))]
+export const CATS = ['Plus', ...new Set(EFFECTS.map(e => e.cat).filter(c => c !== 'Plus'))]

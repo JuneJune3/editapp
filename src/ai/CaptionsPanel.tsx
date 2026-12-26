@@ -1,3 +1,6 @@
+import { locked } from '../plus/gate'
+import { PLUS_ANIMS } from '../plus/list'
+import { PlusTag } from '../plus/PlusSheet'
 import { useEffect, useMemo, useState } from 'react'
 import { AudioLines, Check, Wand2 } from 'lucide-react'
 import { Color, cx, Slider } from '../ui/bits'
@@ -10,8 +13,7 @@ import { layoutText, TEXT_ANIMS } from '../engine/raster'
 import { previewStyle, rgb, TEXT_CATS, TEXT_PRESETS, type TextPreset } from '../core/textPresets'
 import type { Layer } from '../core/types'
 import { useBrand } from './brand'
-import { aiReady, currentKey } from './key'
-import { CreditsLine, KeySetup } from './AI'
+import { AIGate, CreditsLine, useAIReady } from './ready'
 import { transcribeAsset } from './transcribe'
 import { buildCaptions, CAP_STYLE, chunkCaptions, dressCaption, fitCaption, isCaption, keyWord, styled, type CapStyle } from './captions'
 import { go, HUES, Sheet, shut, talkers } from './Tools'
@@ -62,7 +64,7 @@ export function Captions() {
     try {
       const sv = l.p.speed, sp = sv && !sv.k?.length && typeof sv.v === 'number' && sv.v > 0 ? sv.v / 100 : 1
       const range: [number, number] = [Math.max(0, (l.in - l.start) * sp), Math.min(a.dur, (l.out - l.start) * sp)]
-      const segs = await transcribeAsset(currentKey(), a, t => setBusy(t), range)
+      const segs = await transcribeAsset(a, t => setBusy(t), range)
       if (!segs.length) throw new Error('No speech was found in that clip.')
       await loadFont(p.font, p.weight, p.italic)
       let made = 0
@@ -70,8 +72,8 @@ export function Captions() {
       keep(); toast(`Added ${made} captions. Tap one to edit its words.`); shut()
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(null) }
   }
-  const fix = redo && have.length > 0
-  if (!fix && !aiReady()) return <KeySetup onDone={() => go('captions')} onClose={shut} />
+  const fix = redo && have.length > 0, ready = useAIReady()
+  if (!fix && !ready) return <AIGate name="Auto captions" onClose={shut} />
   if (busy) return <Sheet title="Auto captions" back><div className="ai-prog"><div className="ai-spin" /><p>{busy}</p><p className="c-note">A minute of speech takes a few seconds.</p></div></Sheet>
   const list = cat === 'Yours' ? mine : cat === 'All' ? TEXT_PRESETS : TEXT_PRESETS.filter(x => x.cat === cat)
   const seg = <T extends string | number>(v: T, all: readonly (readonly [T, string])[], on: (v: T) => void) => <div className="ai-seg">{all.map(([k, n]) => <button key={k} aria-pressed={v === k} className={cx(v === k && 'on')} onClick={() => on(k)}>{n}</button>)}</div>
@@ -83,12 +85,12 @@ export function Captions() {
       {!fix && layers.length > 1 && <div className="ai-field"><label>Clip</label><ul className="ai-src">{layers.map(l => <li key={l.id}><button className={cx(src === l.id && 'on')} onClick={() => setSrc(l.id)}><AudioLines size={15} /><span>{l.name}</span><span className="dur">{clock(l.in)}–{clock(l.out)}</span></button></li>)}</ul></div>}
       <div className="cap-tabs" role="tablist">{([['looks', 'Looks'], ['fx', 'Effects'], ['text', 'Text'], ['place', 'Layout']] as const).map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
       {tab === 'looks' && <><div className="tp-cats" role="tablist">{['Social', 'All', ...(mine.length ? ['Yours'] : []), ...TEXT_CATS.filter(c => c !== 'Social')].map(c => <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>{c}</button>)}</div>
-        <div className="cap-looks">{list.map(x => <Tile key={x.id} p={x} active={s.look === x.id} onPick={() => setS(({ font: _a, fill: _b, caps: _c, outline: _d, edge: _e, plate: _f, fx: _g, ...rest }) => ({ ...rest, look: x.id, anim: 'look' }))} />)}</div></>}
+        <div className="cap-looks">{list.map(x => <Tile key={x.id} p={x} active={s.look === x.id} onPick={() => { if (!x.plus || !locked('text look', x.name, x.cat === 'Plus' ? 'tl-' + x.id : undefined)) setS(({ font: _a, fill: _b, caps: _c, outline: _d, edge: _e, plate: _f, fx: _g, ...rest }) => ({ ...rest, look: x.id, anim: 'look' })) }} />)}</div></>}
       {tab === 'fx' && <>
         <div className="ai-field"><label>As words are said</label>{seg(s.lit, [['pop', 'Pop'], ['color', 'Color'], ['box', 'Box'], ['fill', 'Fill up'], ['off', 'Nothing']] as const, lit => put({ lit }))}</div>
         {(s.lit !== 'off' || s.key) && <Hues label="Color" v={s.color} on={color => put({ color })} />}
         {sw('Color the most important word in each caption', s.key, () => put({ key: !s.key }))}
-        <div className="ai-field"><label>How they appear</label><div className="cap-pills">{[['look', 'From the look'], ['None', 'Just there'], ...TEXT_ANIMS.filter(a => a !== 'None').map(a => [a, a])].map(([k, n]) => <button key={k} aria-pressed={s.anim === k} onClick={() => put({ anim: k })}>{n}</button>)}</div></div>
+        <div className="ai-field"><label>How they appear</label><div className="cap-pills">{[['look', 'From the look'], ['None', 'Just there'], ...TEXT_ANIMS.filter(a => a !== 'None').map(a => [a, a])].map(([k, n]) => <button key={k} aria-pressed={s.anim === k} onClick={() => { if (!PLUS_ANIMS.includes(k) || !locked('text animation', k)) put({ anim: k }) }}>{n}{PLUS_ANIMS.includes(k) && <PlusTag />}</button>)}</div></div>
         <div className="ai-field"><label>Glow and shadow</label>{seg(p.fx ?? 'none', [['none', 'None'], ['dglow', 'Glow'], ['shadow', 'Shadow']] as const, fx => put({ fx }))}</div></>}
       {tab === 'text' && <>
         <div className="ai-field"><label>Font</label><div className="cap-pills cap-fonts">{[...new Set([look.font, ...fonts, ...FONTS])].map(f => <button key={f} aria-pressed={p.font === f} style={{ fontFamily: `"${f}"` }} onClick={() => put({ font: f })}>{f}</button>)}</div></div>

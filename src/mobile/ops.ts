@@ -1,3 +1,4 @@
+import { lockedFx } from '../plus/gate'
 import { create } from 'zustand'
 import { animated, evalProp, keyBefore, mkKey, num, setKey, sourceTime } from '../core/anim'
 import { FX } from '../core/effects'
@@ -43,7 +44,8 @@ export function addLayerFor(kind: 'text' | 'shape' | 'adjust' | 'camera', o: Par
   editComp(`Add ${l.name.toLowerCase()}`, c => { const at = kind === 'adjust' ? c.layers.findIndex(x => x.type !== 'adjust' && x.type !== 'camera' && x.type !== 'text' && x.type !== 'shape') : 0; c.layers.splice(Math.max(0, at), 0, l) }); set({ sel: [l.id], keys: [] }); return layerNow(l.id)!
 }
 /** Effects go on the selected clip, or become a block on the effects track. */
-export function addFx(type: string): { l: string; e: string } {
+export function addFx(type: string): { l: string; e: string } | null {
+  if (lockedFx(type)) return null
   let l = selected().find(l => !['audio', 'null', 'camera'].includes(l.type)); const e = mkEffect(type)
   if (!l) l = addLayerFor('adjust', { effects: [e], motionBlur: true, name: FX[type].name }); else editLayers('Add effect', [l.id], x => { x.effects.push(e); if (type === 'shake') x.motionBlur = true })
   set({ fx: e.id }); return { l: l.id, e: e.id }

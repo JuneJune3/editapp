@@ -2,17 +2,19 @@
  * EditApp Plus, and one-time tips. People pay on our own page (editapp.pages.dev/plus/); the card box in it is
  * Stripe's, so card numbers never touch us. Stripe is the truth: whatever happens, we ask it and write that down.
  *   POST /plus/start    { tip? } signed in → { url }        opens the payment page, already knowing who you are
- *   POST /plus/open     { pass, tip? }    → { secret, pk, email, amount, mode }   tip is an amount in cents
+ *   POST /plus/open     { pass, every?, tip? } → { secret, pk, email, amount, mode, every }   every is week, month or year; tip is an amount in cents
  *   POST /plus/done     { session | card } → { state }      the page asks this after paying
- *   POST /plus/cancel, /plus/keep         stop at the end of the month, or change your mind
+ *   POST /plus/cancel, /plus/keep         stop when what's paid for runs out, or change your mind
  *   POST /plus/end                        stop right now (used when an account is deleted)
- *   GET|POST /plus/setup                  the app owner turns Plus or tips on: makes the product, price, discount and webhook
+ *   GET|POST /plus/setup                  the app owner turns Plus or tips on: makes the product, prices, discount and webhook
  *   POST /stripe                          Stripe tells us something changed
  * Needs one encrypted Cloudflare setting, STRIPE_KEY: a restricted key, never in this file.
  */
 const SITE = 'https://editapp.pages.dev', VERSION = '2026-09-30.endive'
 const EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'invoice.paid', 'invoice.payment_failed', 'charge.refunded', 'charge.dispute.created']
 
+/** The plans: how Stripe counts them, and where their price and Stripe's id for it are kept. */
+const PLANS = { week: ['plus_week_cents', 'stripe_price_week'], month: ['plus_cents', 'stripe_price'], year: ['plus_year_cents', 'stripe_price_year'] }
 /** The smallest and largest tip, in cents. */
 const TIP = [200, 50000]
 const idOf = x => typeof x === 'string' ? x : x?.id
@@ -44,7 +46,8 @@ export async function signed(raw, header, secret, now = Date.now()) {
 export const standing = s => {
   const ends = s.items?.data?.map(i => i.current_period_end).filter(Boolean) ?? [], paid = Math.max(0, ...ends, s.current_period_end || 0)
   const state = s.status === 'active' || s.status === 'trialing' ? 'active' : s.status === 'past_due' || s.status === 'unpaid' ? 'late' : s.status === 'incomplete' ? 'none' : 'ended'
-  return { state, paid: paid ? new Date(paid * 1000).toISOString() : null, stops: state === 'active' && !!(s.cancel_at_period_end || s.cancel_at) }
+  const per = s.items?.data?.[0]?.price?.recurring?.interval
+  return { state, paid: paid ? new Date(paid * 1000).toISOString() : null, stops: state === 'active' && !!(s.cancel_at_period_end || s.cancel_at), per: per in PLANS ? per : null }
 }
 
 export function pay({ env, rpc, json, fail, who }) {
@@ -55,7 +58,7 @@ export function pay({ env, rpc, json, fail, who }) {
     const { data } = await S('GET', 'subscriptions', { customer, status: 'all', limit: 20 })
     const best = data.find(s => ['active', 'trialing'].includes(s.status)) ?? data.find(s => ['past_due', 'unpaid'].includes(s.status)) ?? data.find(s => s.status === 'incomplete') ?? data[0]
     if (!best) return 'none'
-    const st = standing(best); await db('pay_sync', { c: customer, s: best.id, state: st.state, paid: st.paid, stops: st.stops }); return st.state
+    const st = standing(best); await db('pay_sync', { c: customer, s: best.id, state: st.state, paid: st.paid, stops: st.stops, per: st.per }); return st.state
   }
   const stopNow = async customer => { const { data } = await S('GET', 'subscriptions', { customer, status: 'all', limit: 20 }); for (const s of data) if (RUNNING.includes(s.status)) await S('DELETE', `subscriptions/${s.id}`); return sync(customer) }
   /** The thank-you discount on a plan that's already running: on once someone gave enough, off if that went back. */
@@ -64,7 +67,7 @@ export function pay({ env, rpc, json, fail, who }) {
     const { data } = await S('GET', 'subscriptions', { customer, status: 'all', limit: 20 })
     for (const s of data) if (['active', 'trialing', 'past_due', 'unpaid'].includes(s.status)) { const has = !!s.discounts?.length; if (has !== due) await S('POST', `subscriptions/${s.id}`, { discounts: due ? [{ coupon: c.stripe_coupon }] : '' }) }
   }
-  /** What a missed month costs: this plan's own price, less the thank-you discount if it has one. */
+  /** What a missed payment costs: this plan's own price, less the thank-you discount if it has one. */
   const owed = (s, c) => Math.round((s.items?.data?.[0]?.price?.unit_amount ?? Number(c.plus_cents)) * (s.discounts?.length ? 1 - Number(c.tips_off) / 100 : 1))
   /** Write a paid tip down. Asked by the page and told by Stripe, so it has to be safe to do twice. */
   async function take(s, gentle) {
@@ -98,7 +101,7 @@ export function pay({ env, rpc, json, fail, who }) {
     }
 
     if (p === '/plus/open' && req.method === 'POST') {
-      const { pass, tip } = await body(), [w] = await db('pay_enter', { pass: String(pass || '') }), c = await db('pay_config', {})
+      const { pass, tip, every = 'month' } = await body(), [w] = await db('pay_enter', { pass: String(pass || '') }), c = await db('pay_config', {})
       const payer = async () => { if (w.customer) return w.customer; const made = await S('POST', 'customers', { email: w.email }, `cus-${w.person}`); return db('pay_customer', { p: w.person, c: made.id }) }
       const back = `${SITE}/plus/?done={CHECKOUT_SESSION_ID}`
       if (tip !== undefined) {
@@ -107,7 +110,10 @@ export function pay({ env, rpc, json, fail, who }) {
         const s = await S('POST', 'checkout/sessions', { mode: 'payment', ui_mode: 'elements', customer: await payer(), line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: cents, product_data: { name: 'Support EditApp', description: 'A one-time tip, with thank-yous in the app' } } }], metadata: { kind: 'tip' }, payment_intent_data: { description: 'Support EditApp', metadata: { kind: 'tip' } }, return_url: back, integration_identifier: 'editapp_tip_qhvwzkoe' })
         return json({ mode: 'tip', secret: s.client_secret, pk: c.stripe_pk, email: w.email, amount: cents, credits: Math.floor(cents * Number(c.tips_credits) / 100) })
       }
-      if ((c.plus_on !== 'yes' && w.plan !== 'late') || !c.stripe_price) return fail('EditApp Plus isn’t for sale right now.', 409)
+      if (!Object.hasOwn(PLANS, every)) return fail('That isn’t one of the plans.')
+      const [centsAt, priceAt] = PLANS[every]
+      if (c.plus_on !== 'yes' && w.plan !== 'late') return fail('EditApp Plus isn’t for sale right now.', 409)
+      if (w.plan !== 'late' && !(Number(c[centsAt]) > 0 && c[priceAt])) return fail('That plan isn’t for sale right now. Pick another one in EditApp.', 409)
       const customer = await payer(), off = w.tipped >= Number(c.tips_from) && c.stripe_coupon ? Number(c.tips_off) : 0
       const { data } = await S('GET', 'subscriptions', { customer, status: 'all', limit: 20 })
       const have = data.find(s => ['active', 'trialing', 'past_due', 'unpaid'].includes(s.status))
@@ -115,8 +121,8 @@ export function pay({ env, rpc, json, fail, who }) {
       // a card that stopped working is replaced here too, on the same page
       const s = have
         ? await S('POST', 'setup_intents', { customer, usage: 'off_session' })
-        : await S('POST', 'checkout/sessions', { mode: 'subscription', ui_mode: 'elements', customer, line_items: [{ price: c.stripe_price, quantity: 1 }], ...(off ? { discounts: [{ coupon: c.stripe_coupon }] } : {}), return_url: back, integration_identifier: 'editapp_plus_rmxdjyfb' })
-      return json({ mode: have ? 'card' : 'pay', secret: s.client_secret, pk: c.stripe_pk, email: w.email, amount: have ? owed(have, c) : Number(c.plus_cents), credits: Number(c.plus_credits), off: have ? 0 : off })
+        : await S('POST', 'checkout/sessions', { mode: 'subscription', ui_mode: 'elements', customer, line_items: [{ price: c[priceAt], quantity: 1 }], ...(off ? { discounts: [{ coupon: c.stripe_coupon }] } : {}), return_url: back, integration_identifier: 'editapp_plus_rmxdjyfb' })
+      return json({ mode: have ? 'card' : 'pay', secret: s.client_secret, pk: c.stripe_pk, email: w.email, amount: have ? owed(have, c) : Number(c[centsAt]), every: have ? standing(have).per ?? 'month' : every, credits: Number(c.plus_credits), off: have ? 0 : off })
     }
 
     if (p === '/plus/done' && req.method === 'POST') {
@@ -143,7 +149,7 @@ export function pay({ env, rpc, json, fail, who }) {
     if (p === '/plus/setup') {
       await owner(me)
       const c = await db('pay_config', {}), tell = async () => {
-        const n = await db('pay_config', {}), o = { key: !!env.STRIPE_KEY, on: n.plus_on === 'yes', cents: Number(n.plus_cents || 0), credits: Number(n.plus_credits || 30), tips: n.tips_on === 'yes', pk: n.stripe_pk || '', live: /_live_/.test(env.STRIPE_KEY || ''), ready: null }
+        const n = await db('pay_config', {}), o = { key: !!env.STRIPE_KEY, on: n.plus_on === 'yes', cents: Number(n.plus_cents || 0), week: Number(n.plus_week_cents || 0), year: Number(n.plus_year_cents || 0), credits: Number(n.plus_credits || 30), tips: n.tips_on === 'yes', pk: n.stripe_pk || '', live: /_live_/.test(env.STRIPE_KEY || ''), ready: null }
         // a restricted key may not be allowed to look; then we just don't say
         if (o.key) try { o.ready = !!(await S('GET', 'account')).charges_enabled } catch {}
         return json(o)
@@ -152,14 +158,21 @@ export function pay({ env, rpc, json, fail, who }) {
       const b = await body(), next = {}
       if (b.on === false || b.tips === false) { await db('pay_config', { change: b.on === false ? { plus_on: 'no' } : { tips_on: 'no' } }); return tell() }
       const cents = Math.round(Number(b.cents)), credits = Math.round(Number(b.credits)), pk = String(b.pk || '').trim()
-      if (b.on && !(cents >= 100 && cents <= 10000)) return fail('The price has to be between $1 and $100.')
+      const week = Math.round(Number(b.week) || 0), year = Math.round(Number(b.year) || 0)
+      if (b.on && !(cents >= 100 && cents <= 10000)) return fail('The price a month has to be between $1 and $100.')
+      if (b.on && week && !(week >= 100 && week < cents)) return fail('The price a week has to be at least $1, and less than a month.')
+      if (b.on && year && !(year > cents && year <= cents * 12)) return fail('The price a year has to be more than one month, and no more than twelve.')
       if (b.on && !(credits >= 31 && credits <= 1000)) return fail('Plus has to give between 31 and 1000 credits a day.')
       if (!/^pk_(live|test)_[A-Za-z0-9]{10,}$/.test(pk)) return fail('That isn’t a publishable key. It starts with pk_. Never paste the secret one here.')
       if (/_live_/.test(pk) !== /_live_/.test(env.STRIPE_KEY || '')) return fail('One key is live and the other is a test key. They have to match.')
       if (b.on) {
-        let product = c.stripe_product; if (!product) next.stripe_product = product = (await S('POST', 'products', { name: 'EditApp Plus', description: 'More AI credits every day, and it keeps EditApp free for everyone.' })).id
-        if (!c.stripe_price || Number(c.plus_cents) !== cents) { const pr = await S('POST', 'prices', { product, currency: 'usd', unit_amount: cents, recurring: { interval: 'month' } }); next.stripe_price = pr.id; if (c.stripe_price) await S('POST', `prices/${c.stripe_price}`, { active: false }).catch(() => {}) }
-        Object.assign(next, { plus_cents: String(cents), plus_credits: String(credits), plus_on: 'yes' })
+        let product = c.stripe_product; if (!product) next.stripe_product = product = (await S('POST', 'products', { name: 'EditApp Plus', description: 'Plus effects, transitions and animations, and AI credits every day.' })).id
+        for (const [interval, amount] of [['week', week], ['month', cents], ['year', year]]) {
+          const [centsAt, priceAt] = PLANS[interval]; next[centsAt] = String(amount)
+          // a price can't be changed in Stripe: a new one is made, and people who already pay keep theirs
+          if (amount && (!c[priceAt] || Number(c[centsAt]) !== amount)) { next[priceAt] = (await S('POST', 'prices', { product, currency: 'usd', unit_amount: amount, recurring: { interval } })).id; if (c[priceAt]) await S('POST', `prices/${c[priceAt]}`, { active: false }).catch(() => {}) }
+        }
+        Object.assign(next, { plus_credits: String(credits), plus_on: 'yes' })
       }
       if (b.tips) next.tips_on = 'yes'
       if (!c.stripe_coupon) next.stripe_coupon = (await S('POST', 'coupons', { name: 'Supporter discount', percent_off: Number(c.tips_off), duration: 'forever' })).id

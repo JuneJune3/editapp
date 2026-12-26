@@ -7,12 +7,15 @@ import { preview } from './playback'
 import { cx } from './bits'
 import { dropLook, keepLook, sendLook, useLooks } from './looks'
 import { season } from '../core/season'
+import { locked } from '../plus/gate'
+import { PlusTag } from '../plus/PlusSheet'
 import './textfx.css'
 
 /** Apply a whole look — style and animation — to a text layer in one step. */
-export function applyTextPreset(p: TextPreset, id: string) {
+export function applyTextPreset(p: TextPreset, id: string): boolean {
+  if (p.plus && locked('text look', p.name, p.cat === 'Plus' ? 'tl-' + p.id : undefined)) return false
   editLayers('Text look', [id], x => stylize(x, p))
-  void loadFont(p.font, p.weight, false)
+  void loadFont(p.font, p.weight, false); return true
 }
 
 /** Preview a preset by jumping to its in-animation and playing it once. */
@@ -29,7 +32,7 @@ export function Tile({ p, active, onPick }: { p: TextPreset; active: boolean; on
   const txt = p.sample ?? 'Aa'
   const animKey = p.animIn.replace(/\s+/g, '.')
   return <button className={cx('tp-tile', active && 'on')} onClick={onPick} title={p.name} aria-pressed={active}>
-    <span className="tp-prev" style={p.bg ? { background: p.bg } : undefined}><b className={`a-${animKey}`} style={previewStyle(p)} aria-hidden="true">{[...txt].map((ch, i) => <span key={i} style={{ animationDelay: `${i * 0.12}s` }}>{ch === ' ' ? '\u00a0' : ch}</span>)}</b></span>
+    {p.plus && <PlusTag />}{p.plus && p.cat === 'Plus' ? <span className="tp-prev"><img src={`./fx/tl-${p.id}.jpg`} alt="" loading="lazy" draggable={false} /></span> : <span className="tp-prev" style={p.bg ? { background: p.bg } : undefined}><b className={`a-${animKey}`} style={previewStyle(p)} aria-hidden="true">{[...txt].map((ch, i) => <span key={i} style={{ animationDelay: `${i * 0.12}s` }}>{ch === ' ' ? '\u00a0' : ch}</span>)}</b></span>}
     <span className="tp-name">{p.name}</span>
   </button>
 }
@@ -43,7 +46,7 @@ export function TextPresetGrid({ layerId, preview: showPreview = true }: { layer
   // searching looks across every category, by name, category, animation or font
   const list = term ? [...mine, ...TEXT_PRESETS].filter(p => `${p.name} ${p.cat} ${p.animIn} ${p.font}`.toLowerCase().includes(term))
     : cat === 'Yours' ? mine : cat === 'All' ? TEXT_PRESETS : TEXT_PRESETS.filter(p => p.cat === cat)
-  const pick = (p: TextPreset) => { applyTextPreset(p, layerId); setActive(p.id); if (showPreview) playIn(layerId) }
+  const pick = (p: TextPreset) => { if (!applyTextPreset(p, layerId)) return; setActive(p.id); if (showPreview) playIn(layerId) }
   return <div className="tp-wrap">
     <input className="tp-search" type="search" placeholder="Search looks" aria-label="Search text looks" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.stopPropagation()} />
     {!term && <div className="tp-cats" role="tablist">

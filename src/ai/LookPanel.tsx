@@ -1,3 +1,4 @@
+import { needsPlus } from '../account/plus'
 import { useState } from 'react'
 import { ArrowDownUp, ImagePlus, Images, MessageSquareText, Palette, Plus, Scissors, Send } from 'lucide-react'
 import { num } from '../core/anim'
@@ -57,6 +58,7 @@ export function Photo3D() {
   const ls = comp().layers.filter(l => l.type === 'image' && l.asset && assets[l.asset]), [me, setMe] = useState(ls.find(l => sel.includes(l.id))?.id ?? ls[0]?.id ?? ''), [move, setMove] = useState<Move>('push'), [amt, setAmt] = useState(1), [busy, setBusy] = useState(false), [err, setErr] = useState(''), l = ls.find(x => x.id === me) ?? ls[0]
   const add = async () => { try { const [id] = await importMedia(undefined, true, 'image/*') ?? []; if (id) { const x = comp().layers.find(q => q.asset === id); if (x) setMe(x.id) } } catch (e) { fail(e) } }
   const run = async () => {
+    if (await needsPlus('3D photo')) return
     setErr(''); setBusy(true); try {
       const a = assets[l.asset!] as Asset, s = await splitPhoto(a, matchMedia('(pointer: coarse)').matches ? 1280 : 1800); if (s.share < .012 || s.share > .93) throw new Error('I couldn’t tell the subject from the background in this photo. One clear person or thing works best.')
       const [f, b] = [await importFile(s.front), await importFile(s.back)], P = get().project.assets, k = scene(comp(), P[f], P[b], move, Math.max(.5, l.out - l.in), amt)
@@ -66,7 +68,7 @@ export function Photo3D() {
   }
   if (busy) return <Working title="3D photo" text="Lifting the subject off…" />
   return <Sheet title="3D photo" back foot={<button className="c-b pri" disabled={!l} onClick={() => void run()}><Images size={15} />Make it move</button>}>
-    <p className="c-lead">The person or thing in a photo is lifted off the background, and a camera drifts past. On your device, for free.</p>
+    <p className="c-lead">The person or thing in a photo is lifted off the background, and a camera drifts past. It’s made on your device.</p>
     {!l ? <button className="c-b" style={{ justifySelf: 'start' }} onClick={() => void add()}><ImagePlus size={14} />Add a photo</button> : <>
       {ls.length > 1 && <Which id="p3-a" label="Photo" v={l.id} set={setMe} of={ls} />}
       <div className="ai-field"><label>Camera</label><div className="ai-chips">{(Object.entries(MOVES) as [Move, string][]).map(([k, n]) => <button key={k} aria-pressed={move === k} className={cx(move === k && 'on')} onClick={() => setMove(k)}>{n}</button>)}</div></div>

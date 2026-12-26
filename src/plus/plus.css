@@ -1,0 +1,16 @@
+/* What comes with Plus */
+.plus-tag{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:5px;background:linear-gradient(135deg,#ffd76a,#ff8a45);color:#3a1600;flex:none}
+.li .plus-tag{margin-left:auto}
+.m-tile,.tp-tile{position:relative}.m-tile>.plus-tag,.tp-tile>.plus-tag{position:absolute;top:5px;right:5px;width:18px;height:18px;border-radius:6px;box-shadow:0 1px 4px #0008;z-index:1}
+.m-pill .plus-tag,.cap-pills .plus-tag{margin-left:7px;vertical-align:-2px}
+.tp-prev img{width:100%;height:100%;object-fit:cover}
+.plus-off{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;color:var(--mut);line-height:1.5;padding:6px 10px}.plus-off svg{flex:none}
+.plus-pic{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:var(--bg)}.plus-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.plus-pic svg{position:absolute;right:10px;top:10px;padding:7px;width:32px;height:32px;border-radius:10px;background:#000a;color:#ffd76a}
+.plus-err{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#ff5a4a1c;color:#ffb0a4;line-height:1.5;font-size:13px}.plus-err svg{flex:none;margin-top:2px}
+.plus-gets{list-style:none;padding:0;display:grid;gap:8px;font-size:13px;line-height:1.45}.plus-gets li{display:flex;gap:10px}.plus-gets svg{flex:none;margin-top:1px;color:#ffc25c}.plus-gets .free{color:var(--mut)}.plus-gets .free svg{color:inherit}
+.plus-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:8px}
+.plus-plans button{display:grid;gap:3px;text-align:left;align-content:start;padding:11px 10px;border-radius:12px;background:var(--p1);border:1.5px solid var(--ln2);min-height:84px}
+.plus-plans button.on{border-color:var(--ac);background:var(--sel)}
+.plus-plans span{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600}.plus-plans em{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;background:#7be0a322;color:#8ee6b0}
+.plus-plans b{font-size:18px}.plus-plans s{font-size:12px;font-weight:500;color:var(--mut);margin-right:6px}.plus-plans small{color:var(--mut);line-height:1.35}

@@ -6,6 +6,8 @@ import { animated, evalProp, keyBefore, LINEAR, mkKey, num, setKey, sourceTime, 
 import { fitScale, layerFromAsset, mkComp, mkEffect, mkLayer, mkProject, pr } from '../core/factory'
 import { beatVelocity, buildFx, velocityKeys, type Preset, type Transition } from '../core/presets'
 import { applyOps, diff, type Op } from '../cloud/ops'
+import { locked, lockedFx, opened, withoutNewPlus } from '../plus/gate'
+import { isPlusFx } from '../plus/list'
 import { detectBeats, monoOf } from '../engine/audio'
 import { closeMedia, io, probe } from '../engine/media'
 import { layerSize } from '../engine/renderer'
@@ -72,8 +74,9 @@ let mergeKey = '', mergeAt = 0
 /** Change the project. Calls sharing a merge key within a moment become one undo step (dragging a slider). */
 export function edit(label: string, fn: (p: Project) => void, merge = '') {
   const s = get(), step = (d: Project) => { fn(d); const c = d.comps[s.comp]; if (c) tidy(c, d) }
-  const next = produce(s.project, step)
-  if (next === s.project) return
+  const made = produce(s.project, step); if (made === s.project) return
+  // Plus effects only go in for people who have Plus; everyone else hears why
+  const next = withoutNewPlus(s.project, made, (p, f) => produce(p, f)); if (next !== made && !diff(s.project, next).length) return
   const now = performance.now(), join = merge && merge === mergeKey && (now - mergeAt < 900 || document.body.classList.contains('dragging')) && s.past.length
   mergeKey = merge; mergeAt = now; if (!join) oneMore()
   set({ project: next, past: join ? s.past : [...s.past.slice(-199), { p: s.project, label }], future: [] })
@@ -116,6 +119,7 @@ export function loadProject(p: Project, path: string | null) {
   for (const id of Object.keys(get().project.assets)) if (!p.assets[id]) { closeMedia(id); io.blobs.delete(id) }
   endMerge()
   set({ view: 'edit', lib: null, project: p, saved: p, path, past: [], future: [], comp: p.order[0], open: [p.order[0]], sel: [], keys: [], fx: null, mask: null, active: null, time: 0, playing: false, twirl: {}, tab: 'project', graph: false, scroll: 0 })
+  opened.tell?.(p)
 }
 
 // ---- properties ---------------------------------------------------------
@@ -311,17 +315,20 @@ export function removeComp(id: string) { const s = get(); if (s.project.order.le
 const canFx = (l: Layer) => !['audio', 'null', 'camera'].includes(l.type)
 export function addEffect(type: string, ids = get().sel) {
   const ls = comp().layers.filter(l => ids.includes(l.id) && canFx(l)); if (!ls.length) return toast('Select a layer first, then add the effect')
+  if (lockedFx(type)) return
   let last = ''
   editLayers('Add effect', ls.map(l => l.id), l => { const e = mkEffect(type); last = e.id; l.effects.push(e); if (type === 'shake') l.motionBlur = true })
   set({ tab: 'fx', fx: last, sel: ls.map(l => l.id) })
 }
 export function applyPreset(p: Preset, ids = get().sel) {
   const ls = comp().layers.filter(l => ids.includes(l.id) && canFx(l)); if (!ls.length) return toast('Select a layer first, then add the preset')
+  if (p.fx.some(f => isPlusFx(f.type)) && locked('animation', p.name, 'p-' + p.id)) return
   editLayers(`Preset: ${p.name}`, ls.map(l => l.id), l => { l.effects.push(...buildFx(p.fx, l)); if (p.mb) l.motionBlur = true })
   set({ tab: 'fx' })
 }
 /** Set, change or remove the transition on one cut. */
 export function setTransition(a: string, b: string, tr: Transition | null, dur = tr?.dur ?? 0) {
+  if (tr?.plus && locked('transition', tr.name, tr.id)) return
   editComp(tr ? `Transition: ${tr.name}` : 'Remove transition', c => {
     for (const [id, side] of [[a, 'out'], [b, 'in']] as [string, 'in' | 'out'][]) {
       const l = c.layers.find(x => x.id === id); if (!l) continue
@@ -333,6 +340,7 @@ export function setTransition(a: string, b: string, tr: Transition | null, dur =
 }
 /** Put a transition on the cut nearest the playhead, or on the ends of the selected layers. */
 export function applyTransition(tr: Transition) {
+  if (tr.plus && locked('transition', tr.name, tr.id)) return
   const s = get(), c = comp(), vis = c.layers.filter(l => canFx(l) && l.type !== 'adjust' && l.type !== 'text' && l.type !== 'shape'), pool = s.sel.length ? vis.filter(l => s.sel.includes(l.id)) : vis
   let best: [Layer, Layer] | null = null, bd = 1e9
   for (const a of pool) for (const b of vis) if (a !== b && Math.abs(a.out - b.in) < 0.06) { const d = Math.abs(a.out - s.time); if (d < bd) { bd = d; best = [a, b] } }

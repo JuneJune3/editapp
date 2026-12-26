@@ -7,11 +7,10 @@ import type { Asset, Layer } from '../core/types'
 import { cx } from '../ui/bits'
 import { loadFont } from '../ui/persist'
 import { comp, edit, editComp, fail, get, importMedia, openComp, toast, undo, useS } from '../ui/store'
-import { CreditsLine, KeySetup } from './AI'
+import { AIGate, CreditsLine, useAIReady } from './ready'
 import { ask } from './ask'
 import { carryOut, songOf, summary, type Done } from './command'
 import { chunkCaptions, lightUp } from './captions'
-import { aiReady, currentKey } from './key'
 import { steady } from './silence'
 import { go, Sheet, shut, talkers } from './Tools'
 import { transcribeAsset, transcriptLines } from './transcribe'
@@ -26,7 +25,7 @@ export const typeThis = (t: string) => { start = t }
 export function TypeEdit() {
   const [text, setText] = useState(() => { const t = start; start = ''; return t }), [busy, setBusy] = useState(false), [log, setLog] = useState<{ ask: string; say: string; done: Done }[]>([]), [err, setErr] = useState(''), end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [log.length, busy])
-  if (!aiReady()) return <KeySetup onDone={() => {}} onClose={shut} />
+  if (!useAIReady()) return <AIGate name="Edit by typing" onClose={shut} />
   const run = async (q = text) => {
     q = q.trim(); if (!q || busy) return; setBusy(true); setErr(''); setText('')
     try { const c = comp(), s = get().sel, l = c.layers.find(x => s.includes(x.id)); await loadFont('Anton', 400); const r = await ask('edit', { ask: q, dur: c.dur, now: get().time, song: !!songOf(c), sel: l?.name ?? '', what: summary(c) }); if (!r.steps.length) throw new Error('I didn’t get that. Try saying it another way.'); const done = await carryOut(r.steps, `“${q.slice(0, 40)}”`); setLog(x => [...x, { ask: q, say: done.did ? r.say : '', done }]); if (done.open && !done.did) go(done.open) } catch (e) { setErr((e as Error).message); setText(q) } finally { setBusy(false) }
@@ -41,12 +40,12 @@ export function TypeEdit() {
   </Sheet>
 }
 
-const speech = async (l: Layer, on: (t: string) => void) => { const a = get().project.assets[l.asset!] as Asset, sp = steady(l) ?? 1; return { sp, segs: await transcribeAsset(currentKey(), a, on, [Math.max(0, (l.in - l.start) * sp), Math.min(a.dur, (l.out - l.start) * sp)]) } }
+const speech = async (l: Layer, on: (t: string) => void) => { const a = get().project.assets[l.asset!] as Asset, sp = steady(l) ?? 1; return { sp, segs: await transcribeAsset(a, on, [Math.max(0, (l.in - l.start) * sp), Math.min(a.dur, (l.out - l.start) * sp)]) } }
 
 /** The big line people read in the first seconds. */
 export function Hook() {
   useS(s => s.project); const l = talkers()[0], [about, setAbout] = useState(''), [list, setList] = useState<string[] | null>(null), [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState(''), [look, setLook] = useState('title')
-  if (!aiReady()) return <KeySetup onDone={() => {}} onClose={shut} />
+  if (!useAIReady()) return <AIGate name="Opening line" onClose={shut} />
   if (busy) return <Busy title="Opening line" text={busy} />
   const run = async () => { setErr(''); setBusy('Thinking…'); try { let t = about.trim(); if (!t) { if (!l) throw new Error('Say in a few words what the video is about.'); const { segs } = await speech(l, setBusy); t = segs.map(s => s.text).join(' ').slice(0, 5000); if (!t) throw new Error('I didn’t hear anyone talk. Say in a few words what the video is about.') } setBusy('Writing a few…'); const h = await ask('hook', { text: t }); if (!h.length) throw new Error('Nothing good came out. Try again.'); setList(h) } catch (e) { setErr((e as Error).message) } finally { setBusy(null) } }
   const use = async (t: string) => { const p = TEXT_PRESETS.find(x => x.id === look)!; await loadFont(p.font, p.weight, false); editComp('Opening line', c => { const x = mkLayer('text', c, { name: 'Opening line', in: 0, start: 0, out: Math.min(c.dur, 3) }), w = t.split(/\s+/), n = w.length > 4 ? Math.ceil(w.length / 2) : w.length; x.text!.text = [w.slice(0, n).join(' '), w.slice(n).join(' ')].filter(Boolean).join('\n'); stylize(x, p); x.text!.animOut = 'Fade'; x.text!.animOutDur = .3; const long = Math.max(...x.text!.text.split('\n').map(s => s.length)); x.p.size = pr(Math.round(Math.min(Math.min(c.w, c.h) / 7, c.w * .86 / (long * .56)))); x.p.pos = pr([c.w / 2, Math.round(c.h * .24), 0]); c.layers.unshift(x) }); toast('It’s on screen for the first 3 seconds.'); shut() }
@@ -61,7 +60,7 @@ export function Hook() {
 /** Emojis and zooms where something worth it is said. */
 export function Moments() {
   useS(s => s.project); const sel = useS(s => s.sel), layers = talkers().filter(l => l.type === 'video'), l = layers.find(x => sel.includes(x.id)) ?? layers[0], [emoji, setEmoji] = useState(true), [zoom, setZoom] = useState(true), [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState('')
-  if (!aiReady()) return <KeySetup onDone={() => {}} onClose={shut} />
+  if (!useAIReady()) return <AIGate name="Emojis and zooms" onClose={shut} />
   if (busy) return <Busy title="Emojis and zooms" text={busy} />
   const run = async () => {
     setErr(''); setBusy('Listening…'); try {
@@ -85,12 +84,12 @@ export function Moments() {
 /** A song in, its words out: every line on screen in time, lighting up as it's sung. */
 export function Lyrics() {
   const assets = useS(s => s.project.assets), songs = (Object.values(assets) as Asset[]).filter(a => a.hasAudio), [song, setSong] = useState(''), id = song || songs.find(a => a.kind === 'audio')?.id || songs[0]?.id || '', [look, setLook] = useState('bebas'), [lit, setLit] = useState<'fill' | 'pop' | 'box'>('fill'), [bg, setBg] = useState<'dark' | 'over'>('dark'), [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState('')
-  if (!aiReady()) return <KeySetup onDone={() => {}} onClose={shut} />
+  if (!useAIReady()) return <AIGate name="Lyric video" onClose={shut} />
   if (busy) return <Busy title="Lyric video" text={busy} />
   const add = async () => { const ids = await importMedia(undefined, false, 'audio/*,.mp3,.m4a,.wav,.ogg,.flac'); if (ids[0]) setSong(ids[0]) }
   const run = async () => {
     const a = assets[id] as Asset; setErr(''); setBusy('Listening to the song…'); try {
-      const segs = await transcribeAsset(currentKey(), a, setBusy); if (!segs.length) throw new Error('I couldn’t make out any words in that song.'); const p = TEXT_PRESETS.find(x => x.id === look)!, caps = chunkCaptions(segs, 5); await loadFont(p.font, p.weight, false); const color = [[1, .42, .27], [.4, .85, 1], [1, .85, .2], [1, .45, .75]]
+      const segs = await transcribeAsset(a, setBusy); if (!segs.length) throw new Error('I couldn’t make out any words in that song.'); const p = TEXT_PRESETS.find(x => x.id === look)!, caps = chunkCaptions(segs, 5); await loadFont(p.font, p.weight, false); const color = [[1, .42, .27], [.4, .85, 1], [1, .85, .2], [1, .45, .75]]
       const lines = (c: { w: number; h: number; dur: number }, make: (o: Partial<Layer>) => Layer, off: number, from: number, to: number) => caps.flatMap((q, i) => { const t0 = q.t0 + off, t1 = q.t1 + off; if (t1 <= from || t0 >= to) return []; const l = make({ name: q.text.slice(0, 24), in: Math.max(from, t0), start: Math.max(from, t0), out: Math.min(to, t1) }), w = q.text.split(' '), big = w.length < 3, y = [.5, .42, .58, .46][i % 4]; l.text!.text = w.length > 3 ? w.slice(0, Math.ceil(w.length / 2)).join(' ') + '\n' + w.slice(Math.ceil(w.length / 2)).join(' ') : q.text; stylize(l, p); l.text!.animOut = 'None'; const long = Math.max(...l.text!.text.split('\n').map(s => s.length)); l.p.size = pr(Math.round(Math.min(c.w * .84 / (long * .52), Math.min(c.w, c.h) / (big ? 3.4 : 5)))); l.p.pos = pr([c.w / 2, Math.round(c.h * y), 0]); lightUp(l, q, { mode: lit, color: color[Math.floor(i / 8) % 4] }, t => t + off); return [l] })
       if (bg === 'over') { const s = comp().layers.find(x => x.asset === id && !x.p.speed?.k?.length), off = s ? s.start : 0; editComp('Lyrics', c => { c.layers.unshift(...lines(c, o => mkLayer('text', c, o), off, s?.in ?? 0, s?.out ?? c.dur)) }); toast('The words are on your edit. Tap one to fix it.'); return shut() }
       const now = comp(), c = mkComp({ name: 'Lyric video', w: now.w, h: now.h, fps: 30, dur: a.dur, bg: [.04, .04, .06] }), sound = layerFromAsset(a, c, 0); c.layers = [...lines(c, o => mkLayer('text', c, o), 0, 0, a.dur), sound]; edit('Lyric video', q => { q.comps[c.id] = c; q.order.push(c.id) }); openComp(c.id); toast('Your lyric video is ready. Tap a line to fix a word, or put a clip behind it.'); shut()

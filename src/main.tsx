@@ -24,16 +24,17 @@ import { loadSettings } from './account/settings'
 import { startVersions } from './ui/history'
 import { startUpdates } from './ui/update'
 import { startPosting } from './ai/posting'
-import { loadAIKey } from './ai/key'
 import { loadClips } from './ai/myclips'
 import { loadBrand } from './ai/brand'
 import { loadLooks } from './ui/looks'
 import { loadStreak } from './ui/streak'
+import { setData } from './ui/platform'
 import { startAccent } from './account/accent'
-void boot(); void loadAIKey(); void loadClips(); void loadBrand(); void loadLooks(); void loadStreak()
+import { startPlus } from './plus/pack'
+void boot(); void setData('ai-key', null); /* own AI keys are gone: forget any that was saved */ void loadClips(); void loadBrand(); void loadLooks(); void loadStreak()
 // the person's choices come first: they decide what may talk to the account at all
 void loadSettings().then(() => {
-  void startAccounts(); startRooms(); startLinks(openSignIn); startProfile(); startCalls(); startSync(); startVersions(); startPosting(); startAccent(); void startUpdates()
+  startPlus(); void startAccounts(); startRooms(); startLinks(openSignIn); startProfile(); startCalls(); startSync(); startVersions(); startPosting(); startAccent(); void startUpdates()
   startFriends(id => { openAccount('friends'); if (id) void openTalk(id) })
 })
 if (import.meta.env.DEV) Object.assign(window, { ea: { ...store, preview } })

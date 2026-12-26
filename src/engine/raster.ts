@@ -23,13 +23,22 @@ function eachRun(x: Ctx, s: string, px: number, track: number, f: (s: string, px
 
 // ---- text ---------------------------------------------------------------
 export { TEXT_ANIMS } from '../core/textAnims'
+import { lettersFor, type Letters, type Move } from '../plus/run'
 const bounceOut = (x: number) => { const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) { x -= 1.5 / d; return n * x * x + 0.75 } if (x < 2.5 / d) { x -= 2.25 / d; return n * x * x + 0.9375 } x -= 2.625 / d; return n * x * x + 0.984375 }
-interface Unit { dx: number; dy: number; sc: number; sx: number; rot: number; a: number; blur: number }
+interface Unit { dx: number; dy: number; sc: number; sx: number; sy: number; rot: number; a: number; blur: number; as?: string }
+const rnd = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x) }
+const SETTLE = { out: (u: number) => bezier([0.16, 1, 0.3, 1], u), back: (u: number) => 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2), bounce: (u: number) => bounceOut(u), in: (u: number) => bezier([0.6, 0.05, 0.9, 0.5], u) }
+/** A letter partway through an animation the server sent. */
+function plusUnit(d: Letters, u: number, size: number, i: number): Unit {
+  const v = (m: Move | undefined, n: number) => m ? m[0] * (1 - SETTLE[m[2] ?? 'out'](u)) * (1 - (m[1] ?? 0) + (m[1] ?? 0) * (rnd(i, n) * 2 - 1)) : 0, set = d.scramble && u < 0.55 + 0.4 * rnd(i, 9) ? [...d.scramble] : null
+  return { dx: v(d.dx, 1) * size, dy: v(d.dy, 2) * size, sc: Math.max(0.01, 1 - v(d.sc, 3)), sx: Math.max(0.01, 1 - v(d.sx, 4)), sy: Math.max(0.01, 1 - v(d.sy, 5)), rot: v(d.rot, 6), blur: Math.abs(v(d.blur, 7)) * size, a: Math.min(1, Math.max(0, u) * (d.a ?? 3)), ...(set ? { as: set[Math.floor(rnd(i, Math.floor(u * 22) + 11) * set.length)] } : {}) }
+}
 /** u: 0 = hidden, 1 = settled */
 function animUnit(name: string, u: number, size: number, i: number): Unit {
-  const r: Unit = { dx: 0, dy: 0, sc: 1, sx: 1, rot: 0, a: 1, blur: 0 }
+  const r: Unit = { dx: 0, dy: 0, sc: 1, sx: 1, sy: 1, rot: 0, a: 1, blur: 0 }
   if (name === 'None' || u >= 1) return r
   if (u <= 0) { r.a = 0; return r }
+  const plus = lettersFor(name); if (plus) return plusUnit(plus, u, size, i)
   const e = bezier([0.16, 1, 0.3, 1], u), back = 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2)
   r.a = Math.min(1, u * 2.5)
   if (name === 'Rise') r.dy = (1 - e) * size * 0.9
@@ -134,18 +143,20 @@ export function drawText(x: Ctx, l: Layer, comp: { w: number; h: number }, t: nu
   const prog = (time: number, dur: number, i: number) => N > 1 ? (time / dur - (i / (N - 1)) * (1 - span)) / span : time / dur
   // which word each piece belongs to, so the one being said is lit while it's still moving in
   const nth = (u: { at: number; s: string }) => d.text.slice(0, u.at + 1).split(/\s+/).filter(Boolean).length - 1
+  // Plus animations can start from the middle, the ends or anywhere
+  const turn = (name: string, i: number) => { const o = N > 1 ? lettersFor(name)?.order : undefined, m = (N - 1) / 2; return o === 'random' ? rnd(i, 21) * (N - 1) : o === 'middle' ? Math.abs(i - m) * 2 * (N - 1) / Math.max(1, N - 1) : o === 'ends' ? (m - Math.abs(i - m)) * 2 : i }
   units.forEach((u, i) => {
     if (lights && d.animBy !== 'line') { const w = nth(u); ink = (w === lights.i && lights.lit.mode !== 'box') || (lights.lit.mode === 'fill' && w < lights.i) ? css(lights.lit.color) : '' }
     let a = animUnit('None', 1, L.size, i)
-    if (inOn && tin < d.animInDur) a = animUnit(d.animIn, prog(tin, d.animInDur, i), L.size, i)
-    else if (outOn && tout < d.animOutDur) a = animUnit(d.animOut, prog(tout, d.animOutDur, N - 1 - i), L.size, i)
+    if (inOn && tin < d.animInDur) a = animUnit(d.animIn, prog(tin, d.animInDur, turn(d.animIn, i)), L.size, i)
+    else if (outOn && tout < d.animOutDur) a = animUnit(d.animOut, prog(tout, d.animOutDur, turn(d.animOut, N - 1 - i)), L.size, i)
     if (a.a <= 0) return
     const cx = u.x + u.w / 2, cy = u.y - L.size * 0.35
     x.save(); x.globalAlpha = a.a
     if (a.blur > 0.3 && FILTER) x.filter = `blur(${(a.blur * k).toFixed(2)}px)`
-    x.translate(cx + a.dx, cy + a.dy); x.rotate(a.rot * Math.PI / 180); x.scale(a.sc * a.sx, a.sc)
-    if (a.blur > 0.3 && !FILTER) { x.globalAlpha = a.a / 13; for (let q = 0; q < 13; q++) { const g = q * 2.4, d = q ? a.blur * Math.sqrt(q / 12) * 1.4 : 0; x.save(); x.translate(Math.cos(g) * d, Math.sin(g) * d); put(u.s, -u.w / 2, L.size * 0.35, u.at); x.restore() } }
-    else put(u.s, -u.w / 2, L.size * 0.35, u.at)
+    x.translate(cx + a.dx, cy + a.dy); x.rotate(a.rot * Math.PI / 180); x.scale(a.sc * a.sx, a.sc * a.sy)
+    if (a.blur > 0.3 && !FILTER) { x.globalAlpha = a.a / 13; for (let q = 0; q < 13; q++) { const g = q * 2.4, d = q ? a.blur * Math.sqrt(q / 12) * 1.4 : 0; x.save(); x.translate(Math.cos(g) * d, Math.sin(g) * d); put(a.as ?? u.s, -u.w / 2, L.size * 0.35, u.at); x.restore() } }
+    else put(a.as ?? u.s, -u.w / 2, L.size * 0.35, u.at)
     x.restore()
   })
 }

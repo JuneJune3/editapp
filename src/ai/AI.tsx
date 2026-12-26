@@ -1,18 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { Check, Clock, Download, Film, Key, Link2, Scissors, Sparkles, X } from 'lucide-react'
+import { Check, Clock, Download, Film, Link2, Scissors, Sparkles, X } from 'lucide-react'
 import { cx } from '../ui/bits'
 import { edit, fail, get, importMedia, loadProject, openComp, set, toast, useS } from '../ui/store'
 import { mkProject } from '../core/factory'
 import { openNew } from '../ui/library'
 import { desktop } from '../ui/platform'
 import type { Asset } from '../core/types'
-import { currentKey, DEFAULT_MODEL, forgetAIKey, hasKey, KEY_PAGE, PROVIDER_NAME, saveAIKey, useAI, type AIProvider } from './key'
+import { AIGate, CreditsLine, useAIReady } from './ready'
 import { MAX_AUDIO_SEC } from './wav'
-import { refreshCredits, useCredits } from './builtin'
-import { useAcc } from '../cloud/supa'
-import { openPanel } from '../cloud/Cloud'
-import { findHighlights, testKey, type Highlight } from './providers'
+import { findHighlights, type Highlight } from './providers'
 import { Score } from './score'
 import { buildClips } from './clips'
 import { brandLayers, loadBrand } from './brand'
@@ -53,59 +50,6 @@ function Sheet({ title, children, foot, close = shut }: { title: string; childre
     </div></div>
 }
 
-/** One line saying how many free AI credits are left, when the built-in AI is in use. */
-export function CreditsLine() {
-  const prov = useAI(s => s.provider), c = useCredits(s => s.c), who = useAcc(s => s.me)
-  useEffect(() => { if (prov === 'builtin' && who) void refreshCredits() }, [prov, who])
-  if (prov !== 'builtin') return <p className="ai-credits">Using your own {PROVIDER_NAME[prov]} key.</p>
-  if (!who) return <p className="ai-credits">Sign in to get free AI credits every day.</p>
-  if (!c) return null
-  return <p className="ai-credits"><Sparkles size={13} /><b>{c.daily + c.earned}</b> AI credits left · {c.daily} of {c.per_day} free today{c.earned ? ` · ${c.earned} earned` : ''}</p>
-}
-
-/** Pick which AI does the work: EditApp's own (free credits) or your own key. */
-export function KeySetup({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
-  const cur = useAI(), who = useAcc(s => s.me)
-  const [provider, setProvider] = useState<AIProvider>(cur.provider)
-  const [key, setKey] = useState(cur.key)
-  const [model, setModel] = useState(cur.provider === 'builtin' ? DEFAULT_MODEL.gemini : cur.model)
-  const [busy, setBusy] = useState(false)
-  const own = provider !== 'builtin'
-  const save = async (test: boolean) => {
-    setBusy(true)
-    try {
-      await saveAIKey(provider, key, model)
-      if (test) { await testKey(currentKey()); toast(own ? 'Key works.' : 'EditApp AI is ready.') }
-      onDone()
-    } catch (e) { fail(e) } finally { setBusy(false) }
-  }
-  return <Sheet title="Choose your AI" close={onClose} foot={<>
-    {own && cur.key && <button className="c-b bad" onClick={async () => { await forgetAIKey(); setKey(''); setProvider('builtin'); toast('Key removed from this device.') }}>Remove key</button>}
-    {own && <button className="c-b" disabled={busy || !key.trim()} onClick={() => save(true)}>Test</button>}
-    {!own && !who ? <button className="c-b pri" onClick={() => openPanel('signin')}>Sign in for free credits</button>
-      : <button className="c-b pri" disabled={busy || (own && !key.trim())} onClick={() => save(false)}>Use {PROVIDER_NAME[provider]}</button>}</>}>
-    <div className="ai-choose" role="radiogroup" aria-label="Which AI">
-      <button role="radio" aria-checked={provider === 'builtin'} className={cx(provider === 'builtin' && 'on')} onClick={() => setProvider('builtin')}>
-        <b><Sparkles size={15} />EditApp AI</b><span>Free credits every day. Just sign in, no key needed.</span></button>
-      <button role="radio" aria-checked={provider === 'gemini'} className={cx(provider === 'gemini' && 'on')} onClick={() => { setProvider('gemini'); setModel(DEFAULT_MODEL.gemini) }}>
-        <b><Key size={15} />Your Gemini key</b><span>No limits from us. Gemini has a free tier, no card.</span></button>
-      <button role="radio" aria-checked={provider === 'openai'} className={cx(provider === 'openai' && 'on')} onClick={() => { setProvider('openai'); setModel(DEFAULT_MODEL.openai) }}>
-        <b><Key size={15} />Your OpenAI key</b><span>Charged to your OpenAI account.</span></button>
-    </div>
-    {!own ? <><p className="c-note">You get {30} credits a day. A minute of video costs 1 credit to listen to, and picking clips costs 1. Credits you earn from your templates never run out.</p>{who && <CreditsLine />}</> : <>
-      <div className="ai-field">
-        <label htmlFor="ai-key">{PROVIDER_NAME[provider]} API key</label>
-        <input id="ai-key" className="c-in" type="password" autoComplete="off" spellCheck={false} placeholder="Paste your key" value={key} onChange={e => setKey(e.target.value)} />
-      </div>
-      <div className="ai-field">
-        <label htmlFor="ai-model">Model <span style={{ fontWeight: 400 }}>(change only if you know the name)</span></label>
-        <input id="ai-model" className="c-in" spellCheck={false} value={model} onChange={e => setModel(e.target.value)} />
-      </div>
-      <p className="ai-key-note"><Key size={15} />The key stays on this device. It's never saved in a project, shared with co-editors, or sent anywhere but to {PROVIDER_NAME[provider]}. <a href={KEY_PAGE[provider as 'gemini' | 'openai']} target="_blank" rel="noreferrer">Get a key</a></p>
-    </>}
-  </Sheet>
-}
-
 type Stage = { kind: 'idle' } | { kind: 'run'; text: string } | { kind: 'done'; clips: Highlight[]; pick: boolean[] }
 
 function Finder() {
@@ -144,7 +88,7 @@ function Finder() {
     if (!a) return
     setErr(''); setStage({ kind: 'run', text: 'Reading the audio…' })
     try {
-      const clips = await findHighlights(currentKey(), a, { count, minSec: len[0], maxSec: len[1], want: want.trim() }, t => setStage({ kind: 'run', text: t }))
+      const clips = await findHighlights(a, { count, minSec: len[0], maxSec: len[1], want: want.trim() }, t => setStage({ kind: 'run', text: t }))
       setStage({ kind: 'done', clips: clips.some(c => c.score) ? [...clips].sort((x, y) => (y.score ?? 0) - (x.score ?? 0)) : clips, pick: clips.map(() => true) })
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setStage({ kind: 'idle' }) }
   }
@@ -229,22 +173,13 @@ function Finder() {
     </>}
     {err && <p className="ai-err">{err}</p>}
     <CreditsLine />
-    <p className="c-note"><a href="#" style={{ color: 'var(--ac2)' }} onClick={e => { e.preventDefault(); keyGate.setState({ edit: true }) }}>Change AI</a></p>
   </Sheet>
 }
 
-/** Small flag so "Change key" can force the key screen even when a key exists. */
-const keyGate = create<{ edit: boolean }>(() => ({ edit: false }))
-
 export function AIClips() {
-  const open = ui(s => s.open)
-  const ready = useAI(s => s.ready)
-  const editKey = keyGate(s => s.edit)
-  useEffect(() => { if (!open) keyGate.setState({ edit: false }) }, [open])
-  if (!open || !ready) return null
-  if (!hasKey() || editKey) return <KeySetup onDone={() => keyGate.setState({ edit: false })} />
-  return <Finder />
+  const open = ui(s => s.open); return open ? <Gated /> : null
 }
+const Gated = () => useAIReady() ? <Finder /> : <AIGate name="Find clips" onClose={shut} />
 
 const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
 const clock = (s: number) => `${Math.floor(s / 60)}:${two(s % 60)}`

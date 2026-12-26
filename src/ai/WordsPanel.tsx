@@ -4,8 +4,7 @@ import { layerFromAsset } from '../core/factory'
 import type { Asset, Layer } from '../core/types'
 import { cx } from '../ui/bits'
 import { cloneLayer, comp, editComp, get, seek, set, toast, useS } from '../ui/store'
-import { CreditsLine, KeySetup } from './AI'
-import { aiReady, currentKey } from './key'
+import { AIGate, CreditsLine, useAIReady } from './ready'
 import { cutPauses, steady } from './silence'
 import { Sheet, shut, talkers } from './Tools'
 import { knownScript, transcribeAsset } from './transcribe'
@@ -21,9 +20,9 @@ export function EditWords() {
   const range = l && a && sp ? [Math.max(0, (l.in - l.start) * sp), Math.min(a.dur, (l.out - l.start) * sp)] as [number, number] : null, key = l ? [l.id, l.asset, l.in, l.out, l.start].join() : ''
   useEffect(() => { setGone(new Set()); setWords(null); if (a && range) void knownScript(a).then(k => { if (k) setWords(allWords(k).filter(w => w.start >= range[0] - .05 && w.end <= range[1] + .1)) }) }, [key])
   const hits = useMemo(() => new Set(words && q.trim() ? findWords(words, q).flatMap(i => q.trim().split(/\s+/).map((_, j) => i + j)) : []), [words, q])
-  if (!aiReady()) return <KeySetup onDone={() => {}} onClose={shut} />
+  const ready = useAIReady(); if (!ready && !words && layers.length) return <AIGate name="Edit by words" onClose={shut} />
   if (busy) return <Busy title="Edit by words" text={busy} />
-  const listen = async () => { if (!a || !range) return; setErr(''); setBusy('Listening…'); try { const s = await transcribeAsset(currentKey(), a, t => setBusy(t), range), w = allWords(s); if (!w.length) throw new Error('No speech was found in that clip.'); setWords(w) } catch (e) { setErr((e as Error).message) } finally { setBusy(null) } }
+  const listen = async () => { if (!a || !range) return; setErr(''); setBusy('Listening…'); try { const s = await transcribeAsset(a, t => setBusy(t), range), w = allWords(s); if (!w.length) throw new Error('No speech was found in that clip.'); setWords(w) } catch (e) { setErr((e as Error).message) } finally { setBusy(null) } }
   const at = (t: number) => l!.start + t / sp!, now = words && l ? words.findLastIndex(w => at(w.start) <= time + .02) : -1
   const mark = (i: number, v: boolean) => setGone(s => { const n = new Set(s); if (v) n.add(i); else n.delete(i); return n })
   const under = (e: React.PointerEvent) => { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-w]'); return b ? +(b as HTMLElement).dataset.w! : -1 }
@@ -47,9 +46,9 @@ export function FindSaid() {
   const assets = useS(s => s.project.assets), list = Object.values(assets).filter(a => a.hasAudio && a.kind === 'video') as Asset[], [q, setQ] = useState(''), [scripts, setScripts] = useState<Record<string, Word[]>>({}), [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState('')
   useEffect(() => { void Promise.all(list.map(async a => [a.id, await knownScript(a)] as const)).then(r => setScripts(Object.fromEntries(r.filter(x => x[1]).map(([id, s]) => [id, allWords(s!)])))) }, [list.length])
   const left = list.filter(a => !scripts[a.id]), mins = Math.ceil(left.reduce((n, a) => n + a.dur, 0) / 60)
-  if (!aiReady()) return <KeySetup onDone={() => {}} onClose={shut} />
+  const ready = useAIReady(); if (!ready && left.length === list.length && list.length) return <AIGate name="Search your clips" onClose={shut} />
   if (busy) return <Busy title="Search your clips" text={busy} />
-  const listen = async () => { setErr(''); try { for (const [i, a] of left.entries()) { const s = await transcribeAsset(currentKey(), a, t => setBusy(left.length > 1 ? `${a.name}: ${t} (${i + 1} of ${left.length})` : t)); setScripts(m => ({ ...m, [a.id]: allWords(s) })) } } catch (e) { setErr((e as Error).message) } finally { setBusy(null) } }
+  const listen = async () => { setErr(''); try { for (const [i, a] of left.entries()) { const s = await transcribeAsset(a, t => setBusy(left.length > 1 ? `${a.name}: ${t} (${i + 1} of ${left.length})` : t)); setScripts(m => ({ ...m, [a.id]: allWords(s) })) } } catch (e) { setErr((e as Error).message) } finally { setBusy(null) } }
   const c = comp(), hits: Hit[] = q.trim().length < 2 ? [] : list.flatMap(a => { const w = scripts[a.id] ?? []; return findWords(w, q).slice(0, 20).map(i => ({ a, t: w[i].start, text: w.slice(Math.max(0, i - 4), i + 9).map(x => x.word).join(' '), on: c.layers.find(l => { if (l.asset !== a.id) return false; const sp = steady(l); return !!sp && l.start + w[i].start / sp >= l.in && l.start + w[i].start / sp < l.out }) ?? null })) }).slice(0, 60)
   const go = (h: Hit) => { if (h.on) { seek(h.on.start + h.t / steady(h.on)!); set({ sel: [h.on.id] }); return shut() } const t = get().time; editComp('Add moment', k => { const l = layerFromAsset(h.a, k, t); const from = Math.max(0, h.t - .3), len = Math.min(8, h.a.dur - from); l.start = t - from; l.in = t; l.out = t + len; k.layers.unshift(l); if (l.out > k.dur) { k.dur = l.out; k.work = [0, k.dur] } }); toast('Added at the playhead.'); shut() }
   return <Sheet title="Search your clips" back foot={left.length ? <button className="c-b pri" onClick={() => void listen()}><Wand2 size={15} />Listen to {left.length === list.length ? (list.length === 1 ? 'the clip' : 'all clips') : `${left.length} more`}</button> : undefined}>

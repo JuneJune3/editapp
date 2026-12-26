@@ -1,3 +1,5 @@
+import { askPlus, listed, plusHere, plusIn } from '../plus/gate'
+import { plusKnown } from '../plus/pack'
 import { countToday } from './streak'
 import { useRef, useState } from 'react'
 import { refreshCredits } from '../ai/builtin'
@@ -20,7 +22,9 @@ export const quick = (comp: string, c: { fps: number }, range: [number, number],
 /** Render, save where each device keeps videos, and offer to share. Both layouts draw their own buttons around it. */
 export function useExport(box = 220) {
   const [st, setSt] = useState<{ d: number; n: number; f: number } | null>(null), [res, setRes] = useState<Done | null>(null), job = useRef<ExportJob | null>(null), cv = useRef<HTMLCanvasElement>(null)
-  const start = async (o: Want) => {
+  const start = async (o: Want, anyway = false): Promise<void> => {
+    // better to hear it now than after a long export
+    if (!anyway && plusIn(get().project, o.comp).length) { await plusKnown(); const n = plusIn(get().project, o.comp); if (!plusHere() && n.length) return askPlus({ what: 'export', name: listed(n), go: () => void start(o, true) }) }
     preview.pause(); await usedFonts(); if (o.ending) await loadFont('Figtree Variable', 700)
     const name = safeName(get().project.name + (o.tag ? ` ${o.tag}` : '')) + '.mp4'; let w: Awaited<ReturnType<NonNullable<typeof desktop>['writer']>> = null, lock: any = null
     try {

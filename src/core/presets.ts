@@ -1,12 +1,13 @@
 import type { Comp, Ease, Effect, Key, Layer, Prop, Val } from './types'
 import { mkKey, uid } from './anim'
 import { mkEffect } from './factory'
+import { PLUS_PRESETS, PLUS_TRANSITIONS } from '../plus/ready'
 
 /** at: seconds after the layer starts ('in'), before it ends ('out'), or a 0-1 fraction of its length ('frac'). */
 type K = [at: number, v: Val, e?: Ease]
 interface FxP { type: string; p?: Record<string, Val>; k?: Record<string, K[]>; from?: 'in' | 'out' | 'frac' }
 export interface Preset { id: string; name: string; cat: string; fx: FxP[]; mb?: boolean; user?: boolean }
-export interface Transition { id: string; name: string; dur: number; out: FxP[]; in: FxP[] }
+export interface Transition { id: string; name: string; dur: number; out: FxP[]; in: FxP[]; plus?: boolean; /** the next clip shows behind this one while it goes, doing this */ under?: boolean; next?: FxP[] }
 
 const OUT: Ease = [0.05, 0.9, 0.1, 1], IN: Ease = [0.9, 0, 0.95, 0.1], IO: Ease = [0.65, 0, 0.35, 1]
 export const PRESETS: Preset[] = [
@@ -51,6 +52,8 @@ export const TRANSITIONS: Transition[] = [
   { id: 't-lens', name: 'Lens pop', dur: 0.35, out: [{ type: 'lens', k: { amt: [[1, 0, IN], [0, 1.6]] } }], in: [{ type: 'lens', k: { amt: [[0, 1.6, OUT], [1, 0]] } }] },
   { id: 't-fade', name: 'Fade to black', dur: 0.4, out: [{ type: 'exposure', k: { e: [[1, 0], [0, -10]] } }], in: [{ type: 'exposure', k: { e: [[0, -10], [1, 0]] } }] },
 ]
+
+PRESETS.push(...PLUS_PRESETS); TRANSITIONS.push(...PLUS_TRANSITIONS)
 
 /** Turn preset data into effects with keyframes placed on this layer. scale stretches 'in'/'out' times. */
 export function buildFx(list: FxP[], l: Layer, from?: 'in' | 'out', scale = 1): Effect[] {

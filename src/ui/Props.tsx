@@ -1,3 +1,5 @@
+import { NotShown } from '../plus/PlusSheet'
+import { PLUS_ANIMS } from '../plus/list'
 import { useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, GripVertical, Link2, Link2Off, Plus, Snowflake, Spline, Timer, Trash2, Upload } from 'lucide-react'
 import { FX, type Param } from '../core/effects'
@@ -14,6 +16,7 @@ import { moveMarks } from '../core/textmarks'
 import { useTime } from './playback'
 import { addEffect, comp, copyEffects, editFx, editLayers, editMask, fit, freeze, get, jumpKey, layer, moveFx, set, setProp, setSpeed, toggleAnim, toggleKey, toggleRemap, useS } from './store'
 import { mkMask } from '../core/factory'
+const ANIMS = TEXT_ANIMS.map(a => [a, PLUS_ANIMS.includes(a) ? `${a} (Plus)` : a] as [string, string])
 
 /** Stopwatch, value controls and keyframe buttons for one property. */
 export function PropRow({ l, r, p, name, m, param, t, compact }: { l: Layer; r: PropRef; p: Prop; name: string; m?: PropMeta; param?: Param; t: number; compact?: boolean }) {
@@ -57,8 +60,8 @@ function TextBox({ l }: { l: Layer }) {
       <Btn title="Italic" on={d.italic} onClick={() => put({ italic: !d.italic })}><i>I</i></Btn><Btn title="All caps" on={d.caps} onClick={() => put({ caps: !d.caps })}>AA</Btn>
       <Pick v={d.align} label="Align" on={align => put({ align })} opts={[['left', 'Left'], ['center', 'Center'], ['right', 'Right']]} /></div>
     <div className="row lab"><span>Box</span><input type="checkbox" aria-label="Box behind the text" checked={!!d.plate} onChange={e => put({ plate: e.target.checked ? { c: [0, 0, 0], o: 65 } : null })} />{d.plate && <><Color v={d.plate.c} label="Box color" on={c => put({ plate: { ...d.plate!, c } }, 'plate')} /><Num v={d.plate.o} step={1} min={0} max={100} unit="%" label="How solid the box is" on={o => put({ plate: { ...d.plate!, o } }, 'plate')} /></>}</div>
-    <div className="row lab"><span>In</span><Pick v={d.animIn} label="Text animation in" on={animIn => put({ animIn })} opts={TEXT_ANIMS.map(a => [a, a])} /><Num v={d.animInDur} step={0.05} min={0.05} max={10} unit="s" label="In duration" on={animInDur => put({ animInDur }, 'ai')} /></div>
-    <div className="row lab"><span>Out</span><Pick v={d.animOut} label="Text animation out" on={animOut => put({ animOut })} opts={TEXT_ANIMS.map(a => [a, a])} /><Num v={d.animOutDur} step={0.05} min={0.05} max={10} unit="s" label="Out duration" on={animOutDur => put({ animOutDur }, 'ao')} /></div>
+    <div className="row lab"><span>In</span><Pick v={d.animIn} label="Text animation in" on={animIn => put({ animIn })} opts={ANIMS} /><Num v={d.animInDur} step={0.05} min={0.05} max={10} unit="s" label="In duration" on={animInDur => put({ animInDur }, 'ai')} /></div>
+    <div className="row lab"><span>Out</span><Pick v={d.animOut} label="Text animation out" on={animOut => put({ animOut })} opts={ANIMS} /><Num v={d.animOutDur} step={0.05} min={0.05} max={10} unit="s" label="Out duration" on={animOutDur => put({ animOutDur }, 'ao')} /></div>
     <div className="row lab"><span>By</span><Pick v={d.animBy} label="Animate by" on={animBy => put({ animBy })} opts={[['char', 'Letter'], ['word', 'Word'], ['line', 'Line']]} /></div>
   </div>
 }
@@ -99,7 +102,7 @@ export function EffectControls() {
         {l.effects.map((e, i) => { const d = FX[e.type]; if (!d) return null
           return <div key={e.id} className={cx('fx', fxSel === e.id && 'sel', !e.on && 'dim', over === i && 'ins')} onPointerDown={() => set({ fx: e.id, mask: null })}>
             <header draggable onDragStart={x => x.dataTransfer.setData('ea/fx', e.id)} onDoubleClick={() => editFx(l.id, e.id, 'Fold effect', x => { x.open = !x.open })}><GripVertical size={12} className="grip" /><Btn title={e.on ? 'Turn off' : 'Turn on'} onClick={() => editFx(l.id, e.id, 'Toggle effect', x => { x.on = !x.on })}>{e.on ? <b className="fxi">fx</b> : <b className="fxi off">fx</b>}</Btn><span className="fn">{d.name}</span><Btn title={e.open ? 'Fold' : 'Unfold'} onClick={() => editFx(l.id, e.id, 'Fold effect', x => { x.open = !x.open })}>{e.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}</Btn><button className="chip" onClick={() => editFx(l.id, e.id, 'Reset effect', x => { for (const q of d.params) x.p[q.id] = { v: structuredClone(q.def) } })}>Reset</button><Btn title="Delete effect" onClick={() => editLayers('Delete effect', [l.id], x => { x.effects = x.effects.filter(k => k.id !== e.id) })}><Trash2 size={12} /></Btn></header>
-            {e.open && <>{d.hint && <p className="note">{d.hint}</p>}{d.params.map(q => e.p[q.id] && <PropRow key={q.id} l={l} t={t} r={{ layer: l.id, group: 'fx', item: e.id, name: q.id }} p={e.p[q.id]} name={q.name} param={q} />)}</>}
+            {e.open && <>{d.cat === 'Plus' && <NotShown />}{d.hint && <p className="note">{d.hint}</p>}{d.params.map(q => e.p[q.id] && <PropRow key={q.id} l={l} t={t} r={{ layer: l.id, group: 'fx', item: e.id, name: q.id }} p={e.p[q.id]} name={q.name} param={q} />)}</>}
           </div> })}
       </div>
     </Section>}

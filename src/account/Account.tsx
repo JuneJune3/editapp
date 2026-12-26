@@ -17,7 +17,8 @@ import { cx, Fan } from '../ui/bits'
 import { fail, toast } from '../ui/store'
 import { Friends } from './Friends'
 import { deleteAccount, loadProfile, saveProfile, useProfile, type Profile } from './profile'
-import { getPlus, loadPlus, money, stopPlus, usePlus } from './plus'
+import { getPlus, loadPlus, stopPlus, usePlus, type Every } from './plus'
+import { Gets, PlanPick, useLess } from '../plus/PlusSheet'
 import { SupportCard } from './Support'
 import { change, useSettings } from './settings'
 import { SettingsPage } from './SettingsPage'
@@ -59,15 +60,15 @@ function Password({ p, done }: { p: Profile; done: () => void }) {
 
 /** Only there when Plus is for sale, or you already have it. */
 function Plus() {
-  const { offer, plan, tips } = usePlus(), given = useProfile(s => s.p?.tipped ?? 0), less = tips && given >= tips.off_from ? tips.off : 0, [busy, setBusy] = useState(false), [sure, setSure] = useState(false)
+  const { offer, plan } = usePlus(), less = useLess(), [every, setEvery] = useState<Every>('month'), [busy, setBusy] = useState(false), [sure, setSure] = useState(false)
   const has = plan?.status === 'active' || plan?.status === 'late' || !!plan?.gift; if (!offer || (!offer.sale && !has)) return null
   const act = (f: () => Promise<unknown>, say = '') => async () => { setBusy(true); try { await f(); setSure(false); if (say) toast(say) } catch (e) { fail(e) } finally { setBusy(false) } }
   const day = plan?.until ? new Date(plan.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : ''
-  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{plan?.status === 'active' || plan?.gift ? <b>On</b> : !has && <b>{less > 0 && <s>{money(offer.cents)}</s>}{money(Math.round(offer.cents * (1 - less / 100)))}<small> a month</small></b>}</header>
+  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{(plan?.status === 'active' || plan?.gift) && <b>On</b>}</header>
     {plan?.status === 'late' ? <><p>Your last payment didn’t go through, so Plus is paused. Add a card that works and it comes back on.</p><div className="ac-btns"><button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button><button className="c-b pri" disabled={busy} onClick={act(() => getPlus())}>Update card</button></div></>
-      : plan?.status === 'active' ? <><p>{plan.ending ? `Cancelled. You keep ${offer.credits} AI credits a day until ${day}.` : `${offer.credits} AI credits every day. Renews on ${day}.`}</p><div className="ac-btns">{plan.ending ? <button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(false), 'Plus stays on.')}>Keep Plus</button> : !sure && <button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button>}</div></>
-      : plan?.gift ? <p>{offer.credits} AI credits every day, for free. It doesn’t run out and there’s nothing to pay.</p>
-      : <><p>{offer.credits} AI credits every day instead of 30. It also helps keep EditApp free. Everything else stays free for everyone.{less > 0 && ` Your supporter discount takes ${less}% off, every month.`}</p><div className="ac-btns"><small>Cancel any time.</small><button className="c-b pri" disabled={busy} onClick={act(() => getPlus())}>{busy ? 'Opening…' : 'Get Plus'}</button></div></>}
+      : plan?.status === 'active' ? <><p>{plan.ending ? `Cancelled. You keep the Plus effects and ${offer.credits} AI credits a day until ${day}.` : `All Plus effects and ${offer.credits} AI credits every day.${plan.every ? ` You pay every ${plan.every}.` : ''} Renews on ${day}.`}</p><div className="ac-btns">{plan.ending ? <button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(false), 'Plus stays on.')}>Keep Plus</button> : !sure && <button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button>}</div></>
+      : plan?.gift ? <p>All Plus effects and {offer.credits} AI credits every day, for free. It doesn’t run out and there’s nothing to pay.</p>
+      : <><Gets /><PlanPick v={every} on={setEvery} />{less > 0 && <p>Your supporter discount takes {less}% off, every time.</p>}<div className="ac-btns"><small>Renews by itself. Cancel any time.</small><button className="c-b pri" disabled={busy} onClick={act(() => getPlus({ every }))}>{busy ? 'Opening…' : 'Get Plus'}</button></div></>}
     {sure && has && <div className="ac-sure"><p>{plan?.status === 'late' ? 'Cancel Plus? You won’t be charged again.' : `Cancel Plus? You won’t be charged again, and you keep it until ${day}.`}</p><div className="ac-btns"><button className="c-b" onClick={() => setSure(false)}>Go back</button><button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(true), 'Plus is cancelled.')}>Cancel Plus</button></div></div>}
   </section>
 }
@@ -83,7 +84,7 @@ function Me() {
     <section className="ac-who"><Face id={who.id} name={p?.name ?? who.name} size={64} /><div><h3>{p?.name ?? who.name}{p?.supporter && <Fan s={16} />}</h3><span>{p ? '@' + p.username : ' '}</span>{p?.bio && <p>{p.bio}</p>}</div>{!edit && p && <button className="c-b" onClick={() => setEdit(true)}>Edit</button>}</section>
     {edit && p && <EditProfile p={p} done={() => setEdit(false)} />}
     <section className="ac-card"><header><Sparkles size={17} /><h4>AI credits</h4><b>{credits ? credits.daily + credits.earned : '–'}</b></header>
-      {credits && <p>{credits.daily} of today's {credits.per_day}, and {credits.earned} earned. Earned credits never run out.</p>}
+      {credits && <p>{credits.per_day ? `${credits.daily} of today's ${credits.per_day}, and ${credits.earned} earned.` : `${credits.daily ? `${credits.daily} left from today, and ` : ''}${credits.earned} earned. New ones every day come with Plus.`} Earned credits never run out.</p>}
       <ul className="ac-ways">
         <li><Users size={15} /><span>Invite a friend</span><em>+20 each</em></li>
         <li><Trophy size={15} /><button className="c-link" onClick={() => { closeAccount(); openChallenge() }}>Win the weekly challenge</button><em>up to +50</em></li>

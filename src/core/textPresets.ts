@@ -1,11 +1,17 @@
-import type { Layer, TextDoc } from './types'
+import type { Layer, TextDoc, Val } from './types'
 import { mkEffect } from './factory'
+import { PLUS_LOOKS } from '../plus/ready'
+import { isPlusFx, PLUS_ANIMS } from '../plus/list'
+import { FX } from './effects'
 
 /** A ready-made text look: a style and an in/out animation in one. */
 export interface TextPreset {
   id: string
   name: string
-  cat: 'Trending' | 'Clean' | 'Bold' | 'Social' | 'Neon' | 'Fun' | 'Cinematic' | 'Seasonal' | 'Yours'
+  cat: 'Trending' | 'Clean' | 'Bold' | 'Social' | 'Neon' | 'Fun' | 'Cinematic' | 'Seasonal' | 'Yours' | 'Plus'
+  plus?: boolean
+  /** effects that are part of the look */
+  x?: { type: string; p: Record<string, Val> }[]
   sample?: string
   font: string
   weight: number
@@ -88,7 +94,8 @@ export const TEXT_PRESETS: TextPreset[] = [
   { id: 'sweet', name: 'Sweetheart', cat: 'Seasonal', font: 'Pacifico', weight: 400, fill: [1, 0.45, 0.62], stroke: [1, 1, 1], strokeW: 7, animIn: 'Pop', animInDur: 0.5, animBy: 'word' },
 ]
 
-export const TEXT_CATS = ['Trending', 'Clean', 'Bold', 'Social', 'Neon', 'Fun', 'Cinematic', 'Seasonal'] as const
+TEXT_PRESETS.push(...PLUS_LOOKS)
+export const TEXT_CATS = ['Trending', 'Plus', 'Clean', 'Bold', 'Social', 'Neon', 'Fun', 'Cinematic', 'Seasonal'] as const
 
 export const rgb = (c: number[]) => `rgb(${c.slice(0, 3).map(x => Math.round(Math.max(0, Math.min(1, x)) * 255)).join(',')})`
 
@@ -115,7 +122,8 @@ export function previewStyle(p: TextPreset): Record<string, string> {
 export function lookOf(x: Layer, name: string): TextPreset | null {
   const t = x.text; if (!t) return null
   const at = (p: { v: unknown; k?: { v: unknown }[] } | undefined, d: any) => (p ? p.k?.length ? p.k[p.k.length - 1].v : p.v : d) as any, g = x.effects.find(e => e.type === 'dglow'), sh = x.effects.some(e => e.type === 'shadow'), tilt = x.threeD ? -(at(x.p.rotX, 0) as number) : 0, r = (c: number[]) => c.slice(0, 3).map(v => Math.round(v * 1000) / 1000), w = at(x.p.strokeW, 0) as number
-  return { id: '', name, cat: 'Yours', font: t.font, weight: t.weight, caps: !!t.caps, italic: !!t.italic, fill: r(at(x.p.fill, [1, 1, 1])), ...(t.fillB ? { fillB: r(t.fillB), gloss: !!t.gloss } : {}), ...(w ? { stroke: r(at(x.p.stroke, [0, 0, 0])), strokeW: Math.round(w * 10) / 10 } : {}), ...(g ? { fx: 'dglow' as const, glow: r(at(g.p.tint, [1, 1, 1])) } : sh ? { fx: 'shadow' as const } : {}), motionBlur: x.motionBlur, blend: x.blend as TextPreset['blend'], mirror: !!t.mirror, ...(t.plate ? { plate: { c: r(t.plate.c), o: Math.round(t.plate.o) } } : {}), ...(tilt > 1 ? { tilt: Math.round(Math.min(80, tilt)) } : {}), animIn: t.animIn, animInDur: t.animInDur, animOut: t.animOut, animOutDur: t.animOutDur, animBy: t.animBy }
+  const xs = x.effects.filter(e => isPlusFx(e.type) && !e.tr && FX[e.type]).slice(0, 2).map(e => ({ type: e.type, p: Object.fromEntries(FX[e.type].params.map(q => [q.id, at(e.p[q.id], q.def)])) as Record<string, Val> }))
+  return { id: '', name, cat: 'Yours', ...(xs.length ? { x: xs } : {}), ...(xs.length || PLUS_ANIMS.includes(t.animIn) || PLUS_ANIMS.includes(t.animOut) ? { plus: true } : {}), font: t.font, weight: t.weight, caps: !!t.caps, italic: !!t.italic, fill: r(at(x.p.fill, [1, 1, 1])), ...(t.fillB ? { fillB: r(t.fillB), gloss: !!t.gloss } : {}), ...(w ? { stroke: r(at(x.p.stroke, [0, 0, 0])), strokeW: Math.round(w * 10) / 10 } : {}), ...(g ? { fx: 'dglow' as const, glow: r(at(g.p.tint, [1, 1, 1])) } : sh ? { fx: 'shadow' as const } : {}), motionBlur: x.motionBlur, blend: x.blend as TextPreset['blend'], mirror: !!t.mirror, ...(t.plate ? { plate: { c: r(t.plate.c), o: Math.round(t.plate.o) } } : {}), ...(tilt > 1 ? { tilt: Math.round(Math.min(80, tilt)) } : {}), animIn: t.animIn, animInDur: t.animInDur, animOut: t.animOut, animOutDur: t.animOutDur, animBy: t.animBy }
 }
 
 /** Give a text layer a whole look, style and animation, in place. Pure, so captions and the looks menu share it. */
@@ -134,7 +142,8 @@ export function stylize(x: Layer, p: TextPreset) {
   x.p.fill = { v: [...p.fill] }
   x.p.stroke = { v: [...(p.stroke ?? [0, 0, 0])] }
   x.p.strokeW = { v: p.strokeW ?? 0 }
-  x.effects = x.effects.filter(e => !['dglow', 'shadow'].includes(e.type))
+  x.effects = x.effects.filter(e => !['dglow', 'shadow'].includes(e.type) && !isPlusFx(e.type))
   if (p.fx === 'dglow') x.effects.push(mkEffect('dglow', { tint: [...(p.glow ?? p.fill)], exp: 0.7, r: 80 }))
   else if (p.fx === 'shadow') x.effects.push(mkEffect('shadow'))
+  for (const f of p.x ?? []) if (FX[f.type]) x.effects.push(mkEffect(f.type, f.p))
 }

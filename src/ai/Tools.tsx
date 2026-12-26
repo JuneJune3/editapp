@@ -1,3 +1,4 @@
+import { needsPlus, usePlus } from '../account/plus'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { ArrowLeftRight, AudioLines, BadgeCheck, Box, Calendar, ChevronLeft, Clapperboard, CloudOff, Columns2, Film, Gauge, GraduationCap, Heading, Images, Link2, MessageCircle, MessageSquareText, Mic, MicOff, MicVocal, Music2, Palette, PartyPopper, ScanFace, Scissors, Search, Smile, Sparkles, TextSelect, Type, UserRoundX, Volume2, Wand2, X, Zap } from 'lucide-react'
@@ -14,8 +15,8 @@ import { previewStyle, rgb, stylize, TEXT_PRESETS } from '../core/textPresets'
 import { useBrand } from './brand'
 import type { Asset, Layer } from '../core/types'
 import { detectBeats, monoOf } from '../engine/audio'
-import { aiReady, currentKey, useAI } from './key'
-import { CreditsLine, KeySetup, openAIClips } from './AI'
+import { openAIClips } from './AI'
+import { CreditsLine } from './ready'
 import { openClips, openSchedule } from './ClipsTab'
 import { transcribeAsset } from './transcribe'
 import { buildBeatEdit } from './beatcut'
@@ -24,7 +25,7 @@ import { linkSupported } from './link'
 import { loadFont, usedFonts } from '../ui/persist'
 import './ai.css'
 
-export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'settings' | 'velocity' | 'silence' | 'track' | 'words' | 'find' | 'beatfx' | 'sfx' | 'voice' | 'type' | 'hook' | 'moments' | 'lyrics' | 'match' | 'photo3d' | 'duet' | 'before' | 'comment' | 'rough' | 'sizes' | 'brand' | 'countdown'
+export type ToolPanel = 'home' | 'captions' | 'beat' | 'cutout' | 'velocity' | 'silence' | 'track' | 'words' | 'find' | 'beatfx' | 'sfx' | 'voice' | 'type' | 'hook' | 'moments' | 'lyrics' | 'match' | 'photo3d' | 'duet' | 'before' | 'comment' | 'rough' | 'sizes' | 'brand' | 'countdown'
 const ui = create<{ open: boolean; panel: ToolPanel }>(() => ({ open: false, panel: 'home' }))
 export const openTools = (panel: ToolPanel = 'home') => ui.setState({ open: true, panel })
 export const shut = () => ui.setState({ open: false })
@@ -41,25 +42,25 @@ export function Sheet({ title, children, foot, back, wide }: { title: string; ch
 }
 
 function Home() {
-  const on = useNet(s => s.on), card = (I: any, name: string, what: string, run: () => void, tag?: string, off?: boolean) => <button className="ai-card" disabled={off} onClick={run}><I size={20} /><span><b>{name}</b>{tag && <em className="tag">{tag}</em>}<small>{what}</small></span></button>
+  const on = useNet(s => s.on), sale = usePlus(s => !!s.offer?.sale), AI = sale ? 'Plus' : 'Uses AI', card = (I: any, name: string, what: string, run: () => void, tag?: string, off?: boolean) => <button className="ai-card" disabled={off} onClick={run}><I size={20} /><span><b>{name}</b>{tag && <em className="tag">{tag}</em>}<small>{what}</small></span></button>
   return <Sheet title="AI tools" wide>
-    {on ? <CreditsLine /> : <p className="c-off"><CloudOff size={15} />You're offline. The ones that say “Free” or “On device” still work.</p>}
+    {on ? <CreditsLine /> : <p className="c-off"><CloudOff size={15} />You're offline. The ones without “{AI}” still work.</p>}
     <button className="ai-ask" disabled={!on} onClick={() => go('type')}><MessageSquareText size={19} /><span>Edit by typing</span><em>“Shake it when the beat drops”</em></button>
     <h3 className="ai-h">Clips</h3><div className="ai-cards two">
-      {card(Scissors, 'Find clips', 'Pick the best short moments from a long video', () => { shut(); openAIClips() }, 'Uses AI', !on)}
-      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link', () => { shut(); openAIClips() }, 'Uses AI', !on)}
+      {card(Scissors, 'Find clips', 'Pick the best short moments from a long video', () => { shut(); openAIClips() }, AI, !on)}
+      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link', () => { shut(); openAIClips() }, AI, !on)}
       {card(Film, 'My clips', 'Every clip you’ve saved, ready to post', () => { shut(); openClips() })}
       {card(Clapperboard, 'Rough cut', 'The best bits of your clips, in a row', () => go('rough'))}
       {card(Images, 'Every size', 'One edit for TikTok, YouTube and more', () => go('sizes'))}
       {card(Calendar, 'Posting schedule', 'When they post, or how far apart', () => { shut(); openSchedule() })}
     </div>
     <h3 className="ai-h">Words</h3><div className="ai-cards two">
-      {card(AudioLines, 'Auto captions', 'Looks, effects and words that light up as they’re said', () => go('captions'), 'Uses AI', !on)}
-      {card(TextSelect, 'Edit by words', 'Strike words out and the video closes up', () => go('words'), 'Uses AI')}
-      {card(Heading, 'Opening line', 'A first line that makes people stay', () => go('hook'), 'Uses AI', !on)}
-      {card(Smile, 'Emojis and zooms', 'On the moments that deserve it', () => go('moments'), 'Uses AI', !on)}
-      {card(Search, 'Search your clips', 'Jump to where someone says it', () => go('find'), 'Uses AI')}
-      {card(MicVocal, 'Lyric video', 'A song’s words, in time', () => go('lyrics'), 'Uses AI', !on)}
+      {card(AudioLines, 'Auto captions', 'Looks, effects and words that light up as they’re said', () => go('captions'), AI, !on)}
+      {card(TextSelect, 'Edit by words', 'Strike words out and the video closes up', () => go('words'), AI)}
+      {card(Heading, 'Opening line', 'A first line that makes people stay', () => go('hook'), AI, !on)}
+      {card(Smile, 'Emojis and zooms', 'On the moments that deserve it', () => go('moments'), AI, !on)}
+      {card(Search, 'Search your clips', 'Jump to where someone says it', () => go('find'), AI)}
+      {card(MicVocal, 'Lyric video', 'A song’s words, in time', () => go('lyrics'), AI, !on)}
       {card(MicOff, 'Remove pauses', 'Cuts out the silent bits', () => go('silence'))}
     </div>
     <h3 className="ai-h">Beat and sound</h3><div className="ai-cards two">
@@ -71,7 +72,7 @@ function Home() {
     </div>
     <h3 className="ai-h">Look and layout</h3><div className="ai-cards two">
       {card(Palette, 'Match colors', 'Give one clip the colors of another', () => go('match'))}
-      {card(Box, '3D photo', 'A still photo that moves like film', () => go('photo3d'))}
+      {card(Box, '3D photo', 'A still photo that moves like film', () => go('photo3d'), sale ? 'Plus' : undefined)}
       {card(Columns2, 'Split screen', 'Duets, reactions and side by side', () => go('duet'))}
       {card(ArrowLeftRight, 'Before and after', 'Your raw clips next to the edit', () => go('before'))}
       {card(PartyPopper, 'Countdown', season() === 'newyear' ? '3, 2, 1, Happy New Year' : '3, 2, 1, and a big finish', () => go('countdown'))}
@@ -80,12 +81,11 @@ function Home() {
     </div>
     <h3 className="ai-h">People and things</h3><div className="ai-cards two">
       {card(ScanFace, 'Face and object tracking', 'Stick things to it, hide it, or follow it', () => go('track'))}
-      {card(UserRoundX, 'Remove background', 'Cut out the person or subject', () => go('cutout'))}
-      {card(Type, 'Text behind subject', 'Words that sit behind the person', () => go('cutout'))}
+      {card(UserRoundX, 'Remove background', 'Cut out the person or subject', () => go('cutout'), sale ? 'Plus' : undefined)}
+      {card(Type, 'Text behind subject', 'Words that sit behind the person', () => go('cutout'), sale ? 'Plus' : undefined)}
       {card(GraduationCap, 'Learn from an edit', 'See how an edit you like was made', () => { shut(); openLook() })}
     </div>
-    <p className="c-note">Everything without “Uses AI” runs on your device, for free.</p>
-    <p className="c-note"><a href="#" style={{ color: 'var(--ac2)' }} onClick={e => { e.preventDefault(); go('settings') }}>Choose which AI is used</a></p>
+    <p className="c-note">Everything without “{AI}” runs on your device, for free.</p>
   </Sheet>
 }
 
@@ -170,7 +170,7 @@ function Cutout() {
   const [prog, setProg] = useState<[number, number] | null>(null), stop = useRef(false), [err, setErr] = useState('')
   const has = !!target?.l.matte
   const remove = async (): Promise<boolean> => {
-    const t = cuttable(); if (!t) return false
+    const t = cuttable(); if (!t || await needsPlus('Background removal')) return false
     setErr(''); stop.current = false; setProg([0, 1])
     try {
       const f = await makeMask(t.a, (d, n) => setProg([d, n]), () => stop.current)
@@ -221,9 +221,8 @@ const track = () => import('./TrackPanel'), words = () => import('./WordsPanel')
 const PANELS: Partial<Record<ToolPanel, React.LazyExoticComponent<() => React.JSX.Element>>> = { captions: from(caps, 'Captions'), track: from(track, 'Track'), words: from(words, 'EditWords'), find: from(words, 'FindSaid'), beatfx: from(beat, 'BeatFx'), sfx: from(beat, 'Sfx'), voice: from(beat, 'VoiceFx'), type: from(magic, 'TypeEdit'), hook: from(magic, 'Hook'), moments: from(magic, 'Moments'), lyrics: from(magic, 'Lyrics'), match: from(look, 'Match'), photo3d: from(look, 'Photo3D'), duet: from(look, 'Duet'), before: from(look, 'Before'), comment: from(look, 'Comment'), rough: from(look, 'Rough'), sizes: from(look, 'Sizes'), brand: from(brandy, 'BrandKit'), countdown: from(brandy, 'Countdown') }
 
 export function Tools() {
-  const open = ui(s => s.open), panel = ui(s => s.panel), ready = useAI(s => s.ready)
-  if (!open || !ready) return null
-  if (panel === 'settings') return <KeySetup onDone={() => go('home')} onClose={shut} />
+  const open = ui(s => s.open), panel = ui(s => s.panel)
+  if (!open) return null
   if (panel === 'beat') return <Beat />
   if (panel === 'velocity') return <Velocity />
   if (panel === 'silence') return <Silence />
