@@ -54,6 +54,8 @@
       confirm = () => got.actions.confirm().then(r => r.type === 'error' ? r.error.message : '')
     }
     $('text').textContent = ''; $('form').hidden = false
+    // what they're about to get, moving, unless they asked their device for less motion
+    if (o.mode !== 'tip' && o.mode !== 'card') { const show = $('show'); show.hidden = false; if (!matchMedia('(prefers-reduced-motion: reduce)').matches) show.play().catch(() => {}) }
     $('form').addEventListener('submit', async e => {
       e.preventDefault(); if (button.disabled) return
       const was = button.textContent; button.disabled = true; button.textContent = 'Paying'; wrong.textContent = ''

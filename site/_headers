@@ -55,5 +55,5 @@
 
 /plus/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://js.stripe.com https://*.js.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://*.link.com; connect-src https://editapp-ai.junejuneeditz.workers.dev https://api.stripe.com https://*.link.com; img-src 'self' https://*.stripe.com https://*.link.com; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://js.stripe.com https://*.js.stripe.com; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://*.link.com; connect-src https://editapp-ai.junejuneeditz.workers.dev https://api.stripe.com https://*.link.com; img-src 'self' https://*.stripe.com https://*.link.com; media-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Cache-Control: no-store

@@ -1,4 +1,4 @@
-import { PlusTag } from '../plus/PlusSheet'
+import { Moving, PlusTag } from '../plus/PlusSheet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Clapperboard, FileAudio, FileVideo, FolderPlus, Image as ImageIcon, Link, Music2, Scissors, Search, Activity, Trash2, TriangleAlert, Upload, Zap } from 'lucide-react'
 import { CATS, EFFECTS } from '../core/effects'
@@ -48,6 +48,12 @@ function Align() {
 /** Little picture of a speed curve. */
 const Curve = ({ pts }: { pts: [number, number][] }) => { const P = (pts.length ? pts : [[0, 100], [1, 100]]) as [number, number][], y = (v: number) => 30 - Math.min(27, Math.sqrt(v / 520) * 27); let d = `M2 ${y(P[0][1])}`; for (let i = 1; i < P.length; i++) { const a = 2 + P[i - 1][0] * 56, b = 2 + P[i][0] * 56, m = (a + b) / 2; d += `C${m} ${y(P[i - 1][1])} ${m} ${y(P[i][1])} ${b} ${y(P[i][1])}` } return <svg viewBox="0 0 60 32"><path d="M2 18H58" className="base" /><path d={d} /></svg> }
 
+/** One thing in the library, as a picture. The Plus ones move while you point at them. */
+function Pic({ id, name, tip, plus, hint, drag, use, menu }: { id: string; name: string; tip?: string; plus?: boolean; hint?: boolean; drag?: [string, string]; use: () => void; menu?: (e: React.MouseEvent) => void }) {
+  const [on, setOn] = useState(false)
+  return <button className={cx('lt', hint && 'lookhere')} title={tip ?? name} draggable={!!drag} onDragStart={e => drag && e.dataTransfer.setData(...drag)} onDoubleClick={use} onKeyDown={e => { if (e.key === 'Enter') use() }} onContextMenu={menu} onPointerEnter={() => plus && setOn(true)} onPointerLeave={() => setOn(false)}>
+    <img src={`./fx/${id}.jpg`} alt="" loading="lazy" draggable={false} />{on && <Moving id={id} />}{plus && <PlusTag />}<span>{name}</span></button>
+}
 type LibTab = 'fx' | 'presets' | 'trans' | 'speed'
 export function Library() {
   const hint = useHint(), box = useRef<HTMLDivElement>(null)
@@ -55,17 +61,19 @@ export function Library() {
   const [tab, setTab] = useState<LibTab>('fx'), [q, setQ] = useState(''), [shut, setShut] = useState<Record<string, boolean>>({}), mine = useS(s => s.userPresets), beats = useS(s => s.project.comps[s.comp].markers.length)
   const w = q.trim().toLowerCase(), m = (s: string) => w.split(/\s+/).every(x => s.toLowerCase().includes(x))
   const run = (p: Preset) => applyPreset(p)
-  const group = (name: string, kids: React.ReactNode[]) => kids.length > 0 && <div key={name} className="grp"><button className="gh" aria-expanded={!shut[name]} onClick={() => setShut({ ...shut, [name]: !shut[name] })}>{name}<i>{kids.length}</i></button>{(!shut[name] || w) && kids}</div>
-  const fxItem = (e: typeof EFFECTS[number]) => <button key={e.type} className={cx('li', isHint(hint.use, 'effect', e.type) && 'lookhere')} draggable title={e.hint} onDragStart={x => x.dataTransfer.setData('ea/newfx', e.type)} onDoubleClick={() => addEffect(e.type)} onKeyDown={x => { if (x.key === 'Enter') addEffect(e.type) }}><b className="fxi">fx</b>{e.name}{e.cat === 'Plus' && <PlusTag />}</button>
-  const pItem = (p: Preset) => <button key={p.id} className={cx('li', isHint(hint.use, 'preset', p.id) && 'lookhere')} draggable onDragStart={x => x.dataTransfer.setData('ea/preset', p.id)} onDoubleClick={() => run(p)} onKeyDown={x => { if (x.key === 'Enter') run(p) }} onContextMenu={e => { e.preventDefault(); popup([{ label: 'Apply', run: () => run(p) }, { label: 'Save as file to share…', run: () => exportPreset(p) }, p.user && '-', p.user && { label: 'Delete', run: () => savePresets(mine.filter(x => x.id !== p.id)) }], e.clientX, e.clientY) }}><Zap size={12} />{p.name}{p.cat === 'Plus' && <PlusTag />}</button>
+  const group = (name: string, kids: React.ReactNode[], list = false) => kids.length > 0 && <div key={name} className="grp"><button className="gh" aria-expanded={!shut[name]} onClick={() => setShut({ ...shut, [name]: !shut[name] })}>{name}<i>{kids.length}</i></button>{(!shut[name] || w) && (list ? kids : <div className="lgrid">{kids}</div>)}</div>
+  const fxItem = (e: typeof EFFECTS[number]) => <Pic key={e.type} id={e.type} name={e.name} tip={e.hint} plus={e.cat === 'Plus'} hint={isHint(hint.use, 'effect', e.type)} drag={['ea/newfx', e.type]} use={() => addEffect(e.type)} />
+  const pItem = (p: Preset) => { const menu = (e: React.MouseEvent) => { e.preventDefault(); popup([{ label: 'Apply', run: () => run(p) }, { label: 'Save as file to share…', run: () => exportPreset(p) }, p.user && '-', p.user && { label: 'Delete', run: () => savePresets(mine.filter(x => x.id !== p.id)) }], e.clientX, e.clientY) }
+    return p.user ? <button key={p.id} className="li" draggable onDragStart={x => x.dataTransfer.setData('ea/preset', p.id)} onDoubleClick={() => run(p)} onKeyDown={x => { if (x.key === 'Enter') run(p) }} onContextMenu={menu}><Zap size={12} />{p.name}</button>
+      : <Pic key={p.id} id={'p-' + p.id} name={p.name} plus={p.cat === 'Plus'} hint={isHint(hint.use, 'preset', p.id)} drag={['ea/preset', p.id]} use={() => run(p)} menu={menu} /> }
   const everything = !!w
   return <div className="lib" ref={box}>
     <div className="find"><Search size={13} /><input id="fxsearch" value={q} placeholder="Search effects and presets" onChange={e => setQ(e.target.value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') { setQ(''); e.currentTarget.blur() } if (e.key === 'Enter') { const f = EFFECTS.find(x => m(x.name)) ?? EFFECTS.find(x => m(`${x.name} ${x.tags ?? ''}`)); if (f) addEffect(f.type) } }} /></div>
     {!everything && <div className="tabs" role="tablist">{([['fx', 'Effects'], ['presets', 'Presets'], ['trans', 'Transitions'], ['speed', 'Velocity']] as [LibTab, string][]).map(([k, n]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>}
     <div className="scroll">
       {(everything || tab === 'fx') && CATS.map(c => group(c, EFFECTS.filter(e => e.cat === c && m(`${e.name} ${e.cat} ${e.tags ?? ''}`)).map(fxItem)))}
-      {(everything || tab === 'presets') && <>{group('My presets', mine.filter(p => m(p.name)).map(pItem))}{['Plus', 'Shakes', 'Moves', 'Hits', 'Looks'].map(c => group(c, PRESETS.filter(p => p.cat === c && m(`${p.name} ${c}`)).map(pItem)))}</>}
-      {(everything || tab === 'trans') && [false, true].map(plus => group(plus ? 'Plus transitions' : 'Transitions', TRANSITIONS.filter(t => !!t.plus === plus && m(`${t.name} transition${plus ? ' plus' : ''}`)).map(t => <button key={t.id} className={cx('li', isHint(hint.use, 'transition', t.id) && 'lookhere')} onDoubleClick={() => applyTransition(t)} onKeyDown={x => { if (x.key === 'Enter') applyTransition(t) }}><Scissors size={12} />{t.name}{t.plus && <PlusTag />}</button>)))}
+      {(everything || tab === 'presets') && <>{group('My presets', mine.filter(p => m(p.name)).map(pItem), true)}{['Plus', 'Shakes', 'Moves', 'Hits', 'Looks'].map(c => group(c, PRESETS.filter(p => p.cat === c && m(`${p.name} ${c}`)).map(pItem)))}</>}
+      {(everything || tab === 'trans') && [false, true].map(plus => group(plus ? 'Plus transitions' : 'Transitions', TRANSITIONS.filter(t => !!t.plus === plus && m(`${t.name} transition${plus ? ' plus' : ''}`)).map(t => <Pic key={t.id} id={t.id} name={t.name} plus={t.plus} hint={isHint(hint.use, 'transition', t.id)} use={() => applyTransition(t)} />)))}
       {!everything && tab === 'trans' && <p className="note">Double-click one to put it on the cut nearest the playhead.</p>}
       {!everything && tab === 'speed' && <div className="vel">
         <h4>1. Mark the beats</h4>

@@ -172,6 +172,8 @@ footer p { color: var(--muted); font-size: .9375rem; }
 .tpls span { color: var(--muted); font-size: .9rem; }
 
 /* paying for Plus */
+.pay .show { width: min(30rem, 100%); height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .9rem; background: var(--panel); }
+.pay .show[hidden] { display: none; }
 .pay form { width: min(30rem, 100%); display: grid; gap: 1rem; text-align: left; }
 .pay form[hidden] { display: none; }
 .pay form .button { width: 100%; text-align: center; justify-content: center; border: 0; cursor: pointer; font: inherit; font-weight: 700; }
@@ -210,6 +212,11 @@ footer p { color: var(--muted); font-size: .9375rem; }
 @media (max-width: 34rem) { .tplgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem .8rem; } .tplgrid p { display: none; } }
 @media (prefers-reduced-motion: reduce) { .tplgrid video { transition: none; } }
 
-.plus-pics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
-.plus-pics img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
-@media (max-width: 40rem) { .plus-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.plus-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+.demo.wide { margin: 0; max-width: none; }
+.demo.wide video { aspect-ratio: 16 / 9; object-fit: cover; }
+.coming ul.plus-pics { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .9rem; }
+.plus-pics li { color: var(--muted); font-size: .9375rem; text-align: center; }
+.plus-pics img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 10px; margin-bottom: .5rem; }
+@media (max-width: 56rem) { .plus-row { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 40rem) { .coming ul.plus-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

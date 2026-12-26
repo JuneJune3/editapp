@@ -31,7 +31,7 @@ function Clip({ l, pps, h, vis, sel, ghost }: { l: Layer; pps: number; h: number
   }
   const speed = l.p.speed && (animated(l.p.speed) || l.remapOn ? 'Curve' : l.p.speed.v !== 100 ? `${(l.p.speed.v as number) / 100}x` : '')
   return <div className={cx('m-clip', k, sel && 'sel', ghost && 'ghost', !l.visible && k !== 'audio' && 'off')} data-clip={l.id} style={{ left: x, width: Math.max(4, w - (l.main ? 1.5 : 0)), height: h, '--c': LABELS[l.color] } as any}>
-    {a && a.kind !== 'image' && k !== 'text' && cw > 4 && <div className="aw" style={{ left: c0, width: cw }}><BarArt l={l} a={a} w={cw} x0={c0} pps={pps} h={h} /></div>}
+    {a && k !== 'text' && cw > 4 && <div className="aw" style={{ left: c0, width: cw }}><BarArt l={l} a={a} w={cw} x0={c0} pps={pps} h={h} /></div>}
     <span className="m-cn" style={{ left: c0 + 8 }}><I size={12} />{(k !== 'main' || speed || l.type === 'image') && <span>{k === 'main' && l.type !== 'image' ? '' : label(l, FX)}</span>}{speed && <em>{speed}</em>}</span>
     {sel && <>{poseKeys(l).map(q => <i key={q} className={cx('m-key', Math.abs(q - t) < .02 && 'on')} style={{ left: (q - l.in) * pps }} />)}<i className="m-h l" onPointerDown={trim('in')} /><i className="m-h r" onPointerDown={trim('out')} /></>}
   </div>

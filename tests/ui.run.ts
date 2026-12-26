@@ -2,6 +2,7 @@ import { mkdirSync, existsSync, statSync } from 'fs'
 import { open } from './browser'
 mkdirSync('test-out', { recursive: true })
 const { page, close } = await open('index.html', { width: 1600, height: 920 })
+page.on('filechooser', () => {}) // ask for file choosers from the start, so the first one can't slip by
 const shot = (n: string) => page.screenshot({ path: `test-out/${n}.png` }), ea = <T>(f: (e: any) => T) => page.evaluate(`(${f})(window.ea)`) as Promise<T>, wait = (n: number) => page.waitForTimeout(n)
 let bad = 0; const ok = (n: string, v: unknown, info: unknown = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, info) }
 const layers = () => ea(e => e.comp().layers.map((l: any) => ({ n: l.name, t: l.type, i: +l.in.toFixed(3), o: +l.out.toFixed(3), fx: l.effects.length })))
@@ -19,7 +20,7 @@ await page.keyboard.press('Shift+F3'); await wait(300); await page.click('.gl .p
 await page.keyboard.press('Control+z'); ok('undo removes velocity', await ea(e => !e.comp().layers[0].p.speed.k))
 // split with the keyboard, then a transition on the cut
 await ea(e => e.seek(3)); await page.keyboard.press('Control+Shift+D'); L = await layers(); ok('split at 3s', L.length === 3 && L[0].i === 3 && L[1].o === 3, JSON.stringify(L.slice(0, 2)))
-await page.click('.lib .tabs button:has-text("Transitions")'); await page.dblclick('.li:has-text("Zoom through")'); L = await layers(); ok('transition on both clips', L[0].fx === 1 && L[1].fx === 1)
+await page.click('.lib .tabs button:has-text("Transitions")'); await page.dblclick('.lt:has-text("Zoom through")'); L = await layers(); ok('transition on both clips', L[0].fx === 1 && L[1].fx === 1)
 await ea(e => e.seek(2.95)); await wait(900); await shot('ui-transition')
 // drag a bar, trim its edge
 const bar = page.locator('.lr').nth(0).locator('.bar'), b = (await bar.boundingBox())!, before = (await layers())[0]

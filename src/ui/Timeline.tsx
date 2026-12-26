@@ -6,7 +6,7 @@ import { animated, sourceTime } from '../core/anim'
 import { FX } from '../core/effects'
 import { LABELS, meta, PROP_NAMES, shownProps } from '../core/factory'
 import { peaks } from '../engine/audio'
-import { available, openMedia } from '../engine/media'
+import { assetBlob, available, openMedia } from '../engine/media'
 import { Btn, cx, drag, Pick, popup } from './bits'
 import { Graph } from './Graph'
 import { preview, usePreviewTick, useTime } from './playback'
@@ -37,7 +37,7 @@ function wave(a: Asset) { if (!waves.has(a.id)) { waves.set(a.id, null); peaks(a
 function thumb(a: Asset) {
   if (!thumbs.has(a.id)) {
     thumbs.set(a.id, null)
-    void (async () => { try { const m = await openMedia(a); if (!m.video) return; const k = new CanvasSink(m.video, { height: 44, fit: 'contain', poolSize: 0 } as any), n = Math.min(40, Math.max(3, Math.ceil(a.dur / 1.5))), list: { t: number; c: ImageBitmap }[] = []; for await (const f of k.canvasesAtTimestamps(Array.from({ length: n }, (_, i) => (i + .5) / n * a.dur))) if (f) list.push({ t: f.timestamp, c: await createImageBitmap(f.canvas as HTMLCanvasElement) }); thumbs.set(a.id, list); ping() } catch { /* bars stay plain */ } })()
+    void (async () => { try { if (a.kind === 'image') { const b = await createImageBitmap(await assetBlob(a), { resizeHeight: 88, resizeWidth: Math.max(1, Math.round(88 * a.w / a.h)), resizeQuality: 'high' }); thumbs.set(a.id, [{ t: 0, c: b }]); return ping() } const m = await openMedia(a); if (!m.video) return; const k = new CanvasSink(m.video, { height: 44, fit: 'contain', poolSize: 0 } as any), n = Math.min(40, Math.max(3, Math.ceil(a.dur / 1.5))), list: { t: number; c: ImageBitmap }[] = []; for await (const f of k.canvasesAtTimestamps(Array.from({ length: n }, (_, i) => (i + .5) / n * a.dur))) if (f) list.push({ t: f.timestamp, c: await createImageBitmap(f.canvas as HTMLCanvasElement) }); thumbs.set(a.id, list); ping() } catch { /* bars stay plain */ } })()
   }
   return thumbs.get(a.id)
 }
@@ -45,7 +45,7 @@ export const forgetArt = (id: string) => { waves.delete(id); thumbs.delete(id) }
 export const BarArt = memo(function BarArt({ l, a, w, x0, pps, h = ROW - 6 }: { l: Layer; a: Asset; w: number; x0: number; pps: number; h?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), [, tick] = useState(0)
   useEffect(() => { const f = () => tick(x => x + 1); subs.add(f); return () => { subs.delete(f) } }, [])
-  const ok = available(a), pk = a.hasAudio && ok ? wave(a) : null, th = a.kind === 'video' && l.type !== 'audio' && ok ? thumb(a) : null
+  const ok = available(a), pk = a.hasAudio && ok ? wave(a) : null, th = a.kind !== 'audio' && l.type !== 'audio' && ok ? thumb(a) : null
   useLayoutEffect(() => {
     const c = ref.current; if (!c) return
     const W = Math.max(1, Math.min(4000, Math.round(w))), H = h; c.width = W; c.height = H
@@ -76,7 +76,7 @@ function Bar({ l, c, pps, sel, vw, scroll }: { l: Layer; c: Comp; pps: number; s
   const x = l.in * pps - scroll, w = (l.out - l.in) * pps, cl = Math.max(0, -x), cw = Math.min(w - cl, vw - Math.max(0, x))
   if (x + w < 0 || x > vw) return null
   return <div className={cx('bar', sel && 'sel', l.locked && 'lk', !l.visible && l.type !== 'audio' && 'off')} style={{ left: x, width: Math.max(3, w), '--c': LABELS[l.color] } as any} onPointerDown={move} onDoubleClick={() => l.comp && openComp(l.comp)}>
-    {asset && asset.kind !== 'image' && cw > 6 && <div className="aw" style={{ left: cl, width: cw }}><BarArt l={l} a={asset} w={cw} x0={cl} pps={pps} /></div>}
+    {asset && cw > 6 && <div className="aw" style={{ left: cl, width: cw }}><BarArt l={l} a={asset} w={cw} x0={cl} pps={pps} /></div>}
     <span className="bn" style={{ left: cl + 9 }}>{l.name}{animated(l.p.speed) || l.remapOn ? <em>velocity</em> : l.p.speed && l.p.speed.v !== 100 ? <em>{(l.p.speed.v as number) / 100}x</em> : null}</span>
     <i className="eg l" onPointerDown={trim('in')} /><i className="eg r" onPointerDown={trim('out')} />
   </div>

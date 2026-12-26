@@ -13,3 +13,15 @@
 | [Lucide](https://lucide.dev) icons | ISC |
 | Fonts from [Fontsource](https://fontsource.org): Figtree, Anton, Bebas Neue, Montserrat, Poppins, Oswald, Archivo Black, Barlow Condensed, Bangers, Pacifico, Playfair Display, Cinzel, UnifrakturCook, Press Start 2P, VT323, Space Mono, Rubik Glitch | SIL Open Font License 1.1 |
 | Permanent Marker font | Apache-2.0 |
+
+## Preview pictures
+
+The pictures of the effects, the templates and the example project are EditApp's own 3D scenes, made with [Blender](https://www.blender.org). These things in them were made by others. They were changed (new colors, light and paint, and the logos taken off) and rendered:
+
+| Part | License |
+| --- | --- |
+| [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), © 2024 Darmstadt Graphics Group GmbH, by Eric Chadwick, from a public domain model by Unity Fan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Materials Variants Shoe](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe), © 2021 Shopify | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Sheen Chair](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair), by Eric Chadwick for Wayfair | CC0 1.0 |
+| Statue shaped with the [MakeHuman](http://www.makehumancommunity.org) base mesh | CC0 1.0 |
+| [Spruit Sunrise](https://polyhaven.com/a/spruit_sunrise) light, by Greg Zaal, Poly Haven | CC0 1.0 |

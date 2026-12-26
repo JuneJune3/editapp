@@ -132,3 +132,15 @@ Stripe is the only truth about who has paid. Whatever happens (a webhook, someon
 ## Tests with a real backend
 
 `tests/stack` starts Postgres with our own migrations and rules, PostgREST, and a gateway that speaks sign-in, files and live updates. The `*.run.ts` tests drive several browsers against it as different people, including someone trying what they shouldn't.
+
+## Preview pictures
+
+The pictures on the effect, transition, text and template tiles are made by the app's own renderer, on scenes we built and rendered in Blender (`scripts/plates`, credits in `NOTICE.md`). So what a tile shows is what the effect does.
+
+| Pictures | Made with |
+| --- | --- |
+| Effects, presets and transitions | `npx tsx tests/thumbs.run.ts` |
+| Templates | `npx tsx scripts/starters.ts` |
+| Site and README screenshots, and the clip on the home page | `npx tsx tests/assets.run.ts` |
+
+The moving ones for Plus are made next to the Plus effects, outside this repository.

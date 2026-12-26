@@ -1,4 +1,4 @@
-import { locked } from '../plus/gate'
+import { animPic, locked } from '../plus/gate'
 import { PLUS_ANIMS } from '../plus/list'
 import { PlusTag } from '../plus/PlusSheet'
 import { useEffect, useMemo, useState } from 'react'
@@ -90,7 +90,7 @@ export function Captions() {
         <div className="ai-field"><label>As words are said</label>{seg(s.lit, [['pop', 'Pop'], ['color', 'Color'], ['box', 'Box'], ['fill', 'Fill up'], ['off', 'Nothing']] as const, lit => put({ lit }))}</div>
         {(s.lit !== 'off' || s.key) && <Hues label="Color" v={s.color} on={color => put({ color })} />}
         {sw('Color the most important word in each caption', s.key, () => put({ key: !s.key }))}
-        <div className="ai-field"><label>How they appear</label><div className="cap-pills">{[['look', 'From the look'], ['None', 'Just there'], ...TEXT_ANIMS.filter(a => a !== 'None').map(a => [a, a])].map(([k, n]) => <button key={k} aria-pressed={s.anim === k} onClick={() => { if (!PLUS_ANIMS.includes(k) || !locked('text animation', k)) put({ anim: k }) }}>{n}{PLUS_ANIMS.includes(k) && <PlusTag />}</button>)}</div></div>
+        <div className="ai-field"><label>How they appear</label><div className="cap-pills">{[['look', 'From the look'], ['None', 'Just there'], ...TEXT_ANIMS.filter(a => a !== 'None').map(a => [a, a])].map(([k, n]) => <button key={k} aria-pressed={s.anim === k} onClick={() => { if (!PLUS_ANIMS.includes(k) || !locked('text animation', k, animPic(k))) put({ anim: k }) }}>{n}{PLUS_ANIMS.includes(k) && <PlusTag />}</button>)}</div></div>
         <div className="ai-field"><label>Glow and shadow</label>{seg(p.fx ?? 'none', [['none', 'None'], ['dglow', 'Glow'], ['shadow', 'Shadow']] as const, fx => put({ fx }))}</div></>}
       {tab === 'text' && <>
         <div className="ai-field"><label>Font</label><div className="cap-pills cap-fonts">{[...new Set([look.font, ...fonts, ...FONTS])].map(f => <button key={f} aria-pressed={p.font === f} style={{ fontFamily: `"${f}"` }} onClick={() => put({ font: f })}>{f}</button>)}</div></div>

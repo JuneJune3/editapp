@@ -15,6 +15,9 @@ export function locked(what: Ask['what'], name: string, img?: string): boolean {
 /** The same, for one effect by its type. Free effects are never locked. */
 export const lockedFx = (type: string) => isPlusFx(type) && locked('effect', FX[type]?.name ?? 'This', type)
 
+/** The moving picture of a Plus text animation. */
+export const animPic = (a: string) => 'ta-' + a.toLowerCase().replace(/ /g, '-')
+
 const parts = (l: Layer): string[] => [...l.effects.filter(e => isPlusFx(e.type)).map(e => e.type), ...(l.text ? [l.text.animIn, l.text.animOut].filter(a => PLUS_ANIMS.includes(a)) : [])]
 const named = (x: string) => FX[x]?.name ?? x
 /** Every Plus thing a project uses, by name, or only the ones one comp needs. */
@@ -45,5 +48,5 @@ export function withoutNewPlus(was: Project, now: Project, change: (p: Project, 
     if (l.text) for (const k of ['animIn', 'animOut'] as const) if (fresh(l.text[k])) { first ||= l.text[k]; l.text[k] = b?.text && !fresh(b.text[k]) ? b.text[k] : 'None' }
   } })
   if (!first) return now
-  askPlus({ what: isPlusFx(first) ? 'effect' : 'text animation', name: named(first), img: isPlusFx(first) ? first : undefined }); return out
+  askPlus({ what: isPlusFx(first) ? 'effect' : 'text animation', name: named(first), img: isPlusFx(first) ? first : animPic(first) }); return out
 }

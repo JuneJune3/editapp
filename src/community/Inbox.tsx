@@ -16,7 +16,7 @@ export const openInbox = () => ui.setState({ open: true })
 
 /** Turning EditApp Plus and tips on. The secret key never comes near the app: it goes into Cloudflare. */
 function Money() {
-  const [s, setS] = useState<Shop | null>(null), [err, setErr] = useState(''), [pk, setPk] = useState(''), [price, setPrice] = useState('4.99'), [week, setWeek] = useState('1.99'), [year, setYear] = useState('39.99'), [credits, setCredits] = useState('100'), [busy, setBusy] = useState(false), [seen, setSeen] = useState<{ people: number; cents: number } | null>(null), [names, setNames] = useState<Fan[]>([])
+  const [s, setS] = useState<Shop | null>(null), [err, setErr] = useState(''), [pk, setPk] = useState(''), [price, setPrice] = useState('5.99'), [week, setWeek] = useState('2.99'), [year, setYear] = useState('49.99'), [credits, setCredits] = useState('100'), [busy, setBusy] = useState(false), [seen, setSeen] = useState<{ people: number; cents: number } | null>(null), [names, setNames] = useState<Fan[]>([])
   const show = (x: Shop) => { setS(x); if (x.pk) setPk(x.pk); if (x.cents) { setPrice((x.cents / 100).toFixed(2)); setWeek(x.week ? (x.week / 100).toFixed(2) : ''); setYear(x.year ? (x.year / 100).toFixed(2) : '') } if (x.credits > 30) setCredits(String(x.credits)) }
   const look = () => { void tipsSeen().then(setSeen); void fans().then(setNames).catch(() => {}) }
   useEffect(() => { shop().then(show, e => setErr((e as Error).message)); look() }, [])
