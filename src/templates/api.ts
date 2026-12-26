@@ -1,3 +1,4 @@
+import { plusIn } from '../plus/gate'
 import { create } from 'zustand'
 import type { Project } from '../core/types'
 import { bareDoc, refit, safeDoc, toTemplateDoc, type Choices } from './doc'
@@ -85,7 +86,7 @@ const made = (m: Making) => {
   const looks = Object.values(doc.assets).filter(a => a.kind !== 'audio').length
   if (!looks) throw new Error('Add at least one clip or photo: those become the spots people fill.')
   safeDoc(JSON.parse(JSON.stringify(doc)))
-  return { c, doc, shown: m.bare ? bareDoc(doc) : s.project, end: Math.min(c.dur, 16), row: { name: m.name.trim().slice(0, 60) || c.name, about: m.about.trim().slice(0, 300), tags: m.tags.slice(0, 6), slots: looks, w: c.w, h: c.h, dur: c.dur } }
+  return { c, doc, shown: m.bare ? bareDoc(doc) : s.project, end: Math.min(c.dur, 16), row: { name: m.name.trim().slice(0, 60) || c.name, about: m.about.trim().slice(0, 300), tags: [...(plusIn(doc).length ? ['plus'] : []), ...m.tags].slice(0, 6), slots: looks, w: c.w, h: c.h, dur: c.dur } }
 }
 /** Render the preview (short, small) and a cover picture, upload them, and put the template up. It comes back with why it's hidden, if it is. */
 export async function publish(m: Making, on: (t: string) => void): Promise<Template> {

@@ -209,3 +209,7 @@ footer p { color: var(--muted); font-size: .9375rem; }
 .tplpage .note { margin-top: 2rem; }
 @media (max-width: 34rem) { .tplgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem .8rem; } .tplgrid p { display: none; } }
 @media (prefers-reduced-motion: reduce) { .tplgrid video { transition: none; } }
+
+.plus-pics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+.plus-pics img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+@media (max-width: 40rem) { .plus-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

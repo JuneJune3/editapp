@@ -1,3 +1,4 @@
+import { UsesPlus } from '../plus/PlusSheet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BadgeCheck, Bookmark, BookmarkCheck, Check, ChevronLeft, CloudOff, Ellipsis, Film, Image as ImageIcon, Images, LayoutTemplate, Link2, Music2, Plus, Search, Shuffle, Sparkles, Users, X } from 'lucide-react'
 import { cx, Fan, popup } from '../ui/bits'
@@ -126,6 +127,7 @@ function One() {
     {own ? <p className="tp-by">{need(t)} · {t.w > t.h ? 'Wide' : t.w === t.h ? 'Square' : 'Tall'} · Made by EditApp</p> : here ? <p className="tp-by">{need(t)} · Only on this device</p> : <p className="tp-by">by <button className="c-link" disabled={!on} onClick={() => openCreator(t.creator)}>{t.creator_name}</button> · {n(t.uses)} {t.uses === 1 ? 'use' : 'uses'} · {t.slots} {t.slots === 1 ? 'clip' : 'clips'} to add</p>}
     {t.remix_name && <p className="tp-remix"><Shuffle size={14} />Remix of <button className="c-link" disabled={!t.remix_of || !on} onClick={() => doors.template?.(t.remix_of!)}>{t.remix_name}</button> by {t.remix_by}</p>}
     {t.about && <p className="c-lead">{t.about}</p>}
+    {t.tags?.includes('plus') && <UsesPlus />}
     {!!t.tags?.length && <div className="ai-chips">{t.tags.map(x => <span key={x} className="tp-tag">#{x}</span>)}</div>}
     <p className="c-note">You'll get the edit with empty spots. Fill them with your own clips and photos, then change anything you like. {own ? 'Free, no account needed.' : here ? 'Only you can see it.' : 'It’s free.'}</p>
   </Shell>

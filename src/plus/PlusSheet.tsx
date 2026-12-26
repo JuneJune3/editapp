@@ -21,6 +21,11 @@ export function NotShown() {
   const s = usePlusState(x => x.s); if (s === 'on' || s === 'wait') return null
   return <p className="plus-off"><Lock size={13} />This comes with EditApp Plus, so it isn’t showing. <button className="c-link" onClick={() => usePlusAsk.setState({ ask: { what: 'look', name: '' } })}>See Plus</button></p>
 }
+/** On a template made with Plus effects. */
+export function UsesPlus() {
+  const s = usePlusState(x => x.s); if (s === 'on') return null
+  return <p className="plus-off" style={{ padding: 0 }}><Lock size={13} />It uses Plus effects. They don’t show without EditApp Plus. <button className="c-link" onClick={() => usePlusAsk.setState({ ask: { what: 'look', name: '' } })}>See Plus</button></p>
+}
 /** Someone who tipped enough pays less for Plus. */
 export const useLess = () => { const tips = usePlus(s => s.tips), given = useProfile(s => s.p?.tipped ?? 0); return tips && given >= tips.off_from ? tips.off : 0 }
 

@@ -52,7 +52,7 @@ Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 - **Learn from an edit**: put in a clip you like and see its cuts, beats, flashes, zooms, shakes and speed changes, and which tool makes each one. It plays beside your project; it never builds the edit for you.
 - **Remove background** and **Text behind subject**: U²-Net on ONNX Runtime, on your device, free.
 
-**Which AI:** EditApp AI is built in. Sign in and get 30 free credits a day (a minute of audio costs 1, picking clips costs 1). Or use your own Google Gemini or OpenAI key, kept only on your device. The built-in AI runs on a Cloudflare Worker (`worker/ai.js`) that checks your credits in Supabase.
+**Credits:** sign in to use the AI. A minute of audio costs 1 credit and picking clips costs 1. It runs on a Cloudflare Worker (`worker/ai.js`) that checks your credits in Supabase. Until EditApp Plus is for sale everyone gets 30 a day; after that the daily credits come with Plus, and the ones people earn keep working.
 
 ## Templates
 
@@ -68,7 +68,9 @@ Uploading straight to YouTube is built, but only the owner can switch it on. You
 
 ## EditApp Plus and tips
 
-Both are optional and off until the owner turns them on in the app, under **Things to review**, **Payments**. Plus is a monthly plan with more AI credits a day; everything else stays free. A one-time tip gets people AI credits, an app color, a heart by their name, and money off Plus.
+Both are optional and off until the owner turns them on in the app, under **Things to review**, **Payments**. Plus is a weekly, monthly or yearly plan with 22 extra effects, the transitions, animations and text looks made from them, and AI credits every day. The other effects and tools are free. A one-time tip gets people AI credits, an app color, a heart by their name, and money off Plus.
+
+**Where the Plus effects are:** not in this repository. The app knows their names and settings (`src/plus/list.ts`) and can draw them from a recipe (`src/plus/run.ts`), but the recipes are in the database, and `plus_pack()` only gives them to someone with Plus. So there's nothing here to unlock. A copy stays on the device for up to a week, encrypted, so they work offline.
 
 People pay on EditApp's own page (`site/plus/`), and Stripe handles the card. `worker/pay.js` talks to Stripe, checks that messages really come from it, and writes down how each plan stands. It needs a restricted Stripe key, added to the worker as the secret `STRIPE_KEY`, that may write Checkout Sessions, Customers, Subscriptions, Invoices, Products, Prices, Coupons, SetupIntents and Webhook Endpoints, and read Charges.
 

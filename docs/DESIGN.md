@@ -16,13 +16,13 @@
 | A crash loses hours of work | Unsaved work is copied to disk every few seconds and offered back on the next start |
 | Motion blur only works on simple moves | Blur is made by drawing each layer many times inside one frame, effects included, so shakes blur too |
 | Speed ramps are hard to make | Speed is an ordinary animated property with presets, beat sync and built-in frame interpolation |
-| Presets cost money | Every preset is free, and presets are plain files you can send to anyone |
+| Almost everything costs money | 61 effects, their presets and transitions are free, and presets are plain files you can send to anyone. Only the 22 Plus effects and what's made from them, and the AI, come with Plus |
 | Watermarks on free exports | None |
 | Simple tools don't lead to advanced ones | Presets and transitions build ordinary keyframes, so they can be opened up and learned from |
 
 ## Deliberate differences
 
-- **Presets are never locked.** Applying one adds visible effects and keyframes. Nothing is baked in.
+- **Presets are never baked in.** Applying one adds visible effects and keyframes you can change.
 - **Speed curves fit the footage.** A curve that would run past the end of a clip is slowed as a whole instead of freezing on the last frame.
 - **Shakes restart on every cut.** Their decay counts from the start of the layer, so cutting on beats gives a hit on every beat.
 - **Preview equals export.** Both use the same renderer, and random motion comes from a seed, so a shake looks the same every time and on every computer.
@@ -58,13 +58,12 @@ Clips are never uploaded. A project carries which files it uses, so a co-editor 
 
 | | Where | How |
 | --- | --- | --- |
-| Key, on device | `src/ai/key.ts` | Provider (Gemini or OpenAI), key and model, kept in the same private per-device store as settings. Never written into a project, broadcast to a shared room, or sent anywhere but to the chosen AI service |
 | Audio | `src/ai/wav.ts` | Pulls the sound a second at a time and down-mixes to 16 kHz mono WAV on the way, so a long video never holds more than a second of 48 kHz audio at once |
-| Finding moments | `src/ai/providers.ts` | Gemini takes the audio directly (inline under ~18 MB, else the Files API) and returns start/end/title/captions as JSON against a schema. OpenAI transcribes with Whisper, then a chat model picks the ranges; captions come from the transcript. A sanitizer clamps and drops junk ranges |
+| Finding moments | `src/ai/providers.ts` | The sound is sent a minute at a time and comes back as a transcript with the time of every word, then a language model picks the ranges and titles. Captions come from the transcript. A sanitizer clamps and drops junk ranges |
 | Making clips | `src/ai/clips.ts` | Pure: each moment becomes its own comp holding the source video, windowed to the moment (`layer.start = -start`) and reframed to cover a 9:16 frame, plus caption text layers. Returns the new comp ids |
-| UI | `src/ai/AI.tsx` | A sheet shared by both layouts: connect-a-key screen, then pick a video, count, length, what you're after, vertical and captions, then a reviewable list of found clips |
+| UI | `src/ai/AI.tsx` | A sheet shared by both layouts: pick a video, count, length, what you're after, vertical and captions, then a reviewable list of found clips |
 
-People can use EditApp's own AI with daily credits (`worker/ai.js`), or their own key, which costs the project nothing.
+The AI runs on Cloudflare (`worker/ai.js`) and costs credits. The worker decides, not the app: it spends the credits in the database first, prices sound by its real length, and gives credits back when something fails.
 
 ## Text looks
 
@@ -123,6 +122,10 @@ Texting is a table with rules: only friends can write to each other, and only th
 The Windows app and the APK look at the latest GitHub release. On Android the APK is checked against the published size and SHA-256, has to carry the same signature, downloads on Wi-Fi and installs while the app isn't in use.
 
 ## EditApp Plus and tips
+
+The Plus effects are data, not code: a list of drawing steps that `src/plus/run.ts` carries out. That list isn't in the app or this repository. It's in the `private.plus_pack` table, and the `plus_pack()` function returns it only when the signed-in person has Plus. The app checks its fingerprint, uses it, and keeps a copy encrypted with a key the browser won't export, tied to the account and valid for a week at most. Turning the clock back, editing the app's state or copying the file to another account gives nothing.
+
+Reaching for something from Plus without having it shows why, right away (`src/plus/gate.ts`). The buttons ask first, and `edit()` in the store checks every change once more, so pasting, dropping, links, captions and typed edits can't slip one in. A project that already has Plus effects opens for everyone; they just aren't drawn, and exporting says so first. The honest limit: someone who has Plus has the effects on their device, and no app can stop a determined person from copying what's on their own device.
 
 Stripe is the only truth about who has paid. Whatever happens (a webhook, someone returning to the page, a cancel button), the worker asks Stripe how that customer's subscription stands and writes the answer down, so messages can arrive twice or out of order without harm. The app gets a one-time pass for the payment page, so people don't sign in a second time in the browser.
 

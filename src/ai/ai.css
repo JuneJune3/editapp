@@ -6,8 +6,6 @@
 .ai-field label{font-size:12px;font-weight:600;color:var(--mut)}
 .ai-row{display:flex;gap:8px;align-items:center}
 .ai-row .c-in{flex:1}
-.ai-key-note{display:flex;gap:7px;align-items:flex-start;color:var(--mut);font-size:12px;line-height:1.5}
-.ai-key-note svg{flex:none;margin-top:1px;color:var(--ac2)}
 .ai-src{list-style:none;padding:0;display:grid;gap:6px;max-height:190px;overflow:auto}
 .ai-src button{width:100%;text-align:left;padding:9px 11px;border-radius:9px;background:var(--p3);display:flex;gap:9px;align-items:center}
 .ai-src button.on{outline:2px solid var(--ac)}
@@ -46,11 +44,6 @@
 .sc-posted{color:#8fd49a}
 
 /* Choosing which AI does the work */
-.ai-choose{display:grid;gap:8px}
-.ai-choose button{text-align:left;padding:11px 12px;border-radius:11px;background:var(--p3);display:grid;gap:3px;border:1.5px solid transparent}
-.ai-choose button.on{border-color:var(--ac);background:var(--sel)}
-.ai-choose b{display:flex;align-items:center;gap:7px;font-weight:700}
-.ai-choose span{color:var(--mut);font-size:12px;line-height:1.4}
 .ai-credits{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px}
 .ai-credits svg{color:var(--ac2)}.ai-credits b{color:var(--tx)}
 
