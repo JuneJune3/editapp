@@ -32,9 +32,10 @@ android {
             }
         }
     }
-    packaging { jniLibs { useLegacyPackaging = true } }
+    // Python and FFmpeg for link downloads (50 MB) are fetched on first use instead, see ClipTools.java
+    packaging { jniLibs { useLegacyPackaging = true; excludes += ['**/libpython.zip.so', '**/libffmpeg.zip.so'] } }
     buildTypes {
-        // link downloads bundle yt-dlp's Python and FFmpeg as native code, so builds carry one CPU type each:
+        // link downloads run yt-dlp's Python and FFmpeg as native code, so builds carry one CPU type each:
         // the app people install is for 64-bit ARM phones; the test build is for the x86_64 emulator
         debug { ndk { abiFilters 'x86_64', 'arm64-v8a' } }
         release {
@@ -64,6 +65,7 @@ dependencies {
     implementation project(':capacitor-cordova-android-plugins')
     implementation "io.github.junkfood02.youtubedl-android:library:0.18.1"
     implementation "io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1"
+    implementation "io.github.junkfood02.youtubedl-android:common:0.18.1"
 }
 
 apply from: 'capacitor.build.gradle'

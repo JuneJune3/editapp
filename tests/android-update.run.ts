@@ -31,6 +31,16 @@ try {
   ok('two are planned', ((await sh('dumpsys alarm')).match(/app\.editapp\.mobile\.REMIND/g) ?? []).length >= 2); await sh('input keyevent 3'); await wait(1500); await sh(`am kill ${P}`); ok('the app is closed', !(await sh(`pidof ${P} || true`)))
   ok('and it still says when to post', await until(async () => /My reveal/.test(await sh('dumpsys notification --noredact')), 60000)); ok('only the one that’s due', !/Later/.test(await sh('dumpsys notification --noredact'))); await sh('cmd statusbar expand-notifications'); await wait(1500); await d.screenshot({ path: 'shots/remind.png' }); await sh('cmd statusbar collapse')
   p = await start()
+  // link downloads: the tools come on first use, and run
+  const clip = () => p.evaluate(`new Promise(done => { const said = [], t = Date.now(); window.Capacitor.addListener('EditAppNative', 'clipProgress', m => { if (said.at(-1)?.text !== m.text) said.push({ text: m.text }); if (m.total) said.at(-1).total = m.total }); window.Capacitor.nativePromise('EditAppNative', 'clipFetch', { url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', quality: 360 }).then(r => done({ said, r, s: (Date.now() - t) / 1000 }), e => done({ said, error: String(e.message ?? e.errorMessage ?? e), s: (Date.now() - t) / 1000 })) })`) as Promise<any>
+  const B = 'no_backup/youtubedl-android/packages', first1 = await clip(); console.log(JSON.stringify(first1)); ok('the download tools are fetched the first time', first1.said.some((m: any) => /first time/.test(m.text) && m.total > 5e7), first1.said)
+  ok('and the downloader answers', /isn’t available|sign-in check|private|couldn’t be downloaded/.test(first1.error ?? '') && !/initialize|linker|dlopen|python/i.test(first1.error), first1.error)
+  const nat = (await sh(`pm path ${P}`)).replace('package:', '').replace('/base.apk', '') + '/lib/x86_64'
+  const ff = await sh(`run-as ${P} sh -c 'LD_LIBRARY_PATH=/data/data/${P}/${B}/python/usr/lib:/data/data/${P}/${B}/ffmpeg/usr/lib ${nat}/libffmpeg.so -version' 2>&1`); ok('FFmpeg runs too', /ffmpeg version/.test(ff), ff.slice(0, 300))
+  const again = await clip(); ok('the next time nothing is fetched', !again.said.some((m: any) => m.total), again.said)
+  // a phone that had them from an older EditApp keeps them
+  await sh(`am force-stop ${P}`); await sh(`run-as ${P} rm -f shared_prefs/clip-tools.xml`); await sh(`run-as ${P} sed -i -e 's|"pythonLibVersion">0<|"pythonLibVersion">14302766<|' -e 's|"ffmpegLibVersion">0<|"ffmpegLibVersion">38595503<|' shared_prefs/youtubedl-android.xml`); console.log(await sh(`run-as ${P} cat shared_prefs/youtubedl-android.xml`))
+  p = await start(); const kept = await clip(); ok('tools from an older version are kept', !kept.said.some((m: any) => m.total) && !/initialize/.test(kept.error ?? ''), kept)
   // links into the app
   await sh(`am start -a android.intent.action.VIEW -d "editapp://join/ABC123" ${P}`); await wait(1500); if (await p.$('.m-choose')) await p.click('text=Mobile style'); ok('an invite link opens in the app', await until(async () => !!(await p.$('.c-sheet')), 15000)); await d.screenshot({ path: 'shots/link.png' })
 } catch (e) { ok('ran to the end', false, e); await d.screenshot({ path: 'shots/update-stop.png' }).catch(() => {}) }

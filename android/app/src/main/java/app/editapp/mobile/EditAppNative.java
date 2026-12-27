@@ -186,6 +186,7 @@ public class EditAppNative extends Plugin {
             try {
                 if (!clipInit) {
                     progress("Getting ready (first time only)\u2026", 0, -1);
+                    ClipTools.ready(getContext().getApplicationContext(), (done, total) -> { JSObject m = new JSObject(); m.put("text", "Getting the download tools\u2026 (first time only)"); m.put("done", done); m.put("total", total); notifyListeners("clipProgress", m); });
                     YoutubeDL.getInstance().init(getContext().getApplicationContext());
                     FFmpeg.getInstance().init(getContext().getApplicationContext());
                     clipInit = true;
@@ -208,7 +209,7 @@ public class EditAppNative extends Plugin {
                 if (path == null) throw new Exception("The video couldn\u2019t be saved.");
                 File f = new File(path);
                 call.resolve(new JSObject().put("path", path).put("name", f.getName()).put("bytes", f.length()));
-            } catch (YoutubeDL.CanceledException e) {
+            } catch (YoutubeDL.CanceledException | ClipTools.Stopped e) {
                 call.reject("cancelled");
             } catch (Exception e) {
                 call.reject(friendly(String.valueOf(e.getMessage())));
@@ -232,13 +233,14 @@ public class EditAppNative extends Plugin {
         if (s.contains("unavailable") || s.contains("does not exist")) return "That video isn\u2019t available.";
         if (s.contains("is live") || s.contains("live event")) return "That stream is still live. Try again once it has ended.";
         if (s.contains("unable to download") || s.contains("timed out") || s.contains("network")) return "The download stopped. Check your internet and try again.";
+        if (s.contains("the phone is out of space") || s.startsWith("the tools ")) return e;
         String[] lines = e.trim().split("\n");
         String last = lines[lines.length - 1].replaceFirst("^ERROR:\\s*(\\[[^\\]]+\\]\\s*)?", "");
         return "The video couldn\u2019t be downloaded. " + (last.length() > 200 ? last.substring(0, 200) : last);
     }
 
     @PluginMethod
-    public void clipCancel(PluginCall call) { YoutubeDL.getInstance().destroyProcessById(CLIP_ID); call.resolve(); }
+    public void clipCancel(PluginCall call) { ClipTools.stop = true; YoutubeDL.getInstance().destroyProcessById(CLIP_ID); call.resolve(); }
 
     /** The page has copied the file into the project: free the space. */
     @PluginMethod

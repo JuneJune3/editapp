@@ -33,7 +33,7 @@ export async function grabLink(url: string, range: [number, number] | null, qual
     try { return await d.clipFetch(url.trim(), range, quality) as string } finally { off() }
   }
   if (!isNative) throw new Error('Link downloads work in the Windows and Android apps.')
-  const p = await nat(), h = await p.addListener('clipProgress', (m: any) => on({ text: m.text, pct: m.pct, eta: m.eta >= 0 ? m.eta : undefined }))
+  const p = await nat(), h = await p.addListener('clipProgress', (m: any) => on(m.total ? { text: m.text, done: m.done, total: m.total } : { text: m.text, pct: m.pct, eta: m.eta >= 0 ? m.eta : undefined }))
   try {
     const r: { path: string; name: string } = await p.clipFetch({ url: url.trim(), from: range?.[0], to: range?.[1], quality })
     const { Capacitor } = await import('@capacitor/core'), blob = await (await fetch(Capacitor.convertFileSrc(r.path))).blob()
