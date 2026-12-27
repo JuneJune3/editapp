@@ -45,10 +45,10 @@ function b(group: string, name: string, tip: string | undefined, q: Q = {}): Bru
 const glass = (size: number, sca = 130): Q => ({ size, space: 60, sca, n: 1, sj: 70, min: 20, aj: 100, rj: 20, flip: true, oj: 30 })
 const crack: Q = { size: 260, space: 90, aj: 100, sj: 30, min: 60, flip: true }
 const splat = (size: number): Q => ({ size, space: 85, sca: 40, sj: 60, min: 40, aj: 100, flip: true })
-const smoke = (size: number): Q => ({ size, space: 18, flow: 14, sca: 20, sj: 40, min: 60, aj: 100, flip: true, oc: 'pressure', fj: 30 })
+const smoke = (size: number): Q => ({ size, space: 18, flow: 30, sca: 20, sj: 40, min: 60, aj: 100, flip: true, oc: 'pressure', fj: 30 })
 const wash = (size: number): Q => ({ size, space: 22, op: 70, flow: 28, aj: 100, sj: 25, min: 70, wet: true, flip: true, fj: 25, sc: 'pressure', tex: ['watercolor-paper', 100, 25] })
 const spark = (size: number): Q => ({ size, space: 130, sca: 180, sj: 85, min: 8, oj: 50, blend: 'lineardodge' })
-const flame: Q = { size: 150, space: 22, flow: 45, sj: 40, min: 50, flip: true, sca: 12, both: false, aj: 3, hsb: [4, 8, 12], blend: 'screen' }
+const flame: Q = { size: 150, space: 34, flow: 55, sj: 45, min: 45, flip: true, sca: 12, both: false, aj: 4, hsb: [1, 8, 10], blend: 'screen' }
 const hair = (size: number): Q => ({ size, space: 6, ac: 'dir', angle: 90, sc: 'pressure', min: 40, flow: 70 })
 const grunge: Q = { size: 250, space: 45, aj: 100, sj: 30, min: 60, sca: 30, flip: true, oj: 40 }
 const SET: Record<string, Q[]> = {
@@ -59,7 +59,7 @@ const SET: Record<string, Q[]> = {
   ],
   Cracks: [{ ...crack, ac: 'dir', angle: 90, aj: 6, space: 70 }, { ...crack, aj: 8 }, crack, { ...crack, aj: 8 }, { size: 340, space: 120, aj: 100, sj: 40, min: 50 }, { ...crack, space: 75 }],
   Splatter: [splat(150), splat(160), splat(130), { size: 180, space: 40, aj: 100, sj: 30, min: 70 }, { size: 180, space: 90, sj: 40, min: 50, aj: 8 }, splat(110)],
-  Smoke: [smoke(160), { ...smoke(180), flow: 22 }, smoke(150), { ...smoke(150), space: 45, flow: 25 }, { ...smoke(200), flow: 18 }, { ...smoke(260), flow: 16 }],
+  Smoke: [smoke(160), { ...smoke(180), flow: 42 }, smoke(150), { ...smoke(150), space: 45, flow: 48 }, { ...smoke(200), flow: 36 }, { ...smoke(260), flow: 30 }],
   Watercolor: [wash(120), wash(140), wash(120), wash(160), wash(130)],
   Pixels: [{ size: 16, space: 100 }, { size: 80, space: 40, aj: 0, sca: 15 }, { size: 110, space: 55, sca: 35, sj: 40, min: 40 }],
   'Dry media': [

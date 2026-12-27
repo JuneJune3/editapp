@@ -3,15 +3,17 @@ import { Stroke } from '../brush'
 import { Surface } from '../surface'
 import { tipOf } from '../paintops'
 import { patternPixels } from '../patterns'
-import { gpu } from '../engine'
+import { gpu, picture } from '../engine'
 import { mkDoc, mkLayer } from '../doc'
 import { scaleFx } from '../ops'
 import { STYLES } from '../presets/styles'
 import { mine, saveOwn } from '../io/keep'
 import { polyPath, rasterPath, rectPath } from '../path'
-import { act } from '../store'
+import { act, open } from '../store'
+import { filterJob, keep, run } from '../proc'
+import { defaults, type FilterDef } from '../filters/kit'
 import { useState } from 'react'
-import { LazyPic, Sel } from './kit'
+import { LazyPic, Sel, useSteady } from './kit'
 
 /** Small pictures for the lists: strokes, patterns, styles. */
 const url = async (px: Uint8ClampedArray, w: number, h: number) => { const c = new OffscreenCanvas(w, h); c.getContext('2d')!.putImageData(new ImageData(px as any, w, h), 0, 0); const b = await c.convertToBlob({ type: 'image/webp', quality: .8 }); return URL.createObjectURL(b) }
@@ -21,6 +23,12 @@ export async function strokePic(b: Brush, w = 150, h = 40, c: [number, number, n
 }
 export async function tipPic(b: Brush, n = 44) { const s = new Stroke({ w: n, h: n, base: new Surface(4), x: 0, y: 0, brush: { ...b, size: Math.min(n - 4, Math.max(4, b.size)), op: 100, flow: 100, blend: 'normal', shape: { ...b.shape, on: false }, scatter: { ...b.scatter, on: false }, xfer: { ...b.xfer, on: false }, color: { ...b.color, on: false }, tex: { ...b.tex, on: false }, dual: { ...b.dual, on: false }, noise: false, wet: false }, fg: [.9, .91, .93], bg: [0, 0, 0], mode: { k: 'paint' }, tip: tipOf, pat: () => null, seed: 1 }); s.move(n / 2, n / 2, 1); s.end(); return url(s.out.read(0, 0, n, n), n, n) }
 export async function patPic(id: string, n = 56) { const p = patternPixels(id); if (!p) return ''; const o = new Uint8ClampedArray(n * n * 4), k = Math.max(1, Math.min(p.w, p.h) / 110); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = ((Math.floor(y * k) % p.h) * p.w + Math.floor(x * k) % p.w) * 4, j = (y * n + x) * 4; for (let c = 0; c < 4; c++) o[j + c] = p.px[i + c] } return url(o, n, n) }
+let small: { k: string; s: Surface } | null = null
+const PN = 132, thumbFor = () => { const o = open()!, k = o.id + o.at; if (small?.k !== k) { const im = picture(o.hist[o.at]?.doc ?? o.doc, 300), c = new OffscreenCanvas(PN, PN), x = c.getContext('2d', { willReadFrequently: true })!, z = PN / Math.min(im.width, im.height); x.imageSmoothingQuality = 'high'; x.drawImage(im, (PN - im.width * z) / 2, (PN - im.height * z) / 2, im.width * z, im.height * z); small = { k, s: Surface.from(new Uint8Array(x.getImageData(0, 0, PN, PN).data.buffer), PN, PN) } } return small!.s }
+/** What a filter does to the open picture, small. Distances shrink with the picture so the look is the same. */
+export async function filterPic(f: FilterDef) { const p = defaults(f.params), l = mkLayer({ name: '', id: 'fp', pix: thumbFor() }), d = mkDoc('', PN, PN, [l]); for (const q of f.params) if (q.t === 'num' && q.unit === 'px') p[q.k] = Math.max(q.min, q.d * .32); const r = run(d, l, filterJob(f, p)); return r ? url(new Uint8ClampedArray(keep(l, r).pix!.read(0, 0, PN, PN)), PN, PN) : '' }
+/** Filters as small pictures of your own photo. */
+export const FilterGrid = ({ list, on, cur }: { list: FilterDef[]; on: (f: FilterDef) => void; cur?: string }) => { const k = useSteady()?.id; return <div className="pfgrid">{list.map(f => <button key={f.id} aria-pressed={f.id === cur} onClick={() => on(f)}><LazyPic k={`ff-${k}-${f.id}`} make={() => filterPic(f)} /><span>{f.name.replace('/', '/\u200b')}</span></button>)}</div> }
 let base: Surface | null = null
 /** A style on a rounded star-like badge, drawn by the real thing. */
 export async function stylePic(fx: Styles, n = 72) {

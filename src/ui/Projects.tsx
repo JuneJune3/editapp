@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Cloud as CloudI, CloudCheck, Film, Users } from 'lucide-react'
+import { Cloud as CloudI, CloudCheck, Film, Image as ImageIcon, Users } from 'lucide-react'
 import { useNet } from '../cloud/net'
 import type { Project } from '../core/types'
 import { dropFar, everything, farDoc, onProjects, openFar, syncing, type Shown } from '../cloud/sync'
@@ -36,4 +36,4 @@ export function Where({ i }: { i: Shown }) {
   if (!who || !syncing()) return null
   return i.where === 'account' ? <span className="pj-w far" title="In your account. Opens here with one tap; add the clips again."><CloudI size={13} />{i.device || 'Other device'}</span> : i.where === 'both' ? <span className="pj-w" title="On this device and in your account"><CloudCheck size={13} /></span> : null
 }
-export const Thumb = ({ i, size = 26 }: { i: Shown; size?: number }) => i.thumb ? <img src={i.thumb} alt="" loading="lazy" /> : <Film size={size} />
+export const Thumb = ({ i, size = 26 }: { i: Shown; size?: number }) => i.thumb ? <img src={i.thumb} alt="" loading="lazy" /> : i.photo ? <ImageIcon size={size} /> : <Film size={size} />

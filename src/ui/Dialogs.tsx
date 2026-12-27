@@ -27,7 +27,7 @@ import { useNet } from '../cloud/net'
 import { openChallenge } from '../community/Challenge'
 import { openLook } from '../ideas/Look'
 import { exportStill, type StillKind } from './photo'
-import { newPhoto, startPhoto } from '../photo/start'
+import { startPhoto } from '../photo/start'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', 'Portrait photo', 3, 4], ['2:3', 'Pinterest', 2, 3], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['3:2', 'Photo', 3, 2], ['21:9', 'Cinema', 21, 9]]
 /** The shape of the first video or photo in a project, for a "match the clip" format. */
@@ -54,7 +54,7 @@ export function Home() {
   const go = () => { const { name, ...c } = v; void setData('lastcomp', v); const p = mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }); openNew(p) }
   return <main className="home">
     <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
-      <div className="ctas"><button className="clipcta" disabled={!on} onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={() => void startPhoto()}><ImageIcon size={18} />Edit a photo</button><button className="photocta" disabled={!on} onClick={openChallenge}><Trophy size={18} />Challenges</button></div>
+      <div className="ctas"><button className="clipcta" disabled={!on} onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={startPhoto}><ImageIcon size={18} />Edit a photo</button><button className="photocta" disabled={!on} onClick={openChallenge}><Trophy size={18} />Challenges</button></div>
       <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a file</button><button onClick={() => { void openSample().then(usedFonts) }}><Sparkles size={16} />Explore the example</button><button onClick={openLook}><GraduationCap size={16} />Learn from an edit</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
       {lib.length < 4 && <TemplateRow />}
       <SharedHome />
@@ -64,8 +64,8 @@ export function Home() {
       {tab === 'clips' && <div className="hm-page"><ClipsView onFind={startClipping} /></div>}
       {tab !== 'clips' && !lib.length && <p className="c-note">Your projects show up here and save by themselves.</p>}
       {tab !== 'clips' && lib.length > 0 && <div className="recent"><ul className="pj">{(all ? lib : lib.slice(0, 7)).map(i => <li key={i.id}>{name?.id === i.id ? <form className="pj-n" onSubmit={e => { e.preventDefault(); const n = name.v.trim().slice(0, 80); setName(null); if (n) void renameShown(i, n) }}><input autoFocus value={name.v} aria-label="Project name" onFocus={e => e.target.select()} onChange={e => setName({ id: i.id, v: e.target.value })} onBlur={() => setName(null)} onKeyDown={e => { if (e.key === 'Escape') setName(null) }} /></form>
-        : <><button className="o" onClick={() => void openShown(i)}><i><Thumb i={i} size={20} /></i><div><b>{i.name}</b><span>{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></div><Where i={i} /></button>
-          <button className="m" aria-label={`Options for ${i.name}`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => setName({ id: i.id, v: i.name }) }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, { label: 'Same style, new clips', run: () => void styleFrom(i) }, i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => setGone(i) }], r.right - 190, r.bottom + 2, 190) }}><Ellipsis size={17} /></button></>}</li>)}</ul>
+        : <><button className="o" onClick={() => void openShown(i)}><i><Thumb i={i} size={20} /></i><div><b>{i.name}</b><span>{i.photo && 'Photo · '}{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></div><Where i={i} /></button>
+          <button className="m" aria-label={`Options for ${i.name}`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => setName({ id: i.id, v: i.name }) }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, !i.photo && { label: 'Same style, new clips', run: () => void styleFrom(i) }, !i.photo && i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => setGone(i) }], r.right - 190, r.bottom + 2, 190) }}><Ellipsis size={17} /></button></>}</li>)}</ul>
         {lib.length > 7 && <button className="more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lib.length}`}</button>}</div>}
       {tab !== 'clips' && recent.length > 0 && <div className="recent"><h2>Project files</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
     </div>

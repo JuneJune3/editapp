@@ -28,6 +28,12 @@ export function layout(t: TextData): Layout {
   const segsOf = (a: number, b: number) => { const o: Seg[] = []; let j = a; while (j < b) { const s = st(j), lo = (k: number) => s.caps === 'small' && txt[k] !== txt[k].toUpperCase(), up = lo(j); let e = j + 1; while (e < b && st(e) === s && lo(e) === up) e++; const str = txt.slice(j, e); o.push({ s: str, at: j, n: e - j, x: 0, w: width(str, s, up), st: s, up }); j = e } return o }
   const wOf = (a: number, b: number) => segsOf(a, b).reduce((p, s) => p + s.w, 0)
   const push = (a: number, b: number, end: number, soft: boolean) => { const segs = segsOf(a, b), ss = segs.length ? segs.map(s => s.st) : [st(Math.max(0, a < txt.length ? a : a - 1))]; let x = 0; for (const s of segs) { s.x = x; x += s.w } const vis = segsOf(a, a + txt.slice(a, b).trimEnd().length).reduce((p, s) => p + s.w, 0), big = ss.reduce((p, s) => s.size * s.sy > p.size * p.sy ? s : p); lines.push({ at: a, end, x: 0, y: 0, w: vis, asc: big.size * big.sy / 100 * .8, desc: big.size * big.sy / 100 * .24, segs, gap: Math.max(...ss.map(s => s.lead || s.size * 1.2)) }); (lines[lines.length - 1] as any).soft = soft }
+  if (t.vertical) {
+    // letters stacked in columns, the first column on the right
+    const cols: Line[][] = [[]]; let gap = 0; for (;;) { let nl = txt.indexOf('\n', i); if (nl < 0) nl = txt.length; let y = 0; if (i === nl) { push(i, i, i, false); cols[cols.length - 1].push(lines[lines.length - 1]) } for (let k = i; k < nl;) { const n = String.fromCodePoint(txt.codePointAt(k)!).length; push(k, k + n, k + n, k + n < nl); const l = lines[lines.length - 1], h = (l.asc + l.desc) * .98 + st(k).track / 1000 * st(k).size; if (t.box && y > 0 && y + h > t.box.h) { cols.push([]); y = 0 } l.y = y + l.asc; y += h; cols[cols.length - 1].push(l); gap = Math.max(gap, l.gap); k += n } if (nl >= txt.length) break; i = nl + 1; cols.push([]) }
+    const top = t.box ? t.y : t.y - (lines[0]?.asc ?? 0); let X = t.box ? t.x + t.box.w - gap / 2 : t.x + 0; for (const c of cols) { const H = c.length ? c[c.length - 1].y + c[c.length - 1].desc : 0, off = t.align === 'center' ? ((t.box?.h ?? 0) - H) / 2 : t.align === 'right' ? (t.box?.h ?? 0) - H : 0; for (const l of c) { l.x = X - l.w / 2; l.y += top + off } X -= gap || 40 }
+    return { lines, box: boxOf(t, lines) }
+  }
   for (;;) {
     let nl = txt.indexOf('\n', i); if (nl < 0) nl = txt.length
     if (!t.box) push(i, nl, nl, false)
@@ -39,15 +45,18 @@ export function layout(t: TextData): Layout {
   let y = t.box ? t.y + lines[0].asc : t.y
   lines.forEach((l, n) => { if (n) y += l.gap; l.y = y; const W = t.box?.w; l.x = t.box ? t.x + (t.align === 'center' ? (W! - l.w) / 2 : t.align === 'right' ? W! - l.w : 0) : t.x - (t.align === 'center' ? l.w / 2 : t.align === 'right' ? l.w : 0)
     if (t.align === 'justify' && W && (l as any).soft && l.w < W) { const words = l.segs.reduce((p, s) => p + (s.s.trimEnd().match(/ /g)?.length ?? 0), 0); if (words) { const add = (W - l.w) / words; const o: Seg[] = []; let x = 0; for (const s of l.segs) { let at = s.at; for (const part of s.s.split(/(?<= )/)) { const w = width(part, s.st, s.up); o.push({ ...s, s: part, at, n: part.length, x, w: w + (part.endsWith(' ') ? add : 0) }); x += w + (part.endsWith(' ') ? add : 0); at += part.length } } l.segs = o; l.w = W } } })
+  return { lines, box: boxOf(t, lines) }
+}
+function boxOf(t: TextData, lines: Line[]): Rect {
   let b: Rect = [1e9, 1e9, -1e9, -1e9]; for (const l of lines) { const m = Math.max(4, (l.asc + l.desc) * .35); b = [Math.min(b[0], l.x - m), Math.min(b[1], l.y - l.asc - m), Math.max(b[2], l.x + l.w + m), Math.max(b[3], l.y + l.desc + m)] }
   if (t.box) b = [Math.min(b[0], t.x), Math.min(b[1], t.y), Math.max(b[2], t.x + t.box.w), Math.max(b[3], t.y + t.box.h)]
-  return { lines, box: b }
+  return b
 }
 export const mat = (m: TextData['m']): M3 => [m[0], m[2], m[4], m[1], m[3], m[5], 0, 0, 1]
 /** Where the caret sits before character i: x, baseline, height above and below. */
 export function caret(t: TextData, L: Layout, i: number): { x: number; y: number; a: number; d: number; line: number } { let n = L.lines.findIndex((l, k) => i >= l.at && (i < l.end || k === L.lines.length - 1 || (i === l.end && !(l as any).soft))); if (n < 0) n = L.lines.length - 1; const l = L.lines[n]; let x = l.x; for (const s of l.segs) { if (i >= s.at + s.n) x = l.x + s.x + s.w; else if (i > s.at) { x = l.x + s.x + width(s.s.slice(0, i - s.at), s.st, s.up); break } else { x = l.x + s.x; break } } const s = styleAt(t, Math.max(0, i - 1)); return { x, y: l.y - s.base, a: s.size * s.sy / 100 * .8, d: s.size * s.sy / 100 * .22, line: n } }
 /** Which character a point (before turning) is closest to. */
-export function hit(t: TextData, L: Layout, x: number, y: number): number { let l = L.lines[0]; for (const q of L.lines) if (y > q.y - q.asc - (q.gap - q.asc - q.desc) / 2) l = q; const end = (l as any).soft ? l.end - 1 : l.end; let best = l.at, bd = 1e9; for (let i = l.at; i <= end; i++) { const c = caret(t, L, i), d = Math.abs(c.x - x); if (d < bd) { bd = d; best = i } } return best }
+export function hit(t: TextData, L: Layout, x: number, y: number): number { if (t.vertical) { let b = L.lines[0], bd = 1e9; for (const q of L.lines) { const d = Math.abs(x - q.x - q.w / 2) * 2 + Math.abs(y - q.y + q.asc / 2); if (d < bd) { bd = d; b = q } } return y > b.y - b.asc / 2 && b.segs.length ? b.end : b.at } let l = L.lines[0]; for (const q of L.lines) if (y > q.y - q.asc - (q.gap - q.asc - q.desc) / 2) l = q; const end = (l as any).soft ? l.end - 1 : l.end; let best = l.at, bd = 1e9; for (let i = l.at; i <= end; i++) { const c = caret(t, L, i), d = Math.abs(c.x - x); if (d < bd) { bd = d; best = i } } return best }
 /** Draw the text. Returns plain pixels and where they go in the document (before a warp, which the caller adds). */
 export function rasterText(t: TextData, limit?: Rect): { px: Uint8ClampedArray; x: number; y: number; w: number; h: number; L: Layout } | null {
   const L = layout(t); if (!t.text) return null; const M = mat(t.warp ? [1, 0, 0, 1, 0, 0] : t.m), q = quadBox([[L.box[0], L.box[1]], [L.box[2], L.box[1]], [L.box[2], L.box[3]], [L.box[0], L.box[3]]].flatMap(p => mapM(M, p[0], p[1])))

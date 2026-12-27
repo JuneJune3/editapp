@@ -17,7 +17,7 @@ const ICON = { audio: Music2, image: ImageIcon, video: Film }
 
 /** No edit is open yet: pick one of yours. */
 function Pick({ none }: { none: boolean }) {
-  const all = useProjects(), [busy, setBusy] = useState(false), list = all?.filter(i => i.where !== 'account')
+  const all = useProjects(), [busy, setBusy] = useState(false), list = all?.filter(i => i.where !== 'account' && !i.photo)
   return <Shell title="Make a template" back="feed" foot={<button className="c-b" onClick={() => { leave(); toast('Make your edit first. Then choose “Make a template” in its menu.') }}><Plus size={15} />Start a new edit</button>}>
     <p className="c-lead">{none ? 'This edit has no clips or photos yet, and those become the spots people fill. Pick another one:' : list && !list.length ? 'Any edit can be a template. You don’t have one on this device yet, so make one first.' : 'Which edit do you want to turn into one?'}</p>
     {list && list.length > 0 && <div className="mk-pick">{list.slice(0, 24).map(i => <button key={i.id} disabled={busy} onClick={async () => { setBusy(true); try { if (await confirmLeave()) await openShown(i) } catch (e) { fail(e) } finally { setBusy(false) } }}><span style={{ aspectRatio: '1' }}><Thumb i={i} /></span><b>{i.name}</b></button>)}</div>}
