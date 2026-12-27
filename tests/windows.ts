@@ -9,7 +9,7 @@ export interface App { page: Page; proc: ChildProcess; gone: Promise<number | nu
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
 export async function launch(dir: string, args: string[] = []): Promise<App> {
   mkdirSync(dir, { recursive: true }); const at = ++port
-  const proc = spawn(EXE, [`--user-data-dir=${dir}`, ...args], { stdio: 'inherit', env: { ...process.env, EDITAPP_TEST: '1', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${at} --use-angle=swiftshader --enable-unsafe-swiftshader --use-fake-device-for-media-stream` } })
+  const proc = spawn(EXE, [`--user-data-dir=${dir}`, ...args], { stdio: 'inherit', env: { ...process.env, EDITAPP_TEST: '1', EDITAPP_ARGS: `--remote-debugging-port=${at} --use-angle=swiftshader --enable-unsafe-swiftshader --use-fake-device-for-media-stream` } })
   const gone = new Promise<number | null>(r => proc.on('exit', r)); let err: unknown
   for (let i = 0; i < 80; i++) {
     try {

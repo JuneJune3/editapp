@@ -28,7 +28,7 @@ try {
   await wait(3000); ok('the old download is cleaned up', !(await sh(`run-as ${P} ls files/update`)).includes('EditApp.apk')); p = await start(); ok('the updated app opens and keeps its settings', !!(await p.waitForSelector('.m-choose, .m-home', { timeout: 60000 }))); ok('and knows it’s up to date', (await ask(p, 'updateCheck', '{ now: true }')).state === 'ok'); console.log('downloads', gets)
   // reminders with the app closed
   await sh(`pm grant ${P} android.permission.POST_NOTIFICATIONS`); ok('the phone may show reminders', (await ask(p, 'remindState')).on === true); await ask(p, 'remind', `{ list: [{ id: 'kabc1', title: 'My reveal', at: Date.now() + 12000 }, { id: 'kabc2', title: 'Later', at: Date.now() + 864e5 }] }`)
-  ok('two are planned', ((await sh('dumpsys alarm')).match(/app\.editapp\.mobile\.REMIND/g) ?? []).length >= 2); await sh('input keyevent 3'); await wait(1500); await sh(`am kill ${P}`); ok('the app is closed', !(await sh(`pidof ${P} || true`)))
+  ok('two are planned', ((await sh('dumpsys alarm')).match(/app\.editapp\.mobile\.REMIND/g) ?? []).length >= 2); await sh('input keyevent 3'); await wait(1500); ok('the app is closed', await until(async () => { await sh(`am kill ${P}`); return !(await sh(`pidof ${P} || true`)) }, 20000))
   ok('and it still says when to post', await until(async () => /My reveal/.test(await sh('dumpsys notification --noredact')), 60000)); ok('only the one that’s due', !/Later/.test(await sh('dumpsys notification --noredact'))); await sh('cmd statusbar expand-notifications'); await wait(1500); await d.screenshot({ path: 'shots/remind.png' }); await sh('cmd statusbar collapse')
   p = await start()
   // link downloads: the tools come on first use, and run

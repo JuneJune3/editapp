@@ -204,7 +204,7 @@ fn start_page() {
     unsafe {
         scheme.set_treat_as_secure(true); scheme.set_has_authority_component(true); o.set_scheme_registrations(vec![Some(scheme.into())]);
         // an export goes on at full speed while the window is covered; sound may start by itself, as in any editor
-        o.set_additional_browser_arguments("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required --ignore-gpu-blocklist".into());
+        let more = if app().test { std::env::var("EDITAPP_ARGS").unwrap_or_default() } else { String::new() }; o.set_additional_browser_arguments(format!("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required --ignore-gpu-blocklist {more}"));
         let h = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(|r, env| { step(&format!("engine {r:?}")); r?; let Some(env) = env else { return Ok(()) }; ui(|u| u.env = Some(env.clone())); env.CreateCoreWebView2Controller(hwnd(), &CreateCoreWebView2ControllerCompletedHandler::create(Box::new(|r, c| { step(&format!("view {r:?}")); if r.is_err() { broken() } r?; let Some(c) = c else { return Ok(()) }; let e = set_up(&c); step(&format!("set up {e:?}")); if e.is_err() { broken() } e }))) }));
         let o: ICoreWebView2EnvironmentOptions = o.into(); if CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), &HSTRING::from(app().data.join("web").as_os_str()), &o, &h).is_err() { broken() }
     }
