@@ -1,3 +1,4 @@
+import { change, useSettings } from '../account/settings'
 import { SpotsLeft } from '../templates/Templates'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Grid3x3, Maximize, Pause, Play, Repeat, SkipBack, SkipForward, StepBack, StepForward, TriangleAlert, Camera, Wind } from 'lucide-react'
@@ -49,7 +50,7 @@ export function posDelta(c: Comp, l: Layer, t: number, dx: number, dy: number): 
 
 export function Viewer() {
   const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null)
-  const c = useS(s => s.project.comps[s.comp]), sel = useS(s => s.sel), tool = useS(s => s.tool), maskId = useS(s => s.mask), quality = useS(s => s.quality), guides = useS(s => s.guides), missing = useS(s => s.missing), playing = useS(s => s.playing), loop = useS(s => s.loop), blur = useS(s => s.blur), shapeKind = useS(s => s.shape), assets = useS(s => s.project.assets)
+  const c = useS(s => s.project.comps[s.comp]), sel = useS(s => s.sel), tool = useS(s => s.tool), maskId = useS(s => s.mask), quality = useS(s => s.quality), ease = useSettings(s => s.ease), guides = useS(s => s.guides), missing = useS(s => s.missing), playing = useS(s => s.playing), loop = useS(s => s.loop), blur = useS(s => s.blur), shapeKind = useS(s => s.shape), assets = useS(s => s.project.assets)
   const t = useTime(); usePreviewTick()
   const shared = useRoom(s => !!s.id)
   const [size, setSize] = useState({ w: 800, h: 500 }), [zoom, setZoom] = useState<number | null>(null), [pan, setPan] = useState([0, 0]), [pen, setPen] = useState<MaskPoint[]>([]), [ghost, setGhost] = useState<number[] | null>(null), [snapL, setSnapL] = useState<{ x?: number; y?: number }>({})
@@ -165,7 +166,7 @@ export function Viewer() {
     </div>
     <div className="vbar">
       <Pick v={zoom === null ? 0 : -1} label="Zoom" on={v => { if (v === 0) { setZoom(null); setPan([0, 0]) } else if (v > 0) { setZoom(v); setPan([0, 0]) } }} opts={[[0, `Fit (${Math.round(fitZ * 100)}%)`], ...(zoom !== null ? [[-1, `${Math.round(z * 100)}%`] as [number, string]] : []), [0.25, '25%'], [0.5, '50%'], [1, '100%'], [2, '200%']]} />
-      <Pick v={quality} label="Preview quality" on={v => set({ quality: v })} opts={[[1, 'Full'], [0.5, 'Half'], [0.33, 'Third'], [0.25, 'Quarter']]} />
+      <Pick v={ease ? 0 : quality} label="Preview quality" on={v => { change({ ease: !v }); preview.fresh(); set({ quality: v || .5 }) }} opts={[[0, 'Auto'], [1, 'Full'], [0.5, 'Half'], [0.33, 'Third'], [0.25, 'Quarter']]} />
       <Btn title="Show motion blur in the preview" on={blur} onClick={() => set({ blur: !blur })}><Wind size={14} /></Btn>
       <Btn title="Grid and safe area" on={guides} onClick={() => set({ guides: !guides })}><Grid3x3 size={14} /></Btn>
       <Btn title="Save this frame as a picture" onClick={save}><Camera size={14} /></Btn>
@@ -175,7 +176,7 @@ export function Viewer() {
       <Btn title="Forward one frame (Page Down)" onClick={() => step(1)}><StepForward size={14} /></Btn><Btn title="Go to end (End)" onClick={() => seek(c.dur)}><SkipForward size={14} /></Btn>
       <Btn title="Loop" on={loop} onClick={() => set({ loop: !loop })}><Repeat size={14} /></Btn>
       <span className="sp" />
-      <span className="tcode">{tc(t, c.fps)}<i>/ {tc(c.dur, c.fps)}</i></span>{playing && preview.fps > 0 && <span className={cx('fps', preview.fps < c.fps * .8 && 'low')} title="Preview speed. It plays smoothly once the frames are cached, and exports are always full speed.">{preview.fps} fps</span>}
+      <span className="tcode">{tc(t, c.fps)}<i>/ {tc(c.dur, c.fps)}</i></span>{playing && preview.fps > 0 && <span className={cx('fps', preview.fps < c.fps * .8 && 'low')} title="Preview speed. It plays smoothly once the frames are cached, and exports are always full quality.">{preview.fps} fps</span>}{playing && ease && preview.eased < 1 && <span className="fps" title="This part is heavy for this device, so it plays a little softer to stay smooth. It’s sharp again when you pause, and exports are always full quality.">softer</span>}
       <Btn title="Fit in view" onClick={() => { setZoom(null); setPan([0, 0]) }}><Maximize size={14} /></Btn>
     </div>
   </div>

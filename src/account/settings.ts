@@ -7,6 +7,8 @@ export interface Settings {
   sync: boolean
   /** add the short "Made with EditApp" ending to exports */
   ending: boolean
+  /** draw the preview smaller while it plays, if this device can't keep up */
+  ease: boolean
   /** short sounds for messages and calls */
   sounds: boolean
   /** microphone for calls; empty means the usual one */
@@ -18,7 +20,7 @@ export interface Settings {
   /** the app's color, for people who support EditApp; empty is the usual orange */
   accent: string
 }
-export const DEFAULTS: Settings = { sync: true, ending: false, sounds: true, mic: '', res: 1080, updates: true, accent: '' }
+export const DEFAULTS: Settings = { sync: true, ending: false, ease: true, sounds: true, mic: '', res: 1080, updates: true, accent: '' }
 export const useSettings = create<Settings & { ready: boolean }>(() => ({ ...DEFAULTS, ready: false }))
 export const setting = <K extends keyof Settings>(k: K) => useSettings.getState()[k]
 export async function loadSettings() { useSettings.setState({ ...DEFAULTS, ...(await getData<Partial<Settings>>('settings', {})), ready: true }) }
