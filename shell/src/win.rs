@@ -205,7 +205,7 @@ fn start_page() {
         scheme.set_treat_as_secure(true); scheme.set_has_authority_component(true); o.set_scheme_registrations(vec![Some(scheme.into())]);
         // an export goes on at full speed while the window is covered; sound may start by itself, as in any editor
         o.set_additional_browser_arguments("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --autoplay-policy=no-user-gesture-required --ignore-gpu-blocklist".into());
-        let h = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(|r, env| { r?; let Some(env) = env else { return Ok(()) }; ui(|u| u.env = Some(env.clone())); env.CreateCoreWebView2Controller(hwnd(), &CreateCoreWebView2ControllerCompletedHandler::create(Box::new(|r, c| { if r.is_err() { broken() } r?; let Some(c) = c else { return Ok(()) }; let e = set_up(&c); if e.is_err() { broken() } e }))) }));
+        let h = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(|r, env| { step(&format!("engine {r:?}")); r?; let Some(env) = env else { return Ok(()) }; ui(|u| u.env = Some(env.clone())); env.CreateCoreWebView2Controller(hwnd(), &CreateCoreWebView2ControllerCompletedHandler::create(Box::new(|r, c| { step(&format!("view {r:?}")); if r.is_err() { broken() } r?; let Some(c) = c else { return Ok(()) }; let e = set_up(&c); step(&format!("set up {e:?}")); if e.is_err() { broken() } e }))) }));
         let o: ICoreWebView2EnvironmentOptions = o.into(); if CreateCoreWebView2EnvironmentWithOptions(PCWSTR::null(), &HSTRING::from(app().data.join("web").as_os_str()), &o, &h).is_err() { broken() }
     }
 }
@@ -239,7 +239,7 @@ unsafe fn set_up(c: &ICoreWebView2Controller) -> windows::core::Result<()> {
         let Some(a) = a else { return Ok(()) }; a.SetHandled(true)?; let u = string(|p| a.Uri(p)); let ours = |b: &str| u.strip_prefix(b).is_some_and(|r| r.is_empty() || r.starts_with('/')); if u.is_ascii() && (ours("https://editapp.pages.dev") || ours(REPO)) { later(move || shell_open(&u)) } Ok(())
     })), &mut t)?;
     w.add_NavigationStarting(&NavigationStartingEventHandler::create(Box::new(|_, a| { if let Some(a) = a { if !string(|p| a.Uri(p)).starts_with(HOME) { a.SetCancel(true)? } } Ok(()) })), &mut t)?;
-    w.add_NavigationCompleted(&NavigationCompletedEventHandler::create(Box::new(|_, _| { show(); Ok(()) })), &mut t)?;
+    w.add_NavigationCompleted(&NavigationCompletedEventHandler::create(Box::new(|_, a| { let mut ok = BOOL(0); if let Some(a) = a { a.IsSuccess(&mut ok)? } step(&format!("page {}", ok.as_bool())); show(); Ok(()) })), &mut t)?;
     w.add_ContainsFullScreenElementChanged(&ContainsFullScreenElementChangedEventHandler::create(Box::new(|w, _| { if let Some(w) = w { let mut b = BOOL(0); w.ContainsFullScreenElement(&mut b)?; full(b.as_bool()) } Ok(()) })), &mut t)?;
     w.add_ProcessFailed(&ProcessFailedEventHandler::create(Box::new(|w, a| {
         let (Some(w), Some(a)) = (w, a) else { return Ok(()) }; let mut k = COREWEBVIEW2_PROCESS_FAILED_KIND::default(); a.ProcessFailedKind(&mut k)?;
@@ -249,6 +249,8 @@ unsafe fn set_up(c: &ICoreWebView2Controller) -> windows::core::Result<()> {
     let js = HSTRING::from(include_str!("bridge.js").replace("%VERSION%", VERSION)); let (c, page) = (c.clone(), w.clone());
     w.AddScriptToExecuteOnDocumentCreated(&js, &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |r, _| { r?; ui(|u| { u.ctl = Some(c.clone()); u.web = Some(page.clone()) }); c.SetIsVisible(true)?; fit(); page.Navigate(w!("app://editapp/index.html"))?; SetTimer(Some(hwnd()), 1, 4000, None); let _ = SetFocus(Some(hwnd())); Ok(()) })))
 }
+/** Steps of the start, for the automated test's log. */
+fn step(s: &str) { if app().test { eprintln!("[app] {s}") } }
 fn broken() { say("EditApp couldn’t start Microsoft Edge WebView2, the part of Windows it uses to show its window. Restart the computer and try again. If that doesn’t help, install WebView2 again from Microsoft’s website."); std::process::exit(1) }
 fn say(s: &str) { if std::env::var_os("EDITAPP_TEST").is_some() { eprintln!("{s}"); return } unsafe { MessageBoxW(None, &HSTRING::from(s), w!("EditApp"), MB_OK | MB_ICONINFORMATION); } }
 

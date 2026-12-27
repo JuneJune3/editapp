@@ -20,6 +20,7 @@ export async function launch(dir: string, args: string[] = []): Promise<App> {
       return { page, proc, gone, kill, close }
     } catch (e) { err = e; if (proc.exitCode !== null) throw new Error(`the app closed by itself (${proc.exitCode})`); await wait(500) }
   }
+  console.log(execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | ? { $_.Name -match 'webview2|EditApp' } | % { $_.CommandLine.Substring(0, [math]::Min(900, $_.CommandLine.Length)) }"]).toString())
   proc.kill(); throw err
 }
 /** A second start with a link or a file, the way Windows does it. */
