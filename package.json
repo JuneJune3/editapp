@@ -7,66 +7,19 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "main": "electron/main.cjs",
   "homepage": "https://github.com/JuneJune3/editapp",
   "repository": "github:JuneJune3/editapp",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p . && vite build",
-    "start": "npm run build && electron .",
+    "start": "npm run build && node scripts/windows.mjs --run",
     "test": "vitest run",
     "test:engine": "tsx tests/engine.run.ts",
     "test:ui": "tsx tests/ui.run.ts",
-    "dist": "npm run build && electron-builder --win --publish never",
+    "dist": "npm run build && node scripts/windows.mjs",
     "build:web": "vite build --mode web",
     "build:android": "npm run build && cap sync android",
     "test:mobile": "tsx tests/mobile.run.ts"
-  },
-  "build": {
-    "appId": "app.editapp.desktop",
-    "productName": "EditApp",
-    "files": [
-      "NOTICE.md",
-      "LICENSE",
-      "dist/**",
-      "electron/**",
-      "package.json"
-    ],
-    "directories": {
-      "output": "release",
-      "buildResources": "build"
-    },
-    "electronLanguages": [
-      "en-US"
-    ],
-    "asar": true,
-    "compression": "maximum",
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.png"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "artifactName": "EditApp-Setup.exe",
-      "uninstallDisplayName": "EditApp"
-    },
-    "fileAssociations": [
-      {
-        "ext": "editapp",
-        "name": "EditApp project",
-        "role": "Editor"
-      }
-    ]
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.1",
@@ -99,8 +52,6 @@
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.4.0",
-    "electron": "^45.8.2",
-    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "immer": "^11.2.26",
     "lucide-react": "^1.95.0",

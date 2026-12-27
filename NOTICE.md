@@ -2,7 +2,9 @@
 
 | Part | License |
 | --- | --- |
-| [Electron](https://www.electronjs.org) and Chromium | MIT, BSD and others (full list in `LICENSES.chromium.html` in the install folder) |
+| [webview2-rs](https://github.com/wravery/webview2-rs) and [windows-rs](https://github.com/microsoft/windows-rs), in the Windows app | MIT |
+| [serde_json](https://github.com/serde-rs/json) and [RustCrypto](https://github.com/RustCrypto/hashes) SHA-2, in the Windows app | MIT |
+| [WebView2](https://developer.microsoft.com/microsoft-edge/webview2) loader, © Microsoft Corporation, in the Windows app | BSD-3-Clause |
 | [Mediabunny](https://mediabunny.dev) and its AAC encoder | MPL-2.0 |
 | [FFmpeg](https://ffmpeg.org) AAC encoder, inside the Mediabunny encoder | LGPL-2.1 or later |
 | [Capacitor](https://capacitorjs.com), in the Android app | MIT |

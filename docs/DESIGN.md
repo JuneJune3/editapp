@@ -38,7 +38,7 @@
 | Mobile style interface | `src/mobile` | React. A main track that keeps clips end to end, keyframes and easing panels, beat and speed tools |
 | Android app | `android` | Capacitor, with a small plugin for saving to the gallery, sharing and keeping the screen on |
 | Web app | `site/app` when built | Works offline once opened. Clips are stored in the browser |
-| Windows shell | `electron` | The page has no direct file access; it can only read files the person picked |
+| Windows shell | `shell` | A small Rust program around WebView2, the browser engine Windows already has. The page has no direct file access; it can only read files the person picked |
 
 **Smooth slow motion** estimates how the picture moves between two frames, from coarse to fine, directly on the grid of the in-between frame. On a test pattern the made-up frame scores 46 dB against the true one; plain blending scores 17 dB. Around scene cuts it switches off so two shots never melt together.
 

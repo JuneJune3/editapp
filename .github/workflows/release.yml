@@ -1,7 +1,7 @@
 name: Build
 # Every push is built and tested. A new version is published once its signed Android app and release notes are in place.
 on:
-  push: { branches: [main, next] }
+  push: { branches: [main, next, rust-shell] }
   pull_request:
   workflow_dispatch:
 permissions: { contents: write }
@@ -16,15 +16,32 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      - run: cargo test --locked
+        working-directory: shell
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with: { name: EditApp-Setup, path: release/EditApp-Setup.exe, retention-days: 14 }
       - name: Install it and use it
         shell: pwsh
         run: |
-          Start-Process .\release\EditApp-Setup.exe -ArgumentList '/S' -Wait
-          $env:EA_EXE = Join-Path $env:LOCALAPPDATA 'Programs\editapp\EditApp.exe'
-          npx tsx tests/desktop.run.ts
+          $at = Join-Path $env:LOCALAPPDATA 'Programs\editapp'
+          # first the last version that came with its own browser, to see that everything moves over
+          curl.exe -fsSL --retry 4 -o old.exe https://github.com/JuneJune3/editapp/releases/download/v0.3.0/EditApp-Setup.exe
+          Start-Process .\old.exe -ArgumentList '/S' -Wait
+          "old version: $([math]::Round((gci $at -r | measure Length -Sum).Sum / 1MB)) MB installed"
+          $env:EA_OLD = Join-Path $at 'EditApp.exe'; npx tsx tests/desktop.run.ts old; $env:EA_OLD = ''
+          (Start-Process .\release\EditApp-Setup.exe -ArgumentList '/S' -Wait -PassThru).ExitCode
+          "this version: $([math]::Round((gci $at -r | measure Length -Sum).Sum / 1MB)) MB installed"
+          if ((Test-Path "$at\resources") -or (gci HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | gp | ? DisplayName -like 'EditApp*' | measure).Count -ne 1) { gci $at; 'the old version is still there'; exit 1 }
+          $env:EA_EXE = Join-Path $at 'EditApp.exe'; $env:EA_KEEP = '1'
+          npx tsx tests/desktop.run.ts; $a = $LASTEXITCODE
+          npx tsx tests/link.run.ts; $b = $LASTEXITCODE
+          Start-Process "$at\Uninstall EditApp.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
+          if (Test-Path $at) { gci $at -r | select -First 20; 'the uninstaller left things behind'; exit 1 }
+          exit ($a + $b)
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: windows-shots, path: test-out/*.png, retention-days: 7 }
       - name: Publish release
         # The signed Android app is put on the signed-android branch by hand, because the signing key is not kept on GitHub.
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

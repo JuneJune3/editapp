@@ -1,5 +1,5 @@
 import { io } from '../engine/media'
-/** What the desktop shell exposes (see electron/preload.cjs). Undefined in a plain browser. */
+/** What the desktop shell exposes (see shell/src/bridge.js). Undefined in a plain browser. */
 export interface Desktop {
   version: string
   size(path: string): Promise<number>

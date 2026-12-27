@@ -107,11 +107,12 @@ Press F1 in the app for all shortcuts.
 
 ## Build it yourself
 
-Needs [Node.js](https://nodejs.org) 22 or newer.
+Needs [Node.js](https://nodejs.org) 22 or newer. The Windows app also needs [Rust](https://rustup.rs) and Microsoft's C++ build tools, and its installer needs [NSIS](https://nsis.sourceforge.io).
 
 ```
 npm install
-npm start          # run the app
+npm start          # run the Windows app
+npm run dev        # or just the page, in a browser
 npm test           # quick tests
 npm run dist       # build the Windows installer into release/
 npm run build:web      # build the web app into site/app/
