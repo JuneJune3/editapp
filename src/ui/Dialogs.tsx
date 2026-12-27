@@ -26,7 +26,8 @@ import { makeTemplate, openTemplates, TemplateRow } from '../templates/Templates
 import { useNet } from '../cloud/net'
 import { openChallenge } from '../community/Challenge'
 import { openLook } from '../ideas/Look'
-import { exportStill, startPhoto, type StillKind } from './photo'
+import { exportStill, type StillKind } from './photo'
+import { newPhoto, startPhoto } from '../photo/start'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', 'Portrait photo', 3, 4], ['2:3', 'Pinterest', 2, 3], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['3:2', 'Photo', 3, 2], ['21:9', 'Cinema', 21, 9]]
 /** The shape of the first video or photo in a project, for a "match the clip" format. */

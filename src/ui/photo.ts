@@ -41,8 +41,8 @@ export async function renderStill(kind: StillKind, quality = 0.92): Promise<Blob
 }
 
 /** Save a picture the way each platform expects: a file dialog, the phone's gallery, or a download. */
-export async function saveImage(b: Blob, base: string, kind: StillKind): Promise<string | null> {
-  const ext = kind === 'png' ? 'png' : 'jpg', name = `${safeName(base)}.${ext}`, mime = kind === 'png' ? 'image/png' : 'image/jpeg'
+export async function saveImage(b: Blob, base: string, kind: StillKind | 'webp' | 'gif'): Promise<string | null> {
+  const ext = kind === 'jpeg' ? 'jpg' : kind, name = `${safeName(base)}.${ext}`, mime = 'image/' + kind
   if (desktop) return desktop.saveFile(name, ext, new Uint8Array(await b.arrayBuffer()))
   if (native) {
     const { id } = await native.save({ name, mime })

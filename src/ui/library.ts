@@ -9,6 +9,8 @@ import { forgetVersions } from './history'
 /** Projects kept inside the app and saved as you work. Both layouts share them. */
 export interface Item {
   id: string; name: string; at: number; dur: number; w: number; h: number; thumb?: string
+  /** a picture from the photo editor, kept by photo/io/keep */
+  photo?: boolean
   /** set while the project is shared: the lobby it belongs to */
   room?: { id: string; name: string; code: string; owner: string }
   /** the copy in the person's account this one matches: which version, and what it looked like */
@@ -45,6 +47,9 @@ export async function putItem(p: Project, v: Partial<Item>) {
   await setData('proj-' + p.id, p); const c = p.comps[p.order[0]]
   await index(l => [{ id: p.id, name: p.name, at: Date.now(), dur: c.dur, w: c.w, h: c.h, ...l.find(x => x.id === p.id), ...v }, ...l.filter(x => x.id !== p.id)])
 }
+/** Put a photo at the front of the list. */
+export const note = (i: Item) => index(l => { const o = l.find(x => x.id === i.id); return [{ ...o, ...i, thumb: i.thumb ?? o?.thumb }, ...l.filter(x => x.id !== i.id)] })
+const isPhoto = async (id: string) => (await list()).find(x => x.id === id)?.photo ? import('../photo/io/keep') : null
 /** Told about every save and delete, so the account copy can follow. */
 export const hooks: { saved: ((id: string) => void) | null; gone: ((i: Item) => void) | null } = { saved: null, gone: null }
 /** Remember (or forget) that a project is shared. */
@@ -52,21 +57,22 @@ export const linkLib = (id: string, room: Item['room'] | null) => index(l => l.m
 /** Start keeping a project in the library. */
 export function openNew(p: Project) { loadProject(p, null); set({ lib: p.id }); void saveLib(p); if (!desktop) void navigator.storage?.persist?.().catch(() => {}) }
 export async function openLib(id: string) {
+  if (await isPhoto(id)) { await (await import('../photo/start')).openPhoto(id); return true }
   const p = await getData<Project | null>('proj-' + id, null); if (!p?.comps) return toast('That project can’t be opened', true)
   await getMedia(p); loadProject(p, null); set({ lib: id })
   const it = (await list()).find(x => x.id === id); if (it?.room) void import('../cloud/room').then(r => r.resume(it.room!)).catch(console.warn)
   return true
 }
-export const rename = async (id: string, name: string) => { const p = await getData<Project | null>('proj-' + id, null); if (p) { p.name = name; await setData('proj-' + id, p); await index(l => l.map(x => x.id === id ? { ...x, name } : x)); hooks.saved?.(id) } }
-export async function duplicate(id: string) { const p = await getData<Project | null>('proj-' + id, null); if (!p) return; const n = uid('p'); p.id = n; p.name += ' copy'; await setData('proj-' + n, p); await index(l => { const o = l.find(x => x.id === id)!; return [{ ...o, id: n, name: p.name, at: Date.now(), room: undefined, sync: undefined }, ...l] }); hooks.saved?.(n) }
+export const rename = async (id: string, name: string) => { const k = await isPhoto(id); if (k) { await k.rename(id, name); return void await index(l => l.map(x => x.id === id ? { ...x, name } : x)) } const p = await getData<Project | null>('proj-' + id, null); if (p) { p.name = name; await setData('proj-' + id, p); await index(l => l.map(x => x.id === id ? { ...x, name } : x)); hooks.saved?.(id) } }
+export async function duplicate(id: string) { const k = await isPhoto(id); if (k) { const it = (await list()).find(x => x.id === id)!; return void await k.twin(id, uid('f'), it.name + ' copy') } const p = await getData<Project | null>('proj-' + id, null); if (!p) return; const n = uid('p'); p.id = n; p.name += ' copy'; await setData('proj-' + n, p); await index(l => { const o = l.find(x => x.id === id)!; return [{ ...o, id: n, name: p.name, at: Date.now(), room: undefined, sync: undefined }, ...l] }); hooks.saved?.(n) }
 export async function remove(id: string, everywhere = true) {
-  const it = (await list()).find(x => x.id === id)
+  const it = (await list()).find(x => x.id === id), k = await isPhoto(id); if (k) { await k.forget(id); return void await index(l => l.filter(x => x.id !== id)) }
   await setData('proj-' + id, null); await index(l => l.filter(x => x.id !== id)); void forgetVersions(id)
   if (it && everywhere) hooks.gone?.(it)
   if (desktop) return
   const used = new Set<string>(); for (const i of await list()) { const p = await getData<Project | null>('proj-' + i.id, null); for (const a of Object.keys(p?.assets ?? {})) used.add(a) }
   const rec = await getData<{ project: Project } | null>('recovery', null); for (const a of Object.keys(rec?.project?.assets ?? {})) used.add(a)
-  for (const k of await idb<IDBValidKey[]>('media', 'readonly', s => s.getAllKeys())) if (!used.has(String(k)) && !/^(study|later)-/.test(String(k))) { await idb('media', 'readwrite', s => s.delete(k)); io.blobs.delete(String(k)) }
+  for (const k of await idb<IDBValidKey[]>('media', 'readonly', s => s.getAllKeys())) if (!used.has(String(k)) && !/^(study|later|ph)-/.test(String(k))) { await idb('media', 'readwrite', s => s.delete(k)); io.blobs.delete(String(k)) }
 }
 let timer: ReturnType<typeof setTimeout> | undefined
 export const flush = async () => { clearTimeout(timer); const s = get(); if (s.lib && s.project !== s.saved) await saveLib().catch(fail) }

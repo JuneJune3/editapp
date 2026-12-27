@@ -1,5 +1,5 @@
 import { LookGot } from './LookGot'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Anchor, Copy as CopyI, Hand, Minus, MousePointer2, PenTool, Redo2, RotateCw, Search, Shapes, Square, SquareDashed, Type, Undo2, Video, X } from 'lucide-react'
 import { SHAPES } from '../engine/raster'
 import { Btn, cx, drag, MenuHost, popup, type Item } from './bits'
@@ -36,6 +36,7 @@ import { addMain, useM } from '../mobile/ops'
 import { LABELS } from '../core/factory'
 import { animated, sourceTime } from '../core/anim'
 
+const PhotoApp = lazy(() => import('../photo/PhotoApp'))
 const TOOLS: [Tool, string, any][] = [['select', 'Select (V)', MousePointer2], ['hand', 'Hand (H)', Hand], ['zoom', 'Zoom (Z)', Search], ['rotate', 'Rotate (W)', RotateCw], ['camera', 'Camera (C)', Video], ['anchor', 'Move anchor (Y)', Anchor], ['shape', 'Shape (Q)', Shapes], ['pen', 'Pen (G)', PenTool], ['mask', 'Draw a mask on the selected layer', SquareDashed], ['text', 'Text (Ctrl+T)', Type]]
 const goHome = async () => { if (await confirmLeave()) { preview.pause(); set({ view: 'home' }) } }
 const has = () => get().sel.length > 0
@@ -117,6 +118,7 @@ export function App() {
   // the pro layout needs room, so phones show it zoomed out like a desktop page
   useEffect(() => { const m = document.querySelector('meta[name=viewport]'); m?.setAttribute('content', isPhone && mode === 'pro' ? 'width=1180, viewport-fit=cover' : 'width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1') }, [mode])
   if (!ready) return <div className="app" />
+  if (view === 'photo') return <div className={cx('app', mode !== 'pro' && 'mob')}><Suspense fallback={<div className="busy" role="status"><i />Opening</div>}><PhotoApp /></Suspense>{busy && <div className="busy" role="status"><i />{busy}</div>}<Over /></div>
   if (mode !== 'pro') return <div className="app mob" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (view === 'edit' && e.dataTransfer.files.length) void importMedia([...e.dataTransfer.files]).then(ids => ids?.length && addMain(ids)) }}>
     {desktop && <header className="top"><Mark s={18} /><span className="drag">EditApp</span><span className="wc"><Btn title="Minimize" onClick={() => desktop!.win('min')}><Minus size={14} /></Btn><Btn title="Maximize" onClick={() => desktop!.win('max')}><Square size={11} /></Btn><Btn className="cls" title="Close" onClick={() => desktop!.win('close')}><X size={15} /></Btn></span></header>}
     {mode ? <Mobile /> : <Chooser />}
