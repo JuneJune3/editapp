@@ -4,7 +4,7 @@ import { cut, uni2, type Rect } from './gpu'
 import { chosen, each, find, mapL, patch, walk } from './doc'
 import { doc, edit, ps, pset, revert, say, show } from './store'
 import { gpu, invalidate, redraw } from './engine'
-import { bendTex, docRect, layerBox, lift, setSel, sink, transformed, type Bend } from './ops'
+import { bendTex, docRect, layerBox, lift, movable, setSel, sink, transformed, type Bend } from './ops'
 import { boxQuad, invM, mapM, mapQuad, mulM, netOf, quadBox, quadToQuad, surfUp, type Interp, type M3, type Quad } from './transform'
 import { mkSel } from './select'
 import { Surface } from './surface'
@@ -15,10 +15,10 @@ export interface Xf { ids: string[]; from: Quad; quad: Quad; net: number[] | nul
 export const xf: { v: Xf | null; start: Doc | null; src: Map<string, { t: RT; at: Rect; mask: boolean }> } = { v: null, start: null, src: new Map() }
 export let last: { m: M3; from: Quad } | null = null
 export function begin(kind: Xf['kind'] = 'free', sel = false) {
-  if (ps().mode) return; let d = doc(); const c = chosen(d); let lifted: Xf['lifted'] = null, b: Rect | null, ids = c.map(l => l.id)
+  if (ps().mode) return; let d = doc(); let c = chosen(d); let lifted: Xf['lifted'] = null, b: Rect | null, ids = c.map(l => l.id)
   if (sel) { if (!d.sel) return say('Select something first.'); b = d.sel.box }
   else {
-    if (!c.length) return say('Pick a layer first.'); if (c.some(l => l.lock?.all || l.lock?.pos)) return say('This layer is locked in place. Unlock it in the Layers panel.', true)
+    if (!c.length) return say('Pick a layer first.'); if (!movable()) return; d = doc(); c = chosen(d); ids = c.map(l => l.id)
     xf.start = d; const f = lift(d); if (f) { lifted = { id: f.id, base: f.base }; d = f.d; ids = [f.id]; show(d) }
     b = ids.map(i => find(d.layers, i)!).reduce<Rect | null>((q, l) => uni2(q, layerBox(l)), null); if (!b && c.every(l => l.kind === 'fill' || l.kind === 'adjust') && c[0].mask) b = docRect(d); if (!b) { xf.start = null; return say('There’s nothing on this layer to transform.', true) }
   }
