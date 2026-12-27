@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Lock, X } from 'lucide-react'
-import { getPlus, hasPlus, loadPlus, money, plansOf, usePlus, type Every } from '../account/plus'
+import { getPlus, hasPlus, loadPlus, money, paidPlus, plansOf, startTrial, trialEnds, usePlus, type Every } from '../account/plus'
 import { useProfile } from '../account/profile'
 import { openSignIn } from '../cloud/Cloud'
 import { useNet } from '../cloud/net'
@@ -35,13 +35,13 @@ export function PlanPick({ v, on }: { v: Every; on: (e: Every) => void }) {
   return <div className="plus-plans" role="radiogroup" aria-label="How often you pay">{all.map(p => <button key={p.every} type="button" role="radio" aria-checked={v === p.every} className={cx(v === p.every && 'on')} onClick={() => on(p.every)}>
     <i /><span><b>{p.name}{p.save > 4 && <em>Save {p.save}%</em>}</b>{p.every === 'year' && <small>{money(Math.round(cut(p.cents) / 12))} a month</small>}</span><span className="pr">{less > 0 && <s>{money(p.cents)}</s>}<b>{money(cut(p.cents))}</b><small>a {p.every}</small></span></button>)}</div>
 }
-export function Gets() {
+export function Gets({ trial }: { trial?: boolean }) {
   const o = usePlus(s => s.offer), one = (b: string, t: string) => <li><Check size={15} /><span><b>{b}</b> {t}</span></li>
   return <ul className="plus-gets">
     {one(`${PLUS_EFFECTS.length} effects`, 'made for Plus')}
     {one(`${PLUS_TRANSITIONS.length} transitions`, `and ${PLUS_PRESETS.length} animations`)}
     {one(`${PLUS_LOOKS.length} text looks`, `and ${PLUS_ANIMS.length} text animations`)}
-    {one(`${o?.credits ?? 100} AI credits`, o?.sale ? 'a day for the AI tools' : 'every day')}
+    {one(`${trial ? 30 : o?.credits ?? 100} AI credits`, o?.sale ? 'a day for the AI tools' : 'every day')}
   </ul>
 }
 /** A Plus effect at work: the moving preview, over its picture until it has loaded. */
@@ -55,17 +55,20 @@ const SHOW = ['x-shatter', 'x-aura', 'x-chrome', 'tp-ring', 'x-holo', 'x-rain', 
 const NAME: Partial<Record<string, string>> = Object.fromEntries([...PLUS_EFFECTS.map(e => [e.type, e.name]), ...PLUS_TRANSITIONS.map(t => [t.id, t.name]), ...PLUS_LOOKS.map(l => ['tl-' + l.id, l.name])])
 /** What someone sees the moment they reach for a Plus effect without having Plus. */
 function Page({ ask }: { ask: Ask }) {
-  const who = useAcc(s => s.me), { offer, plan } = usePlus(), less = useLess(), s = usePlusState(x => x.s), on = useNet(x => x.on), [every, setEvery] = useState<Every>('month'), [busy, setBusy] = useState(false), [asked, setAsked] = useState(false), [see, setSee] = useState(ask.img ?? ''), box = useRef<HTMLDivElement>(null)
+  const who = useAcc(s => s.me), { offer, plan, trial } = usePlus(), less = useLess(), s = usePlusState(x => x.s), on = useNet(x => x.on), [every, setEvery] = useState<Every>('month'), [busy, setBusy] = useState(false), [asked, setAsked] = useState(false), [see, setSee] = useState(ask.img ?? ''), box = useRef<HTMLDivElement>(null)
   useEffect(() => { void loadPlus().catch(() => {}).finally(() => setAsked(true)) }, [who?.id])
   useEffect(() => { (box.current?.querySelector<HTMLElement>('button.go') ?? box.current)?.focus(); const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [])
   // it arrived: get out of the way
   useEffect(() => { if (s === 'on' && ask.what !== 'export') { shut(); if (ask.what !== 'look') toast('Plus is on. Tap it again to use it.') } }, [s])
-  const have = plan?.status === 'active' || !!plan?.gift, late = plan?.status === 'late', sale = !!offer?.sale, all = offer ? plansOf(offer) : [], pick = all.find(p => p.every === every) ?? all[0]
+  const have = paidPlus(plan) || !!trialEnds(plan), over = !have && !!plan?.trial, late = plan?.status === 'late', sale = !!offer?.sale, all = offer ? plansOf(offer) : [], pick = all.find(p => p.every === every) ?? all[0]
   const buy = async () => { setBusy(true); try { await getPlus({ every: pick?.every, done: async () => { await loadPlus(); if (!hasPlus()) return false; await syncPlus(true); return true } }) } catch (e) { fail(e) } finally { setBusy(false) } }
+  const free = !have && !late && !!trial?.can && trial.days > 0, days = trial?.days ?? 7
+  const tryIt = async () => { setBusy(true); try { await startTrial(); if (ask.what === 'look' || ask.what === 'AI') { shut(); toast(`Plus is on for ${days} days. Have fun.`) } } catch (e) { fail(e) } finally { setBusy(false) } }
   const retry = async () => { setBusy(true); await syncPlus(true); setBusy(false); if (usePlusState.getState().s !== 'on') toast('Still couldn’t get them. Check your internet and try again.', true) }
   const why = ask.what === 'export' ? <>This project uses {ask.name}. Without EditApp Plus {ask.name.includes(' and ') ? 'they’re' : 'it’s'} left out of the video.</>
     : have ? 'You have Plus, but its effects couldn’t be loaded.' : late ? 'Your last payment didn’t go through, so Plus is paused.' : ask.what === 'look' ? null : ask.what === 'AI' ? <>You can’t use {ask.name === 'The AI' ? 'the AI' : ask.name} without EditApp Plus.</> : <>You can’t use the {ask.what} {ask.name} without EditApp Plus.</>
   const go = have ? <button className="go" disabled={busy} onClick={() => void retry()}>{busy ? 'Trying…' : 'Try again'}</button> : late ? <button className="go" disabled={busy} onClick={() => void buy()}>Update card</button>
+    : free ? <button className="go" disabled={busy || !on} onClick={() => { if (who) return void tryIt(); shut(); openSignIn() }}>{busy ? 'Starting…' : who ? `Try Plus free for ${days} days` : `Sign in to try it free for ${days} days`}</button>
     : !who ? <button className="go" onClick={() => { shut(); openSignIn() }}>{sale ? 'Sign in to get Plus' : 'Sign in'}</button> : sale && pick ? <button className="go" disabled={busy} onClick={() => void buy()}>{busy ? 'Opening…' : `Get Plus for ${money(Math.round(pick.cents * (1 - less / 100)))} a ${pick.every}`}</button> : null
   const title = ask.what === 'export' ? 'Some effects won’t be in the video' : ask.what === 'look' ? 'EditApp Plus' : `${ask.name} needs Plus`
   return <div className="c-veil" onPointerDown={e => { if (e.target === e.currentTarget) shut() }}>
@@ -74,12 +77,13 @@ function Page({ ask }: { ask: Ask }) {
       <div className="plus-body">
         <h2>{title}</h2>
         {why && <p className="plus-err" role="alert"><Lock size={15} /><span>{why}</span></p>}
-        {!have && !late && <><Gets />
+        {!have && !late && <><Gets trial={free} />
           <div className="plus-strip" role="group" aria-label="Look at a Plus effect">{SHOW.map(id => <button key={id} type="button" aria-pressed={see === id} aria-label={NAME[id]} title={NAME[id]} onClick={() => setSee(id)}><img src={`./fx/${id}.jpg`} alt="" draggable={false} /></button>)}</div>
-          {sale ? <PlanPick v={pick?.every ?? every} on={setEvery} /> : asked && <p className="plus-note">{!on ? 'You’re offline. Connect to see the plans.' : who ? 'Plus isn’t on sale yet. You’ll be able to get it right here.' : 'Plus isn’t on sale yet. Already have it? Sign in.'}</p>}</>}
+          {over && <p className="plus-note">Your free trial is over. Your projects are safe, and the Plus effects in them come back if you get Plus.</p>}{sale ? <PlanPick v={pick?.every ?? every} on={setEvery} /> : asked && !free && <p className="plus-note">{!on ? 'You’re offline. Connect to see the plans.' : who ? 'Plus isn’t on sale yet. You’ll be able to get it right here.' : 'Plus isn’t on sale yet. Already have it? Sign in.'}</p>}</>}
       </div>
-      <div className="plus-foot">{go}<button className="no" onClick={() => { const g = ask.go; shut(); g?.() }}>{ask.go ? 'Export without them' : sale || !asked ? 'Not now' : 'OK'}</button>
-        {sale && !have && !late && <p>Renews by itself until you cancel. All the other effects stay free.</p>}</div>
+      <div className="plus-foot">{go}{free && who && sale && pick && <button className="no" disabled={busy} onClick={() => void buy()}>Or get Plus now for {money(Math.round(pick.cents * (1 - less / 100)))} a {pick.every}</button>}<button className="no" onClick={() => { const g = ask.go; shut(); g?.() }}>{ask.go ? 'Export without them' : sale || free || !asked ? 'Not now' : 'OK'}</button>
+        {free && <p>No card needed. It ends by itself and never charges you.</p>}
+        {sale && !have && !late && !free && <p>Renews by itself until you cancel. All the other effects stay free.</p>}</div>
     </div></div>
 }
 export function PlusSheet() { const ask = usePlusAsk(s => s.ask); return ask ? <Page key={ask.what + ask.name} ask={ask} /> : null }

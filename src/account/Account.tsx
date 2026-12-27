@@ -17,7 +17,7 @@ import { cx, Fan } from '../ui/bits'
 import { fail, toast } from '../ui/store'
 import { Friends } from './Friends'
 import { deleteAccount, loadProfile, saveProfile, useProfile, type Profile } from './profile'
-import { getPlus, loadPlus, stopPlus, usePlus, type Every } from './plus'
+import { getPlus, loadPlus, startTrial, stopPlus, trialEnds, usePlus, type Every } from './plus'
 import { Gets, PlanPick, useLess } from '../plus/PlusSheet'
 import { SupportCard } from './Support'
 import { change, useSettings } from './settings'
@@ -58,17 +58,19 @@ function Password({ p, done }: { p: Profile; done: () => void }) {
     <div className="ac-btns"><button type="button" className="c-b" onClick={done}>Cancel</button><button className="c-b pri" disabled={busy || proved === null || next.length < MIN_PASSWORD || (ask && !old)}>{busy ? 'Saving…' : 'Save password'}</button></div></form>
 }
 
-/** Only there when Plus is for sale, or you already have it. */
+/** Only there when Plus is for sale, free to try, or already yours. */
 function Plus() {
-  const { offer, plan } = usePlus(), less = useLess(), [every, setEvery] = useState<Every>('month'), [busy, setBusy] = useState(false), [sure, setSure] = useState(false)
-  const has = plan?.status === 'active' || plan?.status === 'late' || !!plan?.gift; if (!offer || (!offer.sale && !has)) return null
+  const { offer, plan, trial } = usePlus(), less = useLess(), [every, setEvery] = useState<Every>('month'), [busy, setBusy] = useState(false), [sure, setSure] = useState(false)
+  const has = plan?.status === 'active' || plan?.status === 'late' || !!plan?.gift; const ends = has ? 0 : trialEnds(plan), can = !has && !ends && !!trial?.can; if (!offer || (!offer.sale && !has && !ends && !can)) return null
   const act = (f: () => Promise<unknown>, say = '') => async () => { setBusy(true); try { await f(); setSure(false); if (say) toast(say) } catch (e) { fail(e) } finally { setBusy(false) } }
   const day = plan?.until ? new Date(plan.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : ''
-  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{(plan?.status === 'active' || plan?.gift) && <b>On</b>}</header>
+  return <section className="ac-card ac-plus"><header><Zap size={17} /><h4>EditApp Plus</h4>{(plan?.status === 'active' || plan?.gift) && <b>On</b>}{!!ends && <b>Free trial</b>}</header>
     {plan?.status === 'late' ? <><p>Your last payment didn’t go through, so Plus is paused. Add a card that works and it comes back on.</p><div className="ac-btns"><button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button><button className="c-b pri" disabled={busy} onClick={act(() => getPlus())}>Update card</button></div></>
       : plan?.status === 'active' ? <><p>{plan.ending ? `Cancelled. You keep the Plus effects and ${offer.credits} AI credits a day until ${day}.` : `All Plus effects and ${offer.credits} AI credits every day.${plan.every ? ` You pay every ${plan.every}.` : ''} Renews on ${day}.`}</p><div className="ac-btns">{plan.ending ? <button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(false), 'Plus stays on.')}>Keep Plus</button> : !sure && <button className="c-b" disabled={busy} onClick={() => setSure(true)}>Cancel Plus</button>}</div></>
       : plan?.gift ? <p>All Plus effects and {offer.credits} AI credits every day, for free. It doesn’t run out and there’s nothing to pay.</p>
-      : <><Gets /><PlanPick v={every} on={setEvery} />{less > 0 && <p>Your supporter discount takes {less}% off, every time.</p>}<div className="ac-btns"><small>Renews by itself. Cancel any time.</small><button className="c-b pri" disabled={busy} onClick={act(() => getPlus({ every }))}>{busy ? 'Opening…' : 'Get Plus'}</button></div></>}
+      : ends && !offer.sale ? <p>All Plus effects, free until {new Date(ends).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. It ends by itself, so there’s nothing to cancel.</p>
+      : can ? <><Gets trial /><div className="ac-btns"><small>No card needed. It ends by itself and never charges you.</small><button className="c-b pri" disabled={busy} onClick={act(startTrial, 'Plus is on. Have fun.')}>{busy ? 'Starting…' : `Try it free for ${trial!.days} days`}</button></div></>
+      : <>{ends ? <p>All Plus effects, free until {new Date(ends).toLocaleString(undefined, { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. It ends by itself. To keep them, pick a plan.</p> : <Gets />}<PlanPick v={every} on={setEvery} />{less > 0 && <p>Your supporter discount takes {less}% off, every time.</p>}<div className="ac-btns"><small>Renews by itself. Cancel any time.</small><button className="c-b pri" disabled={busy} onClick={act(() => getPlus({ every }))}>{busy ? 'Opening…' : 'Get Plus'}</button></div></>}
     {sure && has && <div className="ac-sure"><p>{plan?.status === 'late' ? 'Cancel Plus? You won’t be charged again.' : `Cancel Plus? You won’t be charged again, and you keep it until ${day}.`}</p><div className="ac-btns"><button className="c-b" onClick={() => setSure(false)}>Go back</button><button className="c-b pri" disabled={busy} onClick={act(() => stopPlus(true), 'Plus is cancelled.')}>Cancel Plus</button></div></div>}
   </section>
 }

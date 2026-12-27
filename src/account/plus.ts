@@ -5,20 +5,27 @@ import { me, supa } from '../cloud/supa'
 import { askPlus, plusHere } from '../plus/gate'
 import { syncPlus } from '../plus/pack'
 import { desktop, getData, isNative, setData } from '../ui/platform'
+import { toast } from '../ui/store'
 
 /** EditApp Plus. Paying happens on our own page in the browser; the app only opens it and shows how the plan stands. */
 export interface Offer { sale: boolean; /** a month */ cents: number; credits: number; week: number; year: number }
 export type Every = 'week' | 'month' | 'year'
-export interface Plan { status: 'none' | 'active' | 'late' | 'ended'; until: string | null; ending: boolean; gift: boolean; every: Every | null }
+export interface Plan { status: 'none' | 'active' | 'late' | 'ended'; until: string | null; ending: boolean; gift: boolean; every: Every | null; /** a free try runs until here */ trial?: string | null }
+/** The free try: how many days, and whether whoever is here can still have it. */
+export interface Trial { days: number; can: boolean }
 /** One-time tips and what they get you. `off` is the discount on Plus, for people who gave `off_from` cents or more. */
 export interface Tips { open: boolean; credits: number; off: number; off_from: number }
 export interface Shop { key: boolean; on: boolean; tips: boolean; cents: number; week: number; year: number; credits: number; pk: string; live: boolean; ready: boolean | null }
-export const usePlus = create<{ offer: Offer | null; plan: Plan | null; tips: Tips | null }>(() => ({ offer: null, plan: null, tips: null }))
+export const usePlus = create<{ offer: Offer | null; plan: Plan | null; tips: Tips | null; trial: Trial | null }>(() => ({ offer: null, plan: null, tips: null, trial: null }))
+/** When a running trial ends, or 0. */
+export const trialEnds = (p: Plan | null) => { const t = p?.trial ? Date.parse(p.trial) : 0; return t > Date.now() ? t : 0 }
+/** Paid for, or a present: not a trial. */
+export const paidPlus = (p: Plan | null) => p?.status === 'active' || !!p?.gift
 export const money = (cents: number) => (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 
 /** The ways to pay that are open, with what each costs and what the longer one saves. */
 export const plansOf = (o: Offer) => ([['week', o.week, 'Weekly'], ['month', o.cents, 'Monthly'], ['year', o.year, 'Yearly']] as [Every, number, string][]).filter(p => p[1] > 0).map(([every, cents, name]) => ({ every, cents, name, save: every === 'year' && o.cents ? Math.max(0, Math.floor((1 - cents / (o.cents * 12)) * 100)) : 0 }))
-export const hasPlus = () => { const p = usePlus.getState().plan; return plusHere() || p?.status === 'active' || !!p?.gift }
+export const hasPlus = () => { const p = usePlus.getState().plan; return plusHere() || paidPlus(p) || !!trialEnds(p) }
 /** What's for sale. Kept, so the answer is the same without a connection. */
 export async function loadOffer(): Promise<Offer | null> {
   const { data } = await supa().rpc('plus_offer'), o = Array.isArray(data) && data[0] ? data[0] as Offer : null
@@ -31,11 +38,23 @@ export async function needsPlus(name: string): Promise<boolean> {
   const o = usePlus.getState().offer ?? await loadOffer().catch(() => null); if (!o?.sale || hasPlus()) return false
   askPlus({ what: 'AI', name }); return true
 }
+const loadTrial = async () => { const { data } = await supa().rpc('trial_offer'); if (data) usePlus.setState({ trial: data as Trial }) }
 export async function loadPlus() {
-  const who = me(); if (!who) { usePlus.setState({ plan: null }); await loadOffer(); return }
-  const [, t, p] = await Promise.all([loadOffer(), supa().rpc('tips_offer'), supa().from('plus').select('status, until, ending, gift, every').maybeSingle()]), had = hasPlus()
+  const who = me(); if (!who) { usePlus.setState({ plan: null }); await Promise.all([loadOffer(), loadTrial()]); return }
+  const [, t, p] = await Promise.all([loadOffer(), supa().rpc('tips_offer'), supa().from('plus').select('status, until, ending, gift, every, trial').maybeSingle(), loadTrial()]), had = hasPlus()
   usePlus.setState({ ...(Array.isArray(t.data) && t.data[0] ? { tips: t.data[0] as Tips } : {}), ...(p.error ? {} : { plan: (p.data as Plan | null) ?? null }) })
-  if (!p.error && (had !== hasPlus() || (p.data?.status === 'active' || !!p.data?.gift) !== plusHere())) void syncPlus(true)
+  const plan = usePlus.getState().plan; if (!p.error && (had !== hasPlus() || (paidPlus(plan) || !!trialEnds(plan)) !== plusHere())) void syncPlus(true)
+  void lastDay(who.id, trialEnds(plan), paidPlus(plan))
+}
+/** Says once, a day ahead, that the free try is about to end. */
+async function lastDay(who: string, ends: number, paid: boolean) {
+  if (!ends || paid || ends - Date.now() > 864e5 || await getData<string>('trial-told', '') === who) return
+  await setData('trial-told', who); toast(`Your free Plus trial ends ${new Date(ends).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}. There’s nothing to cancel.`)
+}
+/** Starts the free try. No card, and it never turns into a payment. */
+export async function startTrial() {
+  const { error } = await supa().rpc('start_trial'); if (error) { void loadPlus().catch(() => {}); throw plain(error) }
+  await loadPlus(); await syncPlus(true); void refreshCredits()
 }
 const post = <T,>(path: string, body: object = {}) => callAI<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
