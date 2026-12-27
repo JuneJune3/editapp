@@ -1,7 +1,7 @@
 name: Android
 # Builds the app, tries it on an emulated phone, and leaves the unsigned release build on the ci/android branch.
 on:
-  push: { branches: [main, next, rust-shell], paths-ignore: ['site/**', 'docs/**', '**.md'] }
+  push: { branches: [main, next], paths-ignore: ['site/**', 'docs/**', '**.md'] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:

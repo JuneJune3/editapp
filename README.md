@@ -39,7 +39,7 @@ Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 
 - **Edit by typing**: write what you want (“zoom on every beat, shake it on the drop”). It turns into ordinary layers, and one tap takes it all back.
 - **Find clips** picks the best short moments from a long video, gives each a score, and cuts it into its own vertical comp with captions. It can keep the speaker in the frame.
-- **Clips from a link** (Windows and Android apps): paste a YouTube or Twitch link, optionally just part of it, and the video downloads straight to your device with yt-dlp and FFmpeg. The tools are fetched once from their official GitHub releases and checked against the published SHA-256 sums. Not in browsers, iPhone, Mac or Linux.
+- **Clips from a link** (Windows and Android apps): paste a YouTube or Twitch link, optionally just part of it, and the video downloads straight to your device with yt-dlp and FFmpeg. The tools are fetched from their projects on GitHub the first time, and kept only if their SHA-256 sums match. Not in browsers, iPhone, Mac or Linux.
 - **Auto captions**: in any text look, yours included, with the word being said lit up. Pick how they appear, the font, size, colors, outline, a box behind them, how many words at a time and where. Open it again to change all of them at once, or press **Same look for all captions** on one you styled by hand.
 - **Edit by words**: strike words out of the transcript and the video closes up. Finds the ums and repeats for you. **Search your clips** jumps to where something is said.
 - **Opening line**, **Emojis and zooms** and **Lyric video**: written and timed for you.
