@@ -25,7 +25,12 @@ vec3 bl(vec3 b,vec3 t,int m){
 void main(){ vec4 b=textureLod(tex,uv,0.),t=textureLod(top,uv,0.); if(mm>.5){ vec4 m=textureLod(mt,uv,0.); float k=mm<2.5?m.a:luma(m.rgb); if(mm>1.5&&mm<2.5||mm>3.5) k=1.-k; t*=k; } t*=op;
  vec3 B=un(b).rgb,T=min(un(t).rgb,1.); vec3 c=bl(B,T,int(md+.5)); o=vec4((1.-t.a)*b.rgb+t.a*((1.-b.a)*T+b.a*c), t.a+b.a*(1.-t.a)); }`
 
-export interface FrameOpts { scale: number; samples: number; bg?: boolean; ignoreFx?: boolean; /** receives the frame as NV12 video data */ nv12?: Uint8Array }
+export interface FrameOpts { scale: number; samples: number; bg?: boolean; ignoreFx?: boolean; /** turn the frame into NV12 video data and fetch that in the background; see Renderer.take */ nv12?: boolean; /** leave the canvas alone, when nobody is looking at it */ dark?: boolean }
+/** Pixels on their way back from the graphics card. */
+export interface Grab { b: WebGLBuffer; sync: WebGLSync | null; n: number }
+/** Lets everything else run for a moment. Unlike a timer it isn't slowed down when the window is behind others. */
+const chan = typeof MessageChannel === 'undefined' ? null : new MessageChannel(), due: (() => void)[] = []; if (chan) chan.port1.onmessage = () => due.shift()?.()
+export const breathe = () => new Promise<void>(r => { if (!chan) return void setTimeout(r); due.push(r); chan.port2.postMessage(0) })
 interface Src { tex: Tex; w: number; h: number; own: RT | null }
 interface Need { key: string; run: () => Promise<Frame | null> }
 
@@ -90,6 +95,15 @@ export class Renderer {
     this.busy = run.catch(() => {})
     return run
   }
+  private spare: WebGLBuffer[] = []
+  /** Frames asked for with `nv12`, oldest first. */
+  grabs: Grab[] = []
+  /** The oldest of them, once it has arrived. */
+  async take(out: Uint8Array): Promise<void> {
+    const q = this.grabs.shift(), gl = this.g.gl; if (!q) return
+    if (q.sync) { for (const end = performance.now() + 20000; performance.now() < end && !gl.isContextLost(); ) { const s = gl.clientWaitSync(q.sync, 0, 0); if (s === gl.ALREADY_SIGNALED || s === gl.CONDITION_SATISFIED || s === gl.WAIT_FAILED) break; await breathe() } gl.deleteSync(q.sync) }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out, 0, q.n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.spare.push(q.b)
+  }
   private async go(p: Project, compId: string, t: number, o: FrameOpts) {
     const c = p.comps[compId]
     if (!c) return
@@ -102,8 +116,14 @@ export class Renderer {
     for (const n of needs.values()) { const f = await n.run().catch(e => { console.warn(e); return null }); if (f) this.frames.set(n.key, f) }
     const r = this.comp(c, t, '', o.bg !== false)
     // textures are top-down, the canvas is bottom-up
-    g.pass(`void main(){ o=textureLod(tex,vec2(uv.x,1.-uv.y),0.); }`, { tex: r }, null)
-    if (o.nv12) { const y = g.rt(W / 4, H * 1.5); g.pass(NV12, { tex: r, sz: [W, H] }, y); g.gl.readPixels(0, 0, W / 4, H * 1.5, g.gl.RGBA, g.gl.UNSIGNED_BYTE, o.nv12); g.free(y) }
+    if (!o.dark) g.pass(`void main(){ o=textureLod(tex,vec2(uv.x,1.-uv.y),0.); }`, { tex: r }, null)
+    if (o.nv12) {
+      const y = g.rt(W / 4, H * 1.5), gl = g.gl, n = W * H * 1.5; g.pass(NV12, { tex: r, sz: [W, H] }, y)
+      // reading straight away would make the graphics card and the processor wait for each other on every frame
+      const b = this.spare.pop() ?? gl.createBuffer()!; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ)
+      gl.readPixels(0, 0, W / 4, H * 1.5, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      this.grabs.push({ b, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), n }); gl.flush(); g.free(y)
+    }
     g.free(r)
     for (const f of this.frames.values()) g.free(f.free)
     this.frames.clear()
@@ -237,7 +257,9 @@ export class Renderer {
       if (!src) continue
       const op = Math.max(0, Math.min(1, num(l.p.opacity, it.t - l.start, 100) / 100)) * it.a
       if (op > 0) {
-        const N = l.motionBlur && this.o.samples > 1 && this.moves(c, l, it.t, sh, src) ? this.o.samples : 1
+        const far = l.motionBlur && this.o.samples > 1 ? this.moves(c, l, it.t, sh, src) : 0
+        // a short move looks the same with fewer in-between pictures
+        const N = !far ? 1 : Math.min(this.o.samples, Math.max(4, Math.ceil(far * .8) + 2))
         const fxMove = N > 1 && this.fxOf(l).some(e => FX[e.type]?.moves || Object.values(e.p).some(animated))
         const dst = T ?? A
         let F: ReturnType<Renderer['effects']> | null = null
@@ -283,11 +305,13 @@ export class Renderer {
     g.del(mk); if (res !== A) g.free(res); g.free(A)
     return n
   }
-  private moves(c: Comp, l: Layer, t: number, sh: number, src: Src) {
-    if (this.fxOf(l).some(e => FX[e.type]?.moves || Object.values(e.p).some(animated))) return true
-    const a = layerMVP(c, l, t - sh / 2), b = layerMVP(c, l, t + sh / 2)
-    for (const [x, y] of [[0, 0], [src.w, 0], [0, src.h], [src.w, src.h]]) { const p = project(c, a, x, y), q = project(c, b, x, y); if (p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) * this.o.scale > 0.4) return true }
-    return false
+  /** How far a layer moves while the shutter is open, in pixels of the picture. 0 when it's too little to see. */
+  private moves(c: Comp, l: Layer, t: number, sh: number, src: Src): number {
+    if (this.fxOf(l).some(e => FX[e.type]?.moves || Object.values(e.p).some(animated))) return Infinity
+    let far = 0, old: ([number, number] | null)[] = []
+    // looked at in a few steps, so a shake that comes back to where it started still counts
+    for (let i = 0; i <= 4; i++) { const m = layerMVP(c, l, t + sh * (i / 4 - .5)), now = [[0, 0], [src.w, 0], [0, src.h], [src.w, src.h]].map(([x, y]) => project(c, m, x, y)); if (i) far += Math.max(...now.map((p, k) => { const q = old[k]; return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0 })) * this.o.scale; old = now }
+    return far > .4 ? far : 0
   }
   /** On-screen pixels per layer pixel, to pick an effect buffer size. */
   private disp(c: Comp, m: M4, src: Src) {
