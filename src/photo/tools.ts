@@ -246,7 +246,8 @@ export function down(e: Ptr): Drag | void {
   const s = ps(), t = toolNow(); if (!open()) return
   if (t === 'hand') return handDown(e); if (t === 'zoom') return zoomDown(e); if (t === 'rotate') return rotateDown(e)
   if (s.mode === 'liquify') return liquifyDown(e); if (s.mode === 'refine') return refineDown(e); if (s.mode === 'transform') return xfDown(e)
-  if (s.dlg?.pickAt) { s.dlg.pickAt(e); return { move(q) { s.dlg?.pickAt?.(q, true) }, up() {} } }
+  if (s.dlg?.pickAt) { s.dlg.pickAt(e); return { move(q) { ps().dlg?.pickAt?.(q, true) }, up() {} } }
+  if (s.dlg) return s.dlg.dragAt?.(e) ?? handDown(e)
   if (s.mode === 'type') return typeDown(e, t); if (s.busy) return; if (e.button === 2 && !(e.alt && PAINTERS.includes(t))) return
   if (PAINTERS.includes(t)) return brushDown(e, t)
   switch (t) {

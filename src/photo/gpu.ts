@@ -23,9 +23,9 @@ const TEXSRC = `uniform sampler2D src; uniform vec4 sr; uniform float spm; vec4 
 export const texSrc = (t: Tex, x: number, y: number, pm = false): Src => ({ code: TEXSRC, u: { src: t, sr: [x, y, t.w, t.h], spm: pm } })
 export const solid = (c: number[], a = 1): Src => ({ code: `uniform vec4 sc; vec4 S(ivec2 P){ return sc; }`, u: { sc: [c[0], c[1], c[2], a] } })
 const KINDS: Record<GradKind, number> = { linear: 0, radial: 1, angle: 2, reflected: 3, diamond: 4 }
-const GRAD = `uniform sampler2D gl_; uniform vec4 g0; uniform float gk,gd; vec4 S(ivec2 P){ vec2 p=vec2(P)+.5-g0.xy,d=g0.zw; float L=dot(d,d)+1e-6,t=dot(p,d)/L,u=dot(p,vec2(-d.y,d.x))/L;
+const GRAD = `uniform sampler2D gdt; uniform vec4 g0; uniform float gk,gd; vec4 S(ivec2 P){ vec2 p=vec2(P)+.5-g0.xy,d=g0.zw; float L=dot(d,d)+1e-6,t=dot(p,d)/L,u=dot(p,vec2(-d.y,d.x))/L;
  if(gk>3.5) t=abs(t)+abs(u); else if(gk>2.5) t=abs(t); else if(gk>1.5) t=fract(atan(u,t)/(2.*PI)+1.); else if(gk>.5) t=length(vec2(t,u));
- vec4 c=textureLod(gl_,vec2((clamp(t,0.,1.)*1023.+.5)/1024.,.5),0.); if(gd>.5) c.rgb+=(h21(vec2(P))-.5)/255.; return c; }`
+ vec4 c=textureLod(gdt,vec2((clamp(t,0.,1.)*1023.+.5)/1024.,.5),0.); if(gd>.5) c.rgb+=(h21(vec2(P))-.5)/255.; return c; }`
 const PAT = `uniform sampler2D pt; uniform vec4 pr; uniform float pa; vec4 S(ivec2 P){ vec2 p=vec2(P)+.5-pr.xy; p=vec2(cos(pa)*p.x-sin(pa)*p.y,sin(pa)*p.x+cos(pa)*p.y)/pr.zw; vec2 sz=vec2(textureSize(pt,0)); vec2 q=p*sz-.5,f=fract(q); ivec2 i=ivec2(floor(q)),n=ivec2(sz);
 #define PX(a,b) texelFetch(pt,ivec2(((i.x+a)%n.x+n.x)%n.x,((i.y+b)%n.y+n.y)%n.y),0)
  vec4 a=PX(0,0),b=PX(1,0),c=PX(0,1),d=PX(1,1); vec4 r=mix(mix(vec4(a.rgb*a.a,a.a),vec4(b.rgb*b.a,b.a),f.x),mix(vec4(c.rgb*c.a,c.a),vec4(d.rgb*d.a,d.a),f.x),f.y); return un(r); }`
@@ -84,7 +84,7 @@ export class Gpu {
   grad(g: Gradient, rev = false) { const k = rev ? (revs.get(g) ?? (revs.set(g, {}), revs.get(g)!)) : g; return this.table(k, () => ({ w: 1024, h: 1, px: gradLut(g, rev) })).t }
   pattern(d: Doc, p: PatternRef): Tex | null { const key = d.pats[p.id] ? d.id + p.id : p.id; let t = this.pats.get(key); if (!t) { const m = patternPixels(p.id, d); if (!m) return null; t = this.tex1(m.w, m.h, this.gl.RGBA8); this.put(t, 0, 0, m.w, m.h, m.px, 4); this.pats.set(key, t) } return t }
   /** A gradient from p to q (document pixels). */
-  gradSrc(g: Gradient, kind: GradKind, x0: number, y0: number, x1: number, y1: number, rev = false, dither = true): Src { return { code: GRAD, u: { gl_: this.grad(g, rev), g0: [x0, y0, x1 - x0, y1 - y0], gk: KINDS[kind], gd: dither } } }
+  gradSrc(g: Gradient, kind: GradKind, x0: number, y0: number, x1: number, y1: number, rev = false, dither = true): Src { return { code: GRAD, u: { gdt: this.grad(g, rev), g0: [x0, y0, x1 - x0, y1 - y0], gk: KINDS[kind], gd: dither } } }
   /** A gradient laid over a box at an angle, the way fill layers and gradient overlays do it. */
   gradBox(g: Gradient, kind: GradKind, ang: number, scale: number, b: Rect, rev = false, ox = 0, oy = 0): Src {
     const w = b[2] - b[0], h = b[3] - b[1], cx = (b[0] + b[2]) / 2 + ox, cy = (b[1] + b[3]) / 2 + oy, a = ang * Math.PI / 180, c = Math.cos(a), s = -Math.sin(a)

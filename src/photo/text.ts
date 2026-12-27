@@ -4,7 +4,7 @@ import { cssOf } from './paint'
 import { mapM, quadBox, type M3 } from './transform'
 import type { Rect } from './gpu'
 
-export const TS0: TextStyle = { font: 'Figtree Variable', weight: 400, italic: false, size: 48, c: [0, 0, 0], track: 0, lead: 0, base: 0, sx: 100, sy: 100, caps: '', under: false, strike: false }
+export const TS0: TextStyle = { font: 'Montserrat', weight: 600, italic: false, size: 48, c: [0, 0, 0], track: 0, lead: 0, base: 0, sx: 100, sy: 100, caps: '', under: false, strike: false }
 export const mkText = (x: number, y: number, s: TextStyle, box?: { w: number; h: number }, align: TextData['align'] = 'left'): TextData => ({ text: '', runs: [{ n: 0, s }], align, x, y, box, m: [1, 0, 0, 1, 0, 0], aa: 'smooth' })
 export const styleAt = (t: TextData, i: number): TextStyle => { let p = 0; for (const r of t.runs) { if (i < p + r.n) return r.s; p += r.n } return t.runs[t.runs.length - 1].s }
 const same = (a: TextStyle, b: TextStyle) => JSON.stringify(a) === JSON.stringify(b)

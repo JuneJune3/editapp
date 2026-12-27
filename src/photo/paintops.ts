@@ -82,7 +82,7 @@ async function healNow(d: Doc, l: Layer, st: Stroke, t: ToolId, name: string, mo
     if (doc().id !== d.id) return
     // only where the brush went
     const px = all ? new Uint8ClampedArray(w * h * 4) : base; for (let i = 0; i < cov.length; i++) { const k = cov[i] / 255; if (k <= 0) continue; const j = i * 4; if (all) { px[j] = out[j]; px[j + 1] = out[j + 1]; px[j + 2] = out[j + 2]; px[j + 3] = cov[i] } else if (t === 'spot') for (let q = 0; q < 4; q++) px[j + q] = at(base, j + q) + (out[j + q] - at(base, j + q)) * k; else for (let q = 0; q < 4; q++) px[j + q] = out[j + q] }
-    edit(name, d => patch(d, l.id, q => all ? { ...q, pix: overlay(q, px, r, w, h) } : { ...q, pix: q.pix!.write(r[0] - q.x, r[1] - q.y, w, h, px) }))
+    edit(name, () => patch(d, l.id, q => all ? { ...q, pix: overlay(q, px, r, w, h) } : { ...q, pix: q.pix!.write(r[0] - q.x, r[1] - q.y, w, h, px) }))
   } catch (e) { revert(); fail(e) }
 }
 const overlay = (l: Layer, px: Uint8ClampedArray, r: Rect, w: number, h: number) => overS(l.pix ?? new Surface(4), l.x, l.y, Surface.from(px, w, h), r[0], r[1])

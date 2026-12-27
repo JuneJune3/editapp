@@ -61,7 +61,7 @@ function frame() {
   if (stale || lastDoc?.id !== o.doc.id) update(o.doc)
   const v = o.view, k = dpr(), d = o.doc, s = ps(), c = Math.cos(v.r), n = Math.sin(v.r), w = g.white(); let qk: Tex = w, chn = 0
   if (s.chan) { chn = ({ r: 1, g: 2, b: 3 } as any)[s.chan] ?? 4; if (chn === 4) qk = chanTex(d, s.chan) ?? w } else if (d.quick) { const t = flatMask(d.quick, d); qk = t }
-  g.g.pass(VIEW, { tex: g.out!, sl: d.sel ? g.sel(d.sel) : w, qk, cv: [g.canvas.width, g.canvas.height], ds: [d.w, d.h], cs: [c, n], sn: [-n, c], org: [v.x * k, v.y * k], z: v.z * k, ants: !!d.sel && s.show.edges && s.dlg?.k !== 'refine', tt: Math.floor(performance.now() / 110) % 8, qm: !!d.quick && !s.chan, chn, grid: s.show.pixels, dk: k, bgc: look.bg }, null)
+  g.g.pass(VIEW, { tex: g.out!, sl: d.sel ? g.sel(d.sel) : w, qk, cv: [g.canvas.width, g.canvas.height], ds: [d.w, d.h], cs: [c, n], sn: [-n, c], org: [v.x * k, v.y * k], z: v.z * k, ants: !!d.sel && s.show.edges && s.mode !== 'refine', tt: Math.floor(performance.now() / 110) % 8, qm: !!d.quick && !s.chan, chn, grid: s.show.pixels, dk: k, bgc: look.bg }, null)
   const x = over!.getContext('2d')!; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, over!.width, over!.height); x.setTransform(k, 0, 0, k, 0, 0); paintOver.f?.(x, over!.width / k, over!.height / k)
 }
 /** A mask or saved selection as a picture the size of the document. */
