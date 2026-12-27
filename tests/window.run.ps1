@@ -10,9 +10,9 @@ public static class W { public struct R { public int L, T, Rr, B; }
 function Say($n, $v, $i) { if (!$v) { $script:bad++ }; "$(if ($v) { 'ok  ' } else { 'FAIL' }) $n $i" }
 function Shot($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($p); $g.CopyFromScreen(0, 0, 0, 0, $p.Size); $p.Save("$out\$n.png") }
 function Rect { $r = New-Object W+R; [void][W]::GetWindowRect($h, [ref]$r); $r }
-function Drag($x, $y, $dx, $dy) { [void][W]::SetCursorPos($x, $y); Start-Sleep -m 300; [W]::mouse_event(2, 0, 0, 0, 0); for ($i = 1; $i -le 10; $i++) { Start-Sleep -m 40; [void][W]::SetCursorPos($x + $dx * $i / 10, $y + $dy * $i / 10) }; Start-Sleep -m 200; [W]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -m 800 }
+function Drag([int]$x, [int]$y, [int]$dx, [int]$dy) { [void][W]::SetCursorPos($x, $y); Start-Sleep -m 300; [W]::mouse_event(2, 0, 0, 0, 0); for ($i = 1; $i -le 10; $i++) { Start-Sleep -m 40; [void][W]::SetCursorPos($x + $dx * $i / 10, $y + $dy * $i / 10) }; Start-Sleep -m 200; [W]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -m 800 }
 $env:EDITAPP_TEST = '1'; $env:EDITAPP_ARGS = '--use-angle=swiftshader --enable-unsafe-swiftshader'; $d = "$out\window"; Remove-Item $d -Recurse -Force -ea 0; [void](mkdir $d -Force)
-$p = Start-Process $exe -ArgumentList "--user-data-dir=$d" -PassThru; Start-Sleep 9; $h = [W]::FindWindow('EditApp', $null); Say 'the window is there' ($h -ne 0); Shot 'window-1'
+$p = Start-Process $exe -ArgumentList "--user-data-dir=$d" -PassThru; Start-Sleep 9; $h = [W]::FindWindow('EditApp', [NullString]::Value); Say 'the window is there' ($h -ne 0); Shot 'window-1'
 [void][W]::MoveWindow($h, 0, 0, 900, 500, $true); Start-Sleep 1; $a = Rect; Say 'it keeps a smallest size' (($a.Rr - $a.L) -ge 1080 -and ($a.B - $a.T) -ge 640) "$($a.Rr - $a.L)x$($a.B - $a.T)"
 Drag 520 22 40 60; $b = Rect; Say 'the top bar moves the window' (($b.T - $a.T) -in 55..65) "$($a.T) to $($b.T)"
 Drag ($b.L + 400) ($b.T + 1) 0 -30; $c = Rect; Say 'the top edge changes its size' (($b.T - $c.T) -in 25..35 -and $b.B -eq $c.B) "$($b.T) to $($c.T)"; Shot 'window-2'

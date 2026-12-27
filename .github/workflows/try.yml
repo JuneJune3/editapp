@@ -1,4 +1,5 @@
 name: Try
+permissions: { contents: write }
 on: { push: { branches: [rust-shell] } }
 jobs:
   windows:
@@ -17,5 +18,5 @@ jobs:
           $env:EA_EXE = Resolve-Path release\win\EditApp.exe
           npx tsx tests/desktop.run.ts; $a = $LASTEXITCODE; pwsh tests/window.run.ps1 $env:EA_EXE (Resolve-Path test-out); exit ($a + $LASTEXITCODE)
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: try-shots, path: test-out/*.png, retention-days: 3 }
+        shell: bash
+        run: mkdir /tmp/s && cp test-out/*.png /tmp/s && cd /tmp/s && git init -q -b ci/rust-try && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Pictures" && git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci/rust-try
