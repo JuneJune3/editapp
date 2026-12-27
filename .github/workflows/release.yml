@@ -18,6 +18,9 @@ jobs:
       - run: npm test
       - run: cargo test --locked
         working-directory: shell
+      - name: Get the installer maker
+        shell: bash
+        run: for i in 1 2 3; do choco install nsis -y --no-progress && break; sleep 20; done; test -f "/c/Program Files (x86)/NSIS/makensis.exe"
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with: { name: EditApp-Setup, path: release/EditApp-Setup.exe, retention-days: 14 }
