@@ -39,9 +39,10 @@ jobs:
           $env:EA_EXE = Join-Path $at 'EditApp.exe'; $env:EA_KEEP = '1'
           npx tsx tests/desktop.run.ts; $a = $LASTEXITCODE
           npx tsx tests/link.run.ts; $b = $LASTEXITCODE
+          pwsh tests/window.run.ps1 $env:EA_EXE (Resolve-Path test-out); $c = $LASTEXITCODE
           Start-Process "$at\Uninstall EditApp.exe" -ArgumentList '/S' -Wait; Start-Sleep 8
           if (Test-Path $at) { gci $at -r | select -First 20; 'the uninstaller left things behind'; exit 1 }
-          exit ($a + $b)
+          exit ($a + $b + $c)
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: windows-shots, path: test-out/*.png, retention-days: 7 }

@@ -15,8 +15,7 @@ jobs:
       - shell: pwsh
         run: |
           $env:EA_EXE = Resolve-Path release\win\EditApp.exe
-          npx tsx tests/desktop.run.ts; $a = $LASTEXITCODE
-          npx tsx tests/link.run.ts; exit ($a + $LASTEXITCODE)
+          npx tsx tests/desktop.run.ts; $a = $LASTEXITCODE; pwsh tests/window.run.ps1 $env:EA_EXE (Resolve-Path test-out); exit ($a + $LASTEXITCODE)
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: try-shots, path: test-out/*.png, retention-days: 3 }
