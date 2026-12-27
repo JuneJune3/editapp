@@ -1,6 +1,6 @@
 # EditApp
 
-A free layer-based video editor for velocity edits, shakes, 3D and motion graphics. No watermark, and up to 5 people can edit a project together.
+A free layer-based video editor for velocity edits, shakes, 3D and motion graphics, with a full photo editor inside. No watermark, and up to 5 people can edit a project together.
 
 ![The editor](docs/img/editor.jpg)
 
@@ -57,6 +57,23 @@ Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 ## Templates
 
 Twenty ready-made templates come with the app and work right away, offline and without an account. Below them are the ones people share. **Use template** opens a copy with empty spots: pick your clips and photos all at once or one by one, add a song if you like, and change the words. The ready-made ones are written in `src/templates/starters.ts`; `npx tsx scripts/starters.ts` draws their previews and the website's templates page. **Make a template** turns any edit into one: say what goes in each spot, pick which words people can change, and keep it on your device or share it with everyone. Shared ones are up right away. One that's reported, or has certain words or links in it, is hidden until the app owner has looked; all of that is decided in the database (`supabase/migrations/20261224080000_everyone_shares_templates.sql`). People can also **apply to be a creator** and earn 2 AI credits each time someone new uses one of theirs. Earned credits never run out. Templates can be saved for offline use and remixed, and everyone who shares has a page. A **weekly challenge** has a new theme every Monday; the app owner checks each video before anyone sees it. **Clip battles** put two friends' clips side by side for their friends to vote on, and **Top creators** lists whose templates people use most.
+
+## Photo editor
+
+**Edit a photo** on the home screen opens a layered photo editor. It's free, works offline, and keeps your photos on your device.
+
+![The photo editor](docs/img/photo.jpg)
+
+- **Layers** of every kind: pixels, text, shapes, fills, 16 adjustments, groups and smart objects, with masks, clipping, 27 blend modes, Blend If and layer styles
+- **57 tools** in one column with the usual keys: marquees, lassos, object and quick selection, healing, clone, patch, brushes, gradients, a pen, shapes and type
+- **Selections** that find the subject by themselves, and Select and Mask for hair
+- **123 filters**, a gallery to stack them, Push & Reshape, and Light & Color for whole photos. On a smart object they stay editable
+- **86 brushes** (glass, cracks, smoke, splatter, watercolor, pixels), 49 styles, 87 shapes, 72 gradients, 38 patterns, and your own
+- **Files**: opens and saves its own `.editphoto` files with layers, opens layered `.psd` files, exports PNG, JPG, WebP and animated GIF, or puts the picture into a video project
+- **On a phone** the same editor sits at the bottom of the screen: sliders for size and opacity up the side, two fingers to undo or zoom, three to redo
+- **Ten short guides** under Help, such as neon text, a shattered portrait, a double exposure and smooth skin that keeps its texture
+
+**Ctrl+F** finds every tool and command by name.
 
 ## Clips and posting
 

@@ -34,3 +34,10 @@ describe('paths and selections', () => {
   it('walks a curve from end to end', () => { const f = P.flat(P.rectPath(2, 3, 5, 4)); expect(f[0]).toEqual([2, 3]); expect(Math.max(...f.map(p => p[0]))).toBe(7); expect(Math.max(...f.map(p => p[1]))).toBe(7) })
   it('adds, takes away and crosses', () => { const m = (x0: number, x1: number) => { const a = new Uint8Array(100); for (let y = 0; y < 10; y++) for (let x = x0; x < x1; x++) a[y * 10 + x] = 255; return a }, A = S.combine(null, m(0, 6), 10, 10, 'new')!, n = (s: any) => s ? s.a.reduce((p: number, v: number) => p + (v > 0 ? 1 : 0), 0) : 0; expect(A.box).toEqual([0, 0, 6, 10]); expect(n(S.combine(A, m(4, 9), 10, 10, 'add'))).toBe(90); expect(n(S.combine(A, m(4, 9), 10, 10, 'sub'))).toBe(40); expect(n(S.combine(A, m(4, 9), 10, 10, 'int'))).toBe(20); expect(S.combine(A, m(0, 10), 10, 10, 'sub')).toBe(null) })
 })
+describe('layered files', () => {
+  it('opens a .psd with its groups, names, places, opacity and blend modes', async () => {
+    const { readFileSync } = await import('node:fs'), { readLayered } = await import('../src/photo/io/layered'), b = readFileSync('tests/media/layers.psd'), d = readLayered(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, 'x')
+    expect([d.w, d.h]).toEqual([40, 30]); expect(d.layers.map(l => [l.name, l.kind])).toEqual([['Group A', 'group'], ['Red box', 'pixel']]); const k = d.layers[0].kids![0]; expect([k.name, k.op, k.blend, k.vis, k.x, k.y]).toEqual(['Blue – ü', 50, 'multiply', false, 20, 10])
+    expect([...k.pix!.read(0, 0, 1, 1)]).toEqual([0, 80, 255, 255]); expect(d.layers[1].pix!.box).toEqual([0, 0, 20, 10])
+  })
+})

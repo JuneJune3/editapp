@@ -101,6 +101,24 @@ Everything here looks at small pictures or short stretches of sound, one at a ti
 | Sounds and voices | `src/ai/sounds.ts`, `src/engine/voicefx.ts` | Written as formulas, so there's nothing to download or license |
 | Edit by typing | `worker/prompts.js`, `src/ai/command.ts` | The AI may only answer with steps from a fixed list. The app checks each one and builds it itself |
 
+## Photo editor
+
+Everything is in `src/photo`, loaded only when someone opens it.
+
+| | Where | How |
+| --- | --- | --- |
+| Pixels | `surface.ts` | A layer is a set of 256 by 256 tiles that never change once made. A brush stroke makes new tiles only where it went, so an undo step costs almost nothing and going back is instant |
+| Showing it | `gpu.ts`, `engine.ts`, `fx.ts` | The layers are put together on the graphics chip, and only the part that changed is drawn again. Blend modes, masks, clipping, Blend If and layer styles are shaders |
+| Painting | `brush.ts`, `paintops.ts` | The brush runs on the processor, dab by dab, so a stroke looks the same everywhere. Healing, clone, smudge and the background eraser are the same brush with another rule for what a dab does |
+| Smart objects | `smart.ts` | A document inside the document. Moving, bending or filtering starts from what's inside every time, so nothing wears out |
+| Filters | `filters/` | Each is a small description: its settings and the steps it draws. They run on a layer, a mask, a smart object or the preview tiles alike |
+| Heavy tools | `algo/` | Selections, edges, healing, filling and content-aware scaling run in a worker, so the page never stands still. If a browser can't do that, they run on the page |
+| Presets | `presets/` | Brush tips, patterns, shapes, gradients and styles are written as formulas and paths. There's nothing to download or license |
+| Layouts | `ui/`, `mobile/` | One set of panels and windows. On a phone the windows become sheets that push the picture up instead of covering it |
+| Files | `io/` | Work is saved tile by tile as you go. `.editphoto` is the same thing in one file. `.psd` files are read for their layers, groups, masks and blend modes |
+
+`tests/photo.run.ts` uses it with a real mouse, keys and fingers. With `all` it runs every menu command, filter and tool once.
+
 ## Clip battles
 
 A battle is a row nobody can read directly; database functions decide who may see it. The friend who's asked can't see the other clip until theirs is in. After that, friends of either person can watch and vote for two days, and the score stays hidden until you've voted. The videos sit in a private bucket with the same rules, and each person's app removes its own when nobody needs them.
