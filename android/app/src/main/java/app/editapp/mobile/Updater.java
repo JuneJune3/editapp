@@ -42,7 +42,7 @@ import org.json.JSONObject;
  */
 final class Updater {
     private Updater() { }
-    private static final String TAG = "EditAppUpdate", FEED = "https://api.github.com/repos/JuneJune3/editapp/releases/latest", FROM = "https://github.com/JuneJune3/editapp/releases/download/";
+    private static final String TAG = "EditAppUpdate", FEED = "https://api.github.com/repos/JuneJune3/editapp/releases/latest", ALL = "https://api.github.com/repos/JuneJune3/editapp/releases?per_page=15", FROM = "https://github.com/JuneJune3/editapp/releases/download/";
     static final int LOOK = 71, INSTALL = 72;
     static final String STATUS = "app.editapp.mobile.UPDATE_STATUS";
     private static final long LOOK_AGAIN = 6 * 3600_000L, SETTLE = 10 * 60_000L;
@@ -64,6 +64,13 @@ final class Updater {
     static boolean silent() { return Build.VERSION.SDK_INT >= 31; }
     static boolean auto(Context c) { return prefs(c).getBoolean("auto", true); }
     static void setAuto(Context c, boolean on) { prefs(c).edit().putBoolean("auto", on).apply(); if (on) plan(c); else { JobScheduler j = c.getSystemService(JobScheduler.class); j.cancel(LOOK); j.cancel(INSTALL); } }
+
+    /** Whether versions that aren't out for everyone yet count too. The page only says so for people with Plus. */
+    static boolean beta(Context c) { return prefs(c).getBoolean("beta", false); }
+    static void setBeta(Context c, boolean on) {
+        prefs(c).edit().putBoolean("beta", on).remove("looked").apply();
+        if (!on) { apk(c).delete(); prefs(c).edit().remove("version").remove("seen").apply(); now = "idle"; }
+    }
 
     private static String mine(Context c) { try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "0"; } }
     static boolean newer(String a, String b) {
@@ -97,11 +104,12 @@ final class Updater {
     }
     private static void check(Context c, boolean byHand) throws Exception {
         tell(c, "look", 0);
-        String feed = FEED; boolean test = false;
+        String feed = beta(c) ? ALL : FEED; boolean test = false;
         File over = new File(c.getFilesDir(), "feed");   // test builds can be pointed at a pretend release
         if (debug(c) && over.exists()) { feed = new String(Files.readAllBytes(over.toPath()), StandardCharsets.UTF_8).trim(); test = true; }
-        JSONObject rel = new JSONObject(text(feed));
+        JSONObject rel = pick(text(feed).trim(), beta(c));
         prefs(c).edit().putLong("looked", System.currentTimeMillis()).apply();
+        if (rel == null) { tell(c, "ok", 0); return; }
         String v = rel.getString("tag_name").replaceFirst("^v", "");
         if (!newer(v, mine(c))) { tell(c, "ok", 0); return; }
         prefs(c).edit().putString("seen", v).apply();
@@ -127,6 +135,16 @@ final class Updater {
         File f = apk(c); f.delete(); if (!part.renameTo(f)) throw new IOException("couldn\u2019t keep the download");
         prefs(c).edit().putString("version", v).putBoolean("tap", false).apply();
         tell(c, "ready", 1);
+    }
+    /** The newest release in GitHub's answer: a single one, or a list that also has betas in it. */
+    private static JSONObject pick(String s, boolean beta) throws org.json.JSONException {
+        if (!s.startsWith("[")) return new JSONObject(s);
+        JSONArray l = new JSONArray(s); JSONObject best = null;
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject r = l.getJSONObject(i); if (r.optBoolean("draft") || (!beta && r.optBoolean("prerelease"))) continue;
+            if (best == null || newer(r.getString("tag_name").replaceFirst("^v", ""), best.getString("tag_name").replaceFirst("^v", ""))) best = r;
+        }
+        return best;
     }
     /** Refuse anything that isn't this app, newer, and signed with the same key. Android checks this too. */
     private static void genuine(Context c, File f) throws Exception {

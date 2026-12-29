@@ -169,6 +169,17 @@ Texting is a table with rules: only friends can write to each other, and only th
 
 The Windows app and the APK look at the latest GitHub release. On Android the APK is checked against the published size and SHA-256, has to carry the same signature, downloads on Wi-Fi and installs while the app isn't in use.
 
+### Beta updates
+
+People with Plus can switch on beta updates. A beta is an ordinary GitHub release marked as a pre-release, which the normal update check never sees. When it turns out well the mark comes off, so everyone gets the very same files. If it doesn't, the next number fixes it.
+
+1. Give `package.json` a new version, write `docs/releases/vX.md`, put the version in `.github/beta.json`, and push to `next`.
+2. Put the signed Android app on `signed-android`, then run the build on `next` again. It publishes the beta.
+3. For the web app, put the version and the SHA-256 of `EditApp-web.tgz` in `.github/beta.json` on `main`. The website then has it at `/beta/`, next to the one everyone uses. Both share projects, settings and the sign-in.
+4. To release it for everyone, bring `main` up to `next`.
+
+A beta may only add things to the database, because everyone else is still on the old version. The offer is made only to people with Plus, but the files are on a public release page, like the source code, so this is an early look and not a lock.
+
 ## EditApp Plus and tips
 
 The Plus effects are data, not code: a list of drawing steps that `src/plus/run.ts` carries out. That list isn't in the app or this repository. It's in the `private.plus_pack` table, and the `plus_pack()` function returns it only when the signed-in person has Plus. The app checks its fingerprint, uses it, and keeps a copy encrypted with a key the browser won't export, tied to the account and valid for a week at most. Turning the clock back, editing the app's state or copying the file to another account gives nothing.

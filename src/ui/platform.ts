@@ -17,7 +17,7 @@ export interface Desktop {
   reveal(path: string): void
   getData(key: string): Promise<string | null>
   setData(key: string, text: string | null): Promise<void>
-  link(which: string): void
+  link(which: string, version?: string): void
   /** Open a sign-in page in the real browser. */
   signin(url: string): void
   win(a: 'min' | 'max' | 'close' | 'full'): void
@@ -26,7 +26,7 @@ export interface Desktop {
   /** The browser handed the sign-in back through editapp://auth. */
   onAuth(f: (url: string) => void): void
   reallyClose(): void
-  update(): Promise<string | null>
+  update(beta?: boolean): Promise<string | null>
 }
 export const desktop: Desktop | undefined = (globalThis as any).desktop
 if (desktop) io.files = { size: p => desktop.size(p), read: (p, s, e) => desktop.read(p, s, e) }

@@ -10,7 +10,10 @@ import { cx } from '../ui/bits'
 import { desktop, isNative, isPhone } from '../ui/platform'
 import { fail, set, toast, useS } from '../ui/store'
 import { savedTemplates } from '../templates/saved'
-import { useUpdate, autoUpdates, checkUpdate, installUpdate, VERSION } from '../ui/update'
+import { inBeta, useBeta } from '../ui/beta'
+import { hasPlus } from './plus'
+import { askPlus } from '../plus/gate'
+import { useUpdate, autoUpdates, checkUpdate, installUpdate, setBeta, VERSION } from '../ui/update'
 import { closeAccount, openAccount } from './Account'
 import { openCustomize } from './Customize'
 import { dropSpeech, getSpeech, SPEECH_MB, speechReady, useSpeech } from '../ai/local/speech'
@@ -24,7 +27,7 @@ const Sw = ({ on, name, go, off }: { on: boolean; name: string; go: (v: boolean)
 const Seg = <T extends string | number>({ v, opts, go, name }: { v: T; opts: [T, string][]; go: (v: T) => void; name: string }) => <div className="m-seg" role="group" aria-label={name}>{opts.map(([k, n]) => <button key={k} aria-pressed={v === k} onClick={() => go(k)}>{n}</button>)}</div>
 
 export function SettingsPage() {
-  const s = useSettings(), who = useAcc(x => x.me), prof = useProfile(x => x.p), sync = useSync(), on = useNet(x => x.on), mode = useS(x => x.mode), q = useS(x => x.quality), blur = useS(x => x.blur), snap = useS(x => x.snap), off = useS(x => x.offline), pack = usePack(), hear = useSpeech(), upd = useUpdate(), color = useCanColor()
+  const s = useSettings(), who = useAcc(x => x.me), prof = useProfile(x => x.p), sync = useSync(), on = useNet(x => x.on), mode = useS(x => x.mode), q = useS(x => x.quality), blur = useS(x => x.blur), snap = useS(x => x.snap), off = useS(x => x.offline), pack = usePack(), hear = useSpeech(), beta = useBeta(), plus = hasPlus(), upd = useUpdate(), color = useCanColor()
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]), [used, setUsed] = useState<number | null>(null), [saved, setSaved] = useState(0), [bin, setBin] = useState(false), gone = who && s.sync ? sync.far.filter(f => f.gone_at) : [], [note, setNote] = useState(typeof Notification === 'undefined' ? 'none' : Notification.permission)
   useEffect(() => { void navigator.mediaDevices?.enumerateDevices?.().then(d => setMics(d.filter(x => x.kind === 'audioinput' && x.label))).catch(() => {}); if (!desktop) void navigator.storage?.estimate?.().then(e => setUsed(e.usage ?? null)).catch(() => {}); void packReady(); void speechReady(); void savedTemplates().then(l => setSaved(l.length)) }, [])
   return <div className="st">
@@ -58,7 +61,8 @@ export function SettingsPage() {
     {used !== null && <Row name="Space used on this device" hint="Mostly the clips you've imported."><span>{used > 1e9 ? (used / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(used / 1e6)) + ' MB'}</span></Row>}
 
     <h3>About</h3>
-    <Row name={`EditApp ${VERSION}`} hint={upd.state === 'new' ? `Version ${upd.version} is out.` : upd.state === 'get' ? `Getting version ${upd.version}, ${Math.round(upd.done * 100)}%` : upd.state === 'ready' ? `Version ${upd.version} is ready.` : upd.state === 'ok' ? 'You have the newest version.' : undefined}>{(desktop || isNative) && (upd.state === 'ready' || upd.state === 'new' ? <button className="c-b pri" onClick={() => void installUpdate().catch(fail)}><Download size={15} />Update</button> : <button className="c-b" disabled={upd.state === 'look' || upd.state === 'get' || !on} onClick={() => void checkUpdate(true).catch(fail)}>{upd.state === 'look' ? 'Checking…' : 'Check for updates'}</button>)}</Row>
+    <Row name={`EditApp ${VERSION}${inBeta ? ' beta' : ''}`} hint={upd.state === 'new' ? `Version ${upd.version} is out.` : upd.state === 'get' ? `Getting version ${upd.version}, ${Math.round(upd.done * 100)}%` : upd.state === 'ready' ? `Version ${upd.version} is ready.` : upd.state === 'ok' ? 'You have the newest version.' : undefined}>{(desktop || isNative) && (upd.state === 'ready' || upd.state === 'new' ? <button className="c-b pri" onClick={() => void installUpdate().catch(fail)}><Download size={15} />Update</button> : <button className="c-b" disabled={upd.state === 'look' || upd.state === 'get' || !on} onClick={() => void checkUpdate(true).catch(fail)}>{upd.state === 'look' ? 'Checking…' : 'Check for updates'}</button>)}</Row>
+    <Row name="Beta updates" hint={plus ? 'New versions before everyone else. They can have bugs. Your projects stay where they are.' : 'New versions before everyone else. Comes with EditApp Plus.'}><Sw name="Beta updates" on={beta} go={v => { if (v && !hasPlus()) return askPlus({ what: 'look', name: '' }); void setBeta(v).catch(fail) }} /></Row>
     {isNative && <Row name="Update by itself" hint="New versions download on Wi-Fi and install while you're not using the app."><Sw name="Update by itself" on={s.updates} go={v => { change({ updates: v }); void autoUpdates(v).then(() => { if (v) void checkUpdate(true) }).catch(() => {}) }} /></Row>}
     <p className="st-links">{[['Privacy', 'https://editapp.pages.dev/privacy.html'], ['Terms', 'https://editapp.pages.dev/terms.html'], ['Report a problem', 'https://github.com/JuneJune3/editapp/issues'], ['Source code', 'https://github.com/JuneJune3/editapp'], ['Credits', 'https://github.com/JuneJune3/editapp/blob/main/NOTICE.md']].map(([n, u]) => <a key={u} href={u} target="_blank" rel="noreferrer">{n}<ExternalLink size={12} /></a>)}</p>
   </div>

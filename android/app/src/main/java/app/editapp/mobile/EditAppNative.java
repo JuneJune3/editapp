@@ -133,6 +133,7 @@ public class EditAppNative extends Plugin {
     public void updateState(PluginCall call) {
         boolean on = Boolean.TRUE.equals(call.getBoolean("auto", true));
         if (on != Updater.auto(getContext())) Updater.setAuto(getContext(), on);
+        Boolean beta = call.getBoolean("beta"); if (beta != null && beta != Updater.beta(getContext())) Updater.setBeta(getContext(), beta);
         call.resolve(Updater.state(getContext()));
     }
     @PluginMethod

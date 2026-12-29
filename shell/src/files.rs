@@ -108,6 +108,11 @@ fn part(p: &Path) -> PathBuf { let mut s = p.as_os_str().to_owned(); s.push(".pa
 
 /** Is version a newer than b? */
 pub fn newer(a: &str, b: &str) -> bool { let n = |s: &str| { let mut v: Vec<u32> = s.trim_start_matches('v').split('.').map(|x| x.parse().unwrap_or(0)).collect(); v.resize(3, 0); v }; n(a) > n(b) }
+/** The newest version in GitHub's answer: one release, or a list that also has betas in it. */
+pub fn latest(v: &serde_json::Value, beta: bool) -> Option<String> {
+    let one = |r: &Value| (r["draft"] != true && (beta || r["prerelease"] != true)).then(|| r["tag_name"].as_str().map(|t| t.trim_start_matches('v').to_string())).flatten();
+    match v.as_array() { Some(l) => l.iter().filter_map(one).fold(None, |m: Option<String>, x| if m.as_deref().is_none_or(|m| newer(&x, m)) { Some(x) } else { m }), None => one(v) }
+}
 pub fn percent(s: &str) -> String {
     let b = s.as_bytes(); let (mut o, mut i) = (Vec::with_capacity(b.len()), 0);
     while i < b.len() { if b[i] == b'%' { if let Some(h) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) { o.push(h); i += 3; continue } } o.push(b[i]); i += 1 }
@@ -147,6 +152,10 @@ mod tests {
     #[test] fn a_video_appears_only_when_done() {
         let d = tmp("d"); let s = Files::new(d.join("data")); let f = d.join("o.mp4"); fs::write(&f, b"old").unwrap(); let w = s.writer(f.clone()).unwrap(); s.write(w, b"cd", 2).unwrap(); s.write(w, b"ab", 0).unwrap(); assert_eq!(fs::read(&f).unwrap(), b"old"); assert!(!s.was_made(&text(&f))); s.close(w, true).unwrap(); assert_eq!(fs::read(&f).unwrap(), b"abcd"); assert!(s.was_made(&text(&f)) && s.write(w, b"x", 0).is_err());
         let w = s.writer(d.join("p.mp4")).unwrap(); s.close(w, false).unwrap(); assert!(!d.join("p.mp4.part").exists() && !d.join("p.mp4").exists()); s.allow(&text(&f)); assert!(s.writer(f).is_err());
+    }
+    #[test] fn betas_are_only_for_those_who_asked() {
+        let l = serde_json::json!([{"tag_name": "v0.6.1", "prerelease": true}, {"tag_name": "v0.7.0", "draft": true}, {"tag_name": "v0.5.0", "prerelease": false}]);
+        assert_eq!(latest(&l, true).unwrap(), "0.6.1"); assert_eq!(latest(&l, false).unwrap(), "0.5.0"); assert_eq!(latest(&l[2], false).unwrap(), "0.5.0"); assert_eq!(latest(&serde_json::json!({"message": "slow down"}), true), None);
     }
     #[test] fn small_things() {
         assert!(newer("v0.10.0", "0.9.9") && !newer("0.4.0", "0.4.0") && !newer("0.3.9", "0.4")); assert_eq!(range("bytes=2-4", 10), Some((2, 5))); assert_eq!(range("bytes=2-", 10), Some((2, 10))); assert_eq!(range("bytes=-3", 10), Some((7, 10))); assert_eq!(range("bytes=10-", 10), None);

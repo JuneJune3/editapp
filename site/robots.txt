@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /auth/
+Disallow: /beta/
 Disallow: /open/
 Disallow: /plus/
 

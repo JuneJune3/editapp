@@ -42,6 +42,7 @@ export function Gets({ trial }: { trial?: boolean }) {
     {one(`${PLUS_TRANSITIONS.length} transitions`, `and ${PLUS_PRESETS.length} animations`)}
     {one(`${PLUS_LOOKS.length} text looks`, `and ${PLUS_ANIMS.length} text animations`)}
     {one(`${trial ? 30 : o?.credits ?? 100} AI credits`, o?.sale ? 'a day for the AI tools' : 'every day')}
+    {one('Beta updates', 'before everyone else')}
   </ul>
 }
 /** A Plus effect at work: the moving preview, over its picture until it has loaded. */

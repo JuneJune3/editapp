@@ -83,7 +83,7 @@ fn ask(id: u64, post: bool, uri: String, range: Option<String>, body: Vec<u8>) {
         // settings are written one after another, in the order the page sent them
         "getData" => { let k = s(0); on(&app().settings, Box::new(move || back(f.get_data(&k).map(|v| Out::Json(v.into()))))) }
         "setData" => { let (k, v) = (s(0), a.get(1).and_then(Value::as_str).map(String::from)); on(&app().settings, Box::new(move || back(f.set_data(&k, v.as_deref()).map(|_| Out::Json(Value::Null))))) }
-        "update" => { std::thread::spawn(move || back(js(update()))); }
+        "update" => { let beta = a.first() == Some(&Value::Bool(true)); std::thread::spawn(move || back(js(update(beta)))); }
         "clipReady" => back(js(app().clip.ready())),
         "clipSetup" => { std::thread::spawn(move || back(app().clip.setup(&progress()).map(|_| Out::Json(Value::Null)))); }
         "clipFetch" => { let (u, h, r) = (s(0), n(2), a.get(1).and_then(Value::as_array).and_then(|r| Some((r.first()?.as_f64()?, r.get(1)?.as_f64()?)))); std::thread::spawn(move || back(app().clip.get(&u, r, h, &progress()).map(|p| { app().files.allow(&p); Out::Json(p.into()) }))); }
@@ -93,7 +93,7 @@ fn ask(id: u64, post: bool, uri: String, range: Option<String>, body: Vec<u8>) {
     }
 }
 fn progress() -> Send_ { Arc::new(|m| later(move || tell("clip", m))) }
-fn update() -> Option<String> { let t = http::text("https://api.github.com/repos/JuneJune3/editapp/releases/latest").ok()?; let v: Value = serde_json::from_str(&t).ok()?; let v = v["tag_name"].as_str()?.trim_start_matches('v').to_string(); files::newer(&v, VERSION).then_some(v) }
+fn update(beta: bool) -> Option<String> { let t = http::text(&format!("https://api.github.com/repos/JuneJune3/editapp/releases{}", if beta { "?per_page=15" } else { "/latest" })).ok()?; let v = files::latest(&serde_json::from_str(&t).ok()?, beta)?; files::newer(&v, VERSION).then_some(v) }
 
 const KINDS: [(&str, &str, &str); 3] = [("png", "Picture", "png"), ("jpg", "Picture", "jpg"), ("preset", "EditApp preset", "eapreset")];
 fn main_ask(name: &str, a: &[Value]) -> Reply {
@@ -107,7 +107,7 @@ fn main_ask(name: &str, a: &[Value]) -> Reply {
         "writer" => { let (dir, label, end) = out_kind(s(0)); let Some(p) = save(dir, s(0), label, end)? else { return js(Value::Null) }; let t = files::text(&p); js(json!({"id": f.writer(p)?, "path": t})) }
         "reveal" => { if f.was_made(s(0)) { reveal(s(0)) } js(Value::Null) }
         "clipShow" => { shell_open(&files::text(app().clip.out())); js(Value::Null) }
-        "link" => { match s(0) { "repo" => shell_open(REPO), "releases" => shell_open(&format!("{REPO}/releases/latest")), "youtube" => shell_open("https://www.youtube.com/upload"), "tiktok" => shell_open("https://www.tiktok.com/tiktokstudio/upload"), "instagram" => shell_open("https://www.instagram.com/"), _ => {} } js(Value::Null) }
+        "link" => { match s(0) { "repo" => shell_open(REPO), "releases" => shell_open(&if !s(1).is_empty() && s(1).chars().all(|c| c.is_ascii_digit() || c == '.') { format!("{REPO}/releases/tag/v{}", s(1)) } else { format!("{REPO}/releases/latest") }), "youtube" => shell_open("https://www.youtube.com/upload"), "tiktok" => shell_open("https://www.tiktok.com/tiktokstudio/upload"), "instagram" => shell_open("https://www.instagram.com/"), _ => {} } js(Value::Null) }
         // Sign-in opens in the real browser, so the person sees the address they are typing into.
         "signin" => { if AUTH.iter().any(|x| s(0).starts_with(x)) && s(0).is_ascii() && !s(0).contains(['"', ' ']) { shell_open(s(0)) } js(Value::Null) }
         "win" => { unsafe { match s(0) { "min" => { let _ = ShowWindow(hwnd(), SW_MINIMIZE); } "max" => { let _ = ShowWindow(hwnd(), if IsZoomed(hwnd()).as_bool() { SW_RESTORE } else { SW_MAXIMIZE }); } "close" => { let _ = PostMessageW(Some(hwnd()), WM_CLOSE, WPARAM(0), LPARAM(0)); } "full" => full(FULL.get().is_none()), _ => {} } } js(Value::Null) }

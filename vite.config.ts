@@ -18,9 +18,11 @@ const offline = () => ({
     const pub = (d: string): string[] => readdirSync(join('public', d), { withFileTypes: true }).flatMap(f => f.isDirectory() ? pub(join(d, f.name)) : [join(d, f.name).replace(/\\/g, '/')])
     const files = ['./', ...Object.keys(bundle).filter(f => f !== 'index.html'), ...pub('')].filter(f => !/\.woff$|\.map$/.test(f) && !f.startsWith('ai/') && !/^(tpl|fx)\/.*\.mp4$/.test(f))
     const id = createHash('sha1').update(Object.keys(bundle).sort().join() + JSON.stringify(files)).digest('hex').slice(0, 12)
-    writeFileSync('site/app/sw.js', `const C='editapp-${id}',P='${PACK.cache}',F=${JSON.stringify(files)};
+    // what the app and its beta ask each other: which version is over there?
+    writeFileSync('site/app/version.json', JSON.stringify({ version: JSON.parse(readFileSync('package.json', 'utf8')).version }))
+    writeFileSync('site/app/sw.js', `const B=location.pathname.startsWith('/beta/'),S=B?'beta-':'editapp-',C=S+'${id}',P=(B?'beta-':'')+'${PACK.cache}',F=${JSON.stringify(files)};
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'}))))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('editapp-')&&n!==C&&n!==P).map(n=>caches.delete(n))))));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith(S)&&n!==C&&n!==P).map(n=>caches.delete(n))))));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
 if(/\\/ai\\/[^/]+$/.test(u.pathname))return e.respondWith(caches.open(P).then(async c=>(await c.match(e.request,{ignoreSearch:true}))||fetch(e.request).then(r=>{if(r.ok&&r.status===200)c.put(e.request.url,r.clone());return r})));
 e.respondWith(caches.open(C).then(async c=>(await c.match(e.request.mode==='navigate'?'./':e.request,{ignoreSearch:true}))||fetch(e.request)))});`)

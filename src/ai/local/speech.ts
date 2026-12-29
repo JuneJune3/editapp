@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Asset } from '../../core/types'
 import { online } from '../../cloud/net'
 import { desktop, isNative, isPhone } from '../../ui/platform'
+import { PACK_BOX } from '../../account/packs'
 import type { Seg } from '../words'
 import { extractPcm } from '../wav'
 import META from '../../../scripts/speech/pieces.json'
@@ -22,7 +23,7 @@ const key = (f: string) => 'https://editapp.pages.dev/speech/' + f
 
 export async function speechReady(): Promise<boolean> {
   if (useSpeech.getState().state === 'get') return false; let have = false
-  try { if (await caches.has(BOX)) { const c = await caches.open(BOX); have = (await Promise.all(pieces.map(p => c.match(key(p[0]))))).every(Boolean); if (have && RUN.length) { const r = await caches.open(__PACK__.cache); have = (await Promise.all(RUN.map(f => r.match(here(f[0]))))).every(Boolean) } } } catch { /* private windows */ }
+  try { if (await caches.has(BOX)) { const c = await caches.open(BOX); have = (await Promise.all(pieces.map(p => c.match(key(p[0]))))).every(Boolean); if (have && RUN.length) { const r = await caches.open(PACK_BOX); have = (await Promise.all(RUN.map(f => r.match(here(f[0]))))).every(Boolean) } } } catch { /* private windows */ }
   useSpeech.setState({ state: have ? 'have' : 'none' }); return have
 }
 const print = async (b: ArrayBuffer) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('')
@@ -44,7 +45,7 @@ export const getSpeech = () => running ??= (async () => {
     for (const k of await caches.keys()) if (k.startsWith('speech-') && k !== BOX) await caches.delete(k)
     const c = await caches.open(BOX)
     for (const p of pieces) { if (!await c.match(key(p[0]))) await c.put(key(p[0]), new Response(await piece(p, n => useSpeech.setState({ done: (got + n) / all })))); got += p[1]; useSpeech.setState({ done: got / all }) }
-    if (RUN.length) { const r = await caches.open(__PACK__.cache); for (const [f, n] of RUN) { if (!await r.match(here(f))) { const x = await fetch(here(f), { cache: 'reload' }); if (!x.ok) throw new Error('The download stopped. Try again.'); await r.put(here(f), x) } got += n; useSpeech.setState({ done: got / all }) } }
+    if (RUN.length) { const r = await caches.open(PACK_BOX); for (const [f, n] of RUN) { if (!await r.match(here(f))) { const x = await fetch(here(f), { cache: 'reload' }); if (!x.ok) throw new Error('The download stopped. Try again.'); await r.put(here(f), x) } got += n; useSpeech.setState({ done: got / all }) } }
     useSpeech.setState({ state: 'have', done: 1 }); void navigator.storage?.persist?.().catch(() => {})
   } catch (e) { useSpeech.setState({ state: 'none', done: 0 }); throw e instanceof TypeError ? new Error('The download stopped. Check your connection and try again.') : (e as Error).name === 'QuotaExceededError' ? new Error('There isn’t enough room on this device.') : e }
 })().finally(() => { running = null })

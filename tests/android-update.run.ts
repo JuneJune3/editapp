@@ -4,10 +4,11 @@ import { _android } from 'playwright-core'
 import { createHash } from 'crypto'
 import { readFileSync } from 'fs'
 import { createServer } from 'http'
-const apk = readFileSync('/tmp/newer.apk'), sum = createHash('sha256').update(apk).digest('hex'); let lie = true, gets = 0
+const apk = readFileSync('/tmp/newer.apk'), sum = createHash('sha256').update(apk).digest('hex'); let lie = true, gets = 0, old = '0.0.1'
 createServer((q, r) => {
   const at = 'http://10.0.2.2:8123'
-  if (q.url === '/latest.json') return r.end(JSON.stringify({ tag_name: 'v9.9.9', assets: [{ name: 'EditApp.apk', size: apk.length, browser_download_url: at + '/EditApp.apk' }, { name: 'EditApp.apk.sha256', size: 80, browser_download_url: at + '/EditApp.apk.sha256' }] }))
+  // a list, the way it looks to someone with betas on: the newest one isn't out for everyone yet
+  if (q.url === '/latest.json') return r.end(JSON.stringify([{ tag_name: 'v' + old, assets: [] }, { tag_name: 'v9.9.9', prerelease: true, assets: [{ name: 'EditApp.apk', size: apk.length, browser_download_url: at + '/EditApp.apk' }, { name: 'EditApp.apk.sha256', size: 80, browser_download_url: at + '/EditApp.apk.sha256' }] }]))
   if (q.url === '/EditApp.apk.sha256') return r.end((lie ? sum.replace(/^./, c => c === '0' ? '1' : '0') : sum) + '  EditApp.apk\n')
   if (q.url === '/EditApp.apk') { gets++; r.setHeader('content-length', apk.length); return r.end(apk) } r.statusCode = 404; r.end()
 }).listen(8123)
@@ -20,8 +21,9 @@ try {
   const was = await version(); console.log('installed', was)
   await sh(`run-as ${P} sh -c 'echo http://10.0.2.2:8123/latest.json > files/feed'`); let p = await start()
   const first = await ask(p, 'updateState', '{ auto: true }'); ok('it knows Android hasn’t allowed updates yet', first.allowed === false, first)
+  const plain = await ask(p, 'updateCheck', '{ now: true }'); ok('a beta isn’t offered to someone who didn’t ask for it', plain.state === 'ok', plain); await wait(6000); await ask(p, 'updateState', '{ auto: true, beta: true }')
   const broken = await ask(p, 'updateCheck', '{ now: true }'); ok('a damaged download is refused', /damaged/.test(broken.error ?? ''), broken); ok('and thrown away', !(await sh(`run-as ${P} ls files/update`)).includes('EditApp.apk'))
-  lie = false; await sh(`am force-stop ${P}`); await sh(`run-as ${P} rm -f shared_prefs/updates.xml`); await sh(`appops set ${P} REQUEST_INSTALL_PACKAGES allow`); p = await start(); ok('it finds and downloads the new version by itself', await until(async () => (await ask(p, 'updateState', '{ auto: true }')).state === 'ready', 90000), await ask(p, 'updateState', '{ auto: true }'))
+  lie = false; await sh(`am force-stop ${P}`); await sh(`run-as ${P} rm -f shared_prefs/updates.xml`); await sh(`appops set ${P} REQUEST_INSTALL_PACKAGES allow`); p = await start(); await wait(6000); await ask(p, 'updateState', '{ auto: true, beta: true }'); await ask(p, 'updateCheck', '{ now: false }'); ok('with betas on it finds and downloads the new version by itself', await until(async () => (await ask(p, 'updateState', '{ auto: true }')).state === 'ready', 90000), await ask(p, 'updateState', '{ auto: true }'))
   await d.screenshot({ path: 'shots/update-1.png' }); const s = await ask(p, 'updateState', '{ auto: true }'); ok('and needs no tap', s.allowed === true && s.tap === false && s.version === '9.9.9', s)
   await sh(`cmd jobscheduler run -f ${P} 72`); await wait(4000); ok('it doesn’t update while the app is open', (await version()) === was)
   await sh('input keyevent 3'); ok('leaving the app plans the update', await until(async () => !/not find/.test(await sh(`cmd jobscheduler run -f ${P} 72`)), 30000)); ok('once the app is closed it installs itself, with nobody touching the phone', await until(async () => (await version()) === '9.9.9', 90000), await version()); await d.screenshot({ path: 'shots/update-2.png' })
