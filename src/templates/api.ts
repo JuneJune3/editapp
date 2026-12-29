@@ -38,8 +38,8 @@ const BUCKET = 'templates'
 
 const err = (e: { message: string } | null) => { if (e) throw plain(e) }
 
-export async function feed(sort: Sort, q = '', mine = false): Promise<Template[]> {
-  let r = supa().from('templates').select(mine ? COLS + ',hidden,flag' : COLS).limit(mine ? 300 : 60)
+export async function feed(sort: Sort, q = '', mine = false, from = 0): Promise<Template[]> {
+  let r = supa().from('templates').select(mine ? COLS + ',hidden,flag' : COLS).range(from, from + (mine ? 299 : 59))
   if (mine) r = r.eq('creator', me()?.id ?? '')
   const s = q.trim().replace(/[%,()]/g, ' ').trim()
   if (s) r = r.or(`name.ilike.%${s}%,creator_name.ilike.%${s}%,about.ilike.%${s}%`)
@@ -148,6 +148,15 @@ export async function useTemplate(t: Template, remix = false): Promise<boolean> 
   openNew(p); set({ time: 0 }); void usedFonts()
   useFill.setState({ open: !remix, slots: Object.keys(p.assets) })
   return true
+}
+/** Several templates in one edit, one after the other. */
+export const MOST = 8
+export async function useTemplates(l: Template[]): Promise<boolean> {
+  if (l.length === 1) return useTemplate(l[0]); if (!(await confirmLeave())) return false
+  const docs: { name: string; doc: Project }[] = []; for (const t of l) docs.push({ name: t.name, doc: await docOf(t) })
+  const { joinDocs } = await import('./join'), p = joinDocs(docs), from = l.find(t => !isReady(t.id) && !isOwn(t.id)); if (Object.values(p.comps)[0].dur > 3600) throw new Error('That’s more than an hour together. Pick fewer.')
+  p.id = uid('p'); if (from) p.from = { id: from.id, name: from.name, by: from.creator_name }
+  openNew(p); set({ time: 0 }); void usedFonts(); useFill.setState({ open: true, slots: Object.keys(p.assets) }); return true
 }
 /** Start a new edit with the timing, effects, text and transitions of one of your own, and your new clips in it. */
 export async function copyStyle(p: Project) {

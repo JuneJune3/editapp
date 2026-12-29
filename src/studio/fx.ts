@@ -19,7 +19,13 @@ const lfo = (c: BaseAudioContext, f: number, into: AudioParam, depth: number, ty
 /** The browser's compressor turns everything up by itself; this takes that back out, so what goes in at one level comes out at it. */
 const squash = (c: BaseAudioContext) => { const n = c.createDynamicsCompressor(), back = gain(c); n.connect(back); return { n, back, set(th: number, ratio: number, knee: number, at: number, rel: number, up = 0) { to(n.threshold, th); to(n.ratio, ratio); to(n.knee, knee); to(n.attack, at); to(n.release, rel); const over = -th - knee / 2, full = over > 0 ? th + knee / 2 + over / ratio - (knee / 4) * (1 - 1 / ratio) : th; to(back.gain, db(.6 * Math.min(0, full) + up)) } } }
 const curve = (f: (x: number) => number) => { const a = new Float32Array(2049); for (let i = 0; i < 2049; i++) a[i] = f(i / 1024 - 1); return a }
-const shape = (c: BaseAudioContext, f: (x: number) => number) => { const s = c.createWaveShaper(); s.curve = curve(f); s.oversample = '2x'; return s }
+const shape = (c: BaseAudioContext, f: (x: number) => number, over: OverSampleType = '2x') => { const s = c.createWaveShaper(); s.curve = curve(f); s.oversample = over; return s }
+/** Straight up to a point, then rounded towards 1. */
+const soft = (from: number) => (x: number) => { const a = Math.abs(x); return a < from ? x : Math.sign(x) * (from + (1 - from) * Math.tanh((a - from) / (1 - from))) }
+/** Lows and the rest, cut so that adding them up again gives the same sound. */
+const halves = (c: BaseAudioContext, f: number) => { const i = gain(c), b = (t: BiquadFilterType) => biq(c, t, f, -3.0103), l1 = b('lowpass'), l2 = b('lowpass'), h1 = b('highpass'), h2 = b('highpass'); line(i, l1, l2); line(i, h1, h2); return { in: i, low: l2, high: h2, at(v: number) { for (const n of [l1, l2, h1, h2]) to(n.frequency, v) } } }
+/** The browser's compressor looks 6 ms ahead, so whatever goes past it has to wait as long. */
+const late = (c: BaseAudioContext) => { const d = c.createDelay(.05); d.delayTime.value = .006; return d }
 const wet = (c: BaseAudioContext) => { const i = gain(c), o = gain(c), dry = gain(c), w = gain(c); i.connect(dry); dry.connect(o); w.connect(o); return { i, o, w, set(m: number) { to(dry.gain, Math.cos(m * Math.PI / 2)); to(w.gain, Math.sin(m * Math.PI / 2)) } } }
 
 const rooms = new Map<string, AudioBuffer>()
@@ -33,15 +39,19 @@ function room(len: number, dark: number): AudioBuffer {
 export const SPLITS: [string, number][] = [['1/16', .25], ['1/8', .5], ['1/8 dotted', .75], ['1/4', 1], ['1/4 dotted', 1.5], ['1/2', 2]]
 
 export const FXS: Record<string, FxDef> = {
-  bass: { name: 'Bass booster', group: 'Tone', about: 'More low end that stays clean, and can be heard on phone speakers too', knobs: [k('amt', 'Boost', 0, 100, 50, '%'), k('f', 'Depth', 40, 160, 85, 'Hz', true), k('harm', 'Small speakers', 0, 100, 35, '%'), k('tight', 'Tighten', 0, 100, 50, '%')], make: c => {
-    const i = gain(c), pre = gain(c), sub = biq(c, 'highpass', 24), sh = biq(c, 'lowshelf', 85), bell = biq(c, 'peaking', 60, 1.1), mud = biq(c, 'peaking', 280, .9), sum = gain(c), lo = biq(c, 'lowpass', 110, .7), lo2 = biq(c, 'lowpass', 110, .7), dr = gain(c, 5), sat = shape(c, x => Math.tanh(x * 1.6 + .25) - Math.tanh(.25)), hp = biq(c, 'highpass', 95, .7), top = biq(c, 'lowpass', 480, .7), h = gain(c, 0), s = squash(c), o = gain(c)
-    line(i, pre, sub, sh, bell, mud, sum, s.n); s.back.connect(o); line(i, lo, lo2, dr, sat, hp, top, h, sum)
-    // room is made for the boost first, then a fast limiter keeps peaks from crackling
-    return { in: i, out: o, set(p) { const a = p.amt / 100; to(sh.frequency, p.f * 1.25); to(sh.gain, a * 11); to(bell.frequency, p.f * .72); to(bell.gain, a * 5); to(mud.gain, -(a * 2 + p.tight / 100 * 4)); to(lo.frequency, p.f * 1.3); to(lo2.frequency, p.f * 1.3); to(h.gain, a * p.harm / 100 * .55); to(pre.gain, db(-a * 4.5)); s.set(-5 - a * 3, 14, 4, .002, .09 + (1 - p.tight / 100) * .12, a * 2.2) } }
+  // The lows get a path of their own: they're lifted, evened out and rounded off there, so a big bass never pulls the voice down with it.
+  bass: { name: 'Bass booster', group: 'Tone', about: 'Deep, clean lows. The voice and the rest stay where they are', knobs: [k('amt', 'Boost', 0, 100, 50, '%'), k('f', 'Depth', 35, 120, 60, 'Hz', true), k('harm', 'Small speakers', 0, 100, 35, '%'), k('tight', 'Tighten', 0, 100, 50, '%')], make: c => {
+    const i = gain(c), x = halves(c, 130), sub = biq(c, 'highpass', 24, -3), up = gain(c), bell = biq(c, 'peaking', 60, .8), s = squash(c), round = shape(c, soft(.72), 'none'), lo = gain(c), mud = biq(c, 'peaking', 230, .8), rest = gain(c), sum = gain(c), dr = gain(c, 2.6), sat = shape(c, v => Math.tanh(v + .22) - Math.tanh(.22), 'none'), hp = biq(c, 'highpass', 120, -3), hp2 = biq(c, 'highpass', 120, -3), top = biq(c, 'lowpass', 420, -3), h = gain(c, 0), l = squash(c), safe = shape(c, soft(.86)), o = gain(c)
+    line(i, x.in); line(x.low, sub, up, bell, s.n); line(s.back, round, lo, sum); line(s.back, dr, sat, hp, hp2, top, h, sum); line(x.high, late(c), mud, rest, sum); line(sum, l.n); line(l.back, safe, o)
+    return { in: i, out: o, set(p) { const a = p.amt / 100, t = p.tight / 100; x.at(Math.max(105, p.f * 2.1)); to(sub.frequency, 22 + t * 8); to(up.gain, db(a * 8.5)); to(bell.frequency, p.f); to(bell.gain, a * 5); s.set(-9 + (1 - a) * 6, 1 + Math.min(1, a * 3) * 2.6, 8, .012, .22 - t * .13, 1.8 * (1 - Math.min(1, a * 3))); to(mud.gain, -(a * 1.5 + a * t * 2.5)); to(rest.gain, db(-a * 2.2)); to(h.gain, a * p.harm / 100 * .5); l.set(-1.5, 20, 1, .003, .08, 0) } }
   } },
   eq: { name: 'Equalizer', group: 'Tone', about: 'Turn five parts of the sound up or down', knobs: [k('b1', 'Low', -15, 15, 0, 'dB'), k('b2', 'Low mid', -15, 15, 0, 'dB'), k('b3', 'Mid', -15, 15, 0, 'dB'), k('b4', 'High mid', -15, 15, 0, 'dB'), k('b5', 'High', -15, 15, 0, 'dB')], make: c => { const b = [biq(c, 'lowshelf', 95), biq(c, 'peaking', 260, .9), biq(c, 'peaking', 1000, .9), biq(c, 'peaking', 3400, .9), biq(c, 'highshelf', 8500)]; line(...b); return { in: b[0], out: b[4], set(p) { b.forEach((x, i) => to(x.gain, p['b' + (i + 1)])) } } } },
   filter: { name: 'Filter', group: 'Tone', about: 'Muffle the sound, thin it out, or sweep it', knobs: [k('type', 'Kind', 0, 2, 0, '', false, ['Muffle', 'Thin', 'Band']), k('f', 'Point', 40, 18000, 1200, 'Hz', true), k('q', 'Edge', 0, 18, 1), k('dep', 'Sweep', 0, 4, 0, 'oct'), k('rate', 'Every', 0, 5, 3, '', false, SPLITS.map(x => x[0]))], make: c => { const a = biq(c, 'lowpass', 1200), b = biq(c, 'lowpass', 1200), l = lfo(c, 1, a.detune, 0); l.g.connect(b.detune); line(a, b); return { in: a, out: b, set(p, bpm) { const t = (['lowpass', 'highpass', 'bandpass'] as const)[Math.round(p.type)]; if (a.type !== t) a.type = b.type = t; to(a.frequency, p.f); to(b.frequency, p.f); to(a.Q, p.q); to(b.Q, p.type === 2 ? p.q : .5); to(l.g.gain, p.dep * 600); to(l.o.frequency, bpm / 60 / SPLITS[Math.round(p.rate)][1] / 2) }, end: () => l.o.stop() } } },
-  voice: { name: 'Clear voice', group: 'Tone', about: 'Takes rumble out, brings words forward and evens the level', knobs: [k('amt', 'Amount', 0, 100, 60, '%'), k('air', 'Air', 0, 100, 40, '%')], make: c => { const a = biq(c, 'highpass', 85), m = biq(c, 'peaking', 270, .9), p1 = biq(c, 'peaking', 3300, .8), s = squash(c), e = biq(c, 'highshelf', 9500); line(a, m, p1, s.n); s.back.connect(e); return { in: a, out: e, set(p) { const q = p.amt / 100; to(m.gain, -q * 5); to(p1.gain, q * 5); s.set(-12 - q * 14, 1.5 + q * 3, 10, .006, .12, q * 6); to(e.gain, p.air / 100 * 9) } } } },
+  voice: { name: 'Clear voice', group: 'Tone', about: 'Takes rumble out, brings words forward and evens the level', knobs: [k('amt', 'Amount', 0, 100, 60, '%'), k('air', 'Air', 0, 100, 40, '%'), k('low', 'Keep the bass', 0, 100, 40, '%')], make: c => {
+    const i = gain(c), x = halves(c, 150), keep = gain(c, 0), m = biq(c, 'peaking', 270, .9), p1 = biq(c, 'peaking', 3300, .8), s = squash(c), e = biq(c, 'highshelf', 9500), o = gain(c)
+    line(i, x.in); line(x.high, m, p1, s.n); line(s.back, e, o); line(x.low, late(c), keep, o)
+    return { in: i, out: o, set(p) { const q = p.amt / 100; to(keep.gain, Math.max(1 - q * 2, p.low / 100, 0)); to(m.gain, -q * 5); to(p1.gain, q * 5); s.set(-12 - q * 14, 1.5 + q * 3, 10, .006, .12, q * 5); to(e.gain, p.air / 100 * 7 * Math.min(1, q * 2)) } }
+  } },
   comp: { name: 'Compressor', group: 'Loudness', about: 'Evens out quiet and loud', knobs: [k('th', 'From', -50, 0, -20, 'dB'), k('ratio', 'Strength', 1, 20, 4, ':1'), k('at', 'Attack', .001, .2, .01, 's', true), k('rel', 'Release', .02, 1, .15, 's', true), k('up', 'Make up', 0, 24, 4, 'dB')], make: c => { const s = squash(c); return { in: s.n, out: s.back, set(p) { s.set(p.th, p.ratio, 6, p.at, p.rel, p.up) } } } },
   limit: { name: 'Loudness', group: 'Loudness', about: 'As loud as you like without crackling', knobs: [k('push', 'Push', 0, 18, 6, 'dB'), k('top', 'Ceiling', -6, 0, -1, 'dB')], make: c => { const g = gain(c), s = squash(c), clip = shape(c, x => { const a = Math.abs(x); return a < .8 ? x : Math.sign(x) * (.8 + .2 * Math.tanh((a - .8) * 5)) }), o = gain(c); line(g, s.n); line(s.back, clip, o); return { in: g, out: o, set(p) { to(g.gain, db(p.push)); s.set(-3, 20, 0, .001, .08); to(o.gain, db(p.top)) } } } },
   pump: { name: 'Pump', group: 'Loudness', about: 'Ducks on every beat, like it makes room for a kick', knobs: [k('amt', 'Amount', 0, 100, 70, '%'), k('every', 'Every', 0, 5, 3, '', false, SPLITS.map(x => x[0])), k('shape', 'Recovery', .1, 1, .55)], make: c => {
@@ -67,6 +77,13 @@ export const FXS: Record<string, FxDef> = {
 export const fxVal = (f: Fx, id: string) => f.p[id] ?? FXS[f.type]?.knobs.find(q => q.id === id)?.d ?? 0
 export const fxAll = (f: Fx) => Object.fromEntries((FXS[f.type]?.knobs ?? []).map(q => [q.id, f.p[q.id] ?? q.d]))
 export const mkFx = (type: string, p: Record<string, number> = {}): Fx => ({ id: uid('f'), type, on: true, p })
+/** The order effects work best in, whatever order they're picked in. */
+const ORDER = ['filter', 'tape', 'crush', 'voice', 'eq', 'comp', 'bass', 'drive', 'chorus', 'phaser', 'trem', 'pump', 'wide', 'spin', 'delay', 'reverb', 'limit']
+/** Puts effects in order and lets them work together: a clear voice keeps the bass when the bass is boosted, and the room stays out of the lows. */
+export function tidy(l: Fx[]): Fx[] {
+  const has = (t: string) => l.some(f => f.type === t && f.on), bass = has('bass'); for (const f of l) { if (f.type === 'voice') { if (bass) f.p.low = 100; else delete f.p.low } if (f.type === 'reverb') { if (bass) f.p.low = 260; else if (f.p.low === 260) delete f.p.low } }
+  return [...l].sort((a, b) => ORDER.indexOf(a.type) - ORDER.indexOf(b.type))
+}
 /** Ready-made chains. People save their own next to these. */
 export interface Chain { name: string; fx: [string, Record<string, number>][] }
 export const CHAINS: Chain[] = [

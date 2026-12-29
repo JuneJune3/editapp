@@ -4,7 +4,7 @@ import { uid } from '../../core/anim'
 import { Btn, cx, drag, Pick } from '../../ui/bits'
 import { deck } from '../deck'
 import { DRUMS } from '../drums'
-import { forgetOwn, saveInst, useOwn } from '../presets'
+import { forgetOwn, saveInst, useOwn, useFull } from '../presets'
 import { HUES, inScale, NOTES, noteName, SCALES, type Note } from '../song'
 import { CHORDS, edit, editNotes, notesOf, put, quantize, settleEdit, ss, strum, useStudio } from '../store'
 import { INSTS, instVal, KNOBS } from '../synth'
@@ -15,6 +15,7 @@ const LO = 21, HI = 108, black = (k: number) => [1, 3, 6, 8, 10].includes(k % 12
 export const TUNE = { id: 'tune', name: 'Tune', min: -24, max: 24, d: 0, unit: 'st' }
 /** Every key from low to high, and time from left to right. */
 export function KeysPane({ touch }: { touch?: boolean }) {
+  const full = useFull(f => f.on)
   const s = useStudio(q => q.song)!, pid = useStudio(q => q.pat), cid = useStudio(q => q.chan), sel = useStudio(q => q.notes), p = s.pats.find(q => q.id === pid)!, ch = s.chans.find(c => c.id === cid), notes = notesOf(p, cid), hue = HUES[ch?.c ?? 0]
   const [z, setZ] = useState(touch ? 26 : Math.max(20, Math.min(64, (innerWidth - 70) / (p?.len ?? 16)))), [grid, setGrid] = useState(1), [chord, setChord] = useState('One note'), [mode, setMode] = useState<'draw' | 'pick'>('draw'), [knobs, setKnobs] = useState(false), [last, setLast] = useState(4), H = touch ? 22 : 17, KW = touch ? 46 : 58, W = p.len * z, T = (HI - LO + 1) * H
   const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), vel = useRef<HTMLCanvasElement>(null), ph = useRef<HTMLDivElement>(null), [mq, setMq] = useState<{ x: number; y: number; w: number; h: number } | null>(null), own = useOwn(o => o.insts)
@@ -49,7 +50,7 @@ export function KeysPane({ touch }: { touch?: boolean }) {
   return <section className="au-keys" aria-label="Piano roll">
     <div className="au-bar"><Pick className="au-pat" label="Instrument" v={cid} on={v => put({ chan: v, notes: [] })} opts={s.chans.map(c => [c.id, c.name] as [string, string])} />{inst && <Pick label="Sound" v={inst} on={v => { const o = own.find(x => x.id === v); edit('Change sound', q => { const c = q.chans.find(c => c.id === cid)!; if (o) { c.inst = o.inst; c.p = { ...o.p }; c.name = o.name } else { c.inst = v; c.name = INSTS[v].name; c.p = {} } }); hear(60) }} opts={[...own.map(o => [o.id, `★ ${o.name}`] as [string, string]), ...Object.entries(INSTS).map(([k, i]) => [k, i.name] as [string, string])]} />}
       <i className="au-gap" />{!touch && <><PatBar /><Btn title="Narrower" onClick={() => setZ(Math.max(10, z / 1.3))}><ZoomOut size={15} /></Btn><Btn title="Wider" onClick={() => setZ(Math.min(110, z * 1.3))}><ZoomIn size={15} /></Btn></>}<Btn title="Draw notes" on={mode === 'draw'} onClick={() => setMode('draw')}><Pencil size={15} /></Btn><Btn title="Select notes" on={mode === 'pick'} onClick={() => setMode('pick')}><MousePointer2 size={15} /></Btn>
-      <Pick label="Chord" v={chord} on={setChord} opts={Object.keys(CHORDS).map(c => [c, c])} /><Pick label="Snap" v={grid} on={setGrid} opts={[[4, 'Beat'], [2, '1/2 beat'], [1, 'Step'], [.5, '1/2 step'], [4 / 3, 'Triplet'], [0, 'Free']]} />
+      <Pick label="Chord" v={chord} on={setChord} opts={Object.keys(CHORDS).map(c => [c, c])} />{full && <Pick label="Snap" v={grid} on={setGrid} opts={[[4, 'Beat'], [2, '1/2 beat'], [1, 'Step'], [.5, '1/2 step'], [4 / 3, 'Triplet'], [0, 'Free']]} />}
       <Pick label="Key" v={s.root} on={v => edit('Key', q => { q.root = v })} opts={NOTES.map((n, i) => [i, n])} /><Pick label="Scale" v={s.scale} on={v => edit('Scale', q => { q.scale = v })} opts={Object.keys(SCALES).map(n => [n, n])} />
       <span className="sp" />{notes.length > 0 && <><Btn title="Snap notes to the beat (Q)" onClick={() => quantize(grid || 1)}><Magnet size={15} /></Btn>{sel.length > 1 && <Btn title="Play the chord one note after another" onClick={() => strum(.25)}><Waves size={15} /></Btn>}{sel.length > 0 && <Btn title="Delete notes (Del)" onClick={() => { editNotes('Delete notes', l => l.filter(n => !sel.includes(n.id))); put({ notes: [] }) }}><Trash2 size={15} /></Btn>}</>}
       {inst && <Btn title="Shape the sound" on={knobs} onClick={() => setKnobs(!knobs)}><SlidersHorizontal size={15} /></Btn>}</div>

@@ -9,7 +9,7 @@ import { useNet } from '../cloud/net'
 import { openPanel } from '../cloud/Cloud'
 import { keepOwn, publish, type Making } from './api'
 import { spotsOf, wordsOf } from './doc'
-import { again, go, leave, secs, Shell } from './shell'
+import { again, go, leave, openTemplate, secs, Shell } from './shell'
 
 /** Turn an edit into a template: name the spots, choose which words people can change, then share it with everyone or keep it. */
 const KINDS = [['edits', 'Edits'], ['photos', 'Photos'], ['words', 'Words'], ['vlog', 'Vlog'], ['gaming', 'Gaming & sports'], ['parties', 'Parties & love'], ['shop', 'Shop']] as const
@@ -33,7 +33,7 @@ export function Make() {
   if (view !== 'edit' || !clips.length) return <Pick none={view === 'edit' && !!c?.layers.length} />
   const run = (share: boolean) => async () => {
     const m: Making = { name, about, tags: kind ? [kind] : [], names, fixed, bare }; setBusy('Getting ready…')
-    try { const t = share ? await publish(m, setBusy) : await keepOwn(m); again(); toast(!share ? 'Saved on this device. It’s under Templates, Yours.' : t.hidden ? 'Shared. It needs a quick look before others can see it.' : 'Your template is up. Send people the link.'); go('one', t) }
+    try { const t = share ? await publish(m, setBusy) : await keepOwn(m); again(); toast(!share ? 'Saved on this device. It’s under Templates, Yours.' : t.hidden ? 'Shared. It needs a quick look before others can see it.' : 'Your template is up. Send people the link.'); openTemplate(t) }
     catch (e) { fail(e) } finally { setBusy(null) }
   }
   if (busy) return <Shell title="Making your template"><div className="ai-prog"><div className="ai-spin" /><p>{busy}</p></div></Shell>

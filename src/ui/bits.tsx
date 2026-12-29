@@ -86,3 +86,5 @@ export function Modal({ title, children, close, foot, wide }: { title: string; c
   useEffect(() => { const el = ref.current!; (el.querySelector<HTMLElement>('[autofocus],input,select,button.pri') ?? el).focus(); const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [])
   return <div className="veil" onPointerDown={e => { if (e.target === e.currentTarget) close() }}><div className={cx('modal', wide && 'wide')} role="dialog" aria-modal="true" aria-label={title} ref={ref} tabIndex={-1}><h2>{title}</h2><div className="mb">{children}</div>{foot && <footer>{foot}</footer>}</div></div>
 }
+/** How long ago, in as few letters as possible. */
+export const ago = (iso: string) => { const d = new Date(iso), s = (Date.now() - +d) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : s < 604800 ? d.toLocaleDateString(undefined, { weekday: 'short' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }

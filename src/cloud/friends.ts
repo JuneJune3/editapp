@@ -29,7 +29,7 @@ export const answerFriend = async (id: string, yes: boolean) => { untoast('asked
 export const dropFriend = async (id: string) => { await rpc('drop_friend', { p: id }); usePals.setState(s => ({ open: s.open === id ? null : s.open })); await refreshPals() }
 export const blockPerson = async (id: string, yes = true) => { await rpc('block_person', { p: id, yes }); usePals.setState(s => ({ open: s.open === id ? null : s.open })); await refreshPals() }
 export const blocked = () => rpc<{ id: string; name: string; username: string }[]>('my_blocks')
-export async function report(kind: 'template' | 'entry' | 'person' | 'battle', target: string, why: string) {
+export async function report(kind: 'template' | 'entry' | 'person' | 'battle' | 'comment', target: string, why: string) {
   const { error } = await supa().from('reports').insert({ kind, target, why: why.trim().slice(0, 500) })
   if (error && !/duplicate/i.test(error.message)) throw plain(error)
 }
@@ -75,7 +75,7 @@ function listen(id: string) {
   c.on('postgres_changes', at('INSERT', 'dms', 'receiver'), ({ new: m }: any) => {
     const p = pal(m.sender); add(m.sender, m); if (!p) later(); else top(m.sender, m)
     if (usePals.getState().open === m.sender && showing()) void rpc('seen_dms', { p: m.sender }).catch(() => {})
-    else { ping(); const text = joinCode(m.body) ? 'Invited you to a lobby' : m.body; notify(p?.name ?? 'New message', text); toast(`${p?.name ?? 'New message'}: ${text.length > 70 ? text.slice(0, 70) + '…' : text}`, false, { label: 'Open', run: () => openFriends?.(m.sender) }, 'dm' + m.sender) }
+    else { ping(); const text = joinCode(m.body) ? 'Invited you to a lobby' : templateIn(m.body) ? 'Sent you a template' : m.body; notify(p?.name ?? 'New message', text); toast(`${p?.name ?? 'New message'}: ${text.length > 70 ? text.slice(0, 70) + '…' : text}`, false, { label: 'Open', run: () => openFriends?.(m.sender) }, 'dm' + m.sender) }
   })
   c.on('postgres_changes', at('INSERT', 'dms', 'sender'), ({ new: m }: any) => { add(m.receiver, m); top(m.receiver, m) })
   c.on('postgres_changes', at('INSERT', 'friends', 'b'), () => { later(); ping(); toast('Someone wants to be friends.', false, { label: 'See who', run: () => openFriends?.() }, 'asked') })
@@ -106,3 +106,5 @@ export function startFriends(open: (id?: string) => void) {
 }
 /** The lobby code inside a message, when that's all the message is. */
 export const joinCode = (body: string) => /^https:\/\/editapp\.pages\.dev\/join\/([A-Z0-9]{4,8})$/.exec(body.trim())?.[1] ?? null
+/** The template a message is about, when it's only its link. */
+export const templateIn = (body: string) => /^https:\/\/editapp\.pages\.dev\/t\/(s-[a-z0-9]{2,20}|[0-9a-f-]{36})$/.exec(body.trim())?.[1] ?? null

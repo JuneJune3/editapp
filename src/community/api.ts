@@ -53,7 +53,7 @@ export interface CreatorPage { person: string; name: string; username: string; a
 export async function creatorPage(handle: string): Promise<CreatorPage | null> { const { data, error } = await supa().rpc('creator_page', { handle }); err(error); return data as CreatorPage | null }
 
 // ---- the app owner's list of things to look at ------------------------------------------------------
-export interface Reported { kind: 'template' | 'entry' | 'person' | 'battle'; target: string; n: number; why: string | null; name: string }
+export interface Reported { kind: 'template' | 'entry' | 'person' | 'battle' | 'comment'; target: string; n: number; why: string | null; name: string }
 /** A template that's hidden until the owner has looked. */
 export interface Held { id: string; name: string; by: string; about: string; flag: 'words' | 'link' | 'before' | 'reported' | null; preview: string | null; thumb: string | null; w: number; h: number; word: string | null; why: string | null }
 export interface InboxT { creators: Creator[]; entries: Entry[]; reports: Reported[]; templates: Held[] }
