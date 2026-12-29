@@ -43,4 +43,17 @@ if (want('photo')) {
   await q.locator('.ph-fab .ly').tap(); await q.waitForTimeout(1200); await q.screenshot({ path: 'test-out/phone-ph.png' }); jpg('test-out/phone-ph.png', 'site/img/phone-ph.jpg', 585); await q.locator('.ph-sheet header [aria-label=Close]').tap(); await q.waitForTimeout(300)
   await q.locator('.cats button', { hasText: 'Filters' }).tap(); await q.locator('.ph-sheet .hsc.tabs button', { hasText: 'Artistic' }).tap(); await q.waitForTimeout(6000); await q.screenshot({ path: 'test-out/phone-pf.png' }); jpg('test-out/phone-pf.png', 'site/img/phone-pf.jpg', 585); await ph.close()
 }
+if (want('studio')) {
+  for (const phone of [false, true]) {
+    const { page, close } = await open('index.html', phone ? { width: 390, height: 800 } : { width: 1600, height: 940 }, phone), nav = (t: string) => page.click(phone ? `.au-tabs button:has-text("${t}")` : `.au-dockt button:has-text("${t}")`)
+    await page.click(phone ? 'text=Mobile style' : 'text=Pro style'); await page.click('button:has-text("Audio studio")'); await page.click('.au-cards .b'); await page.waitForSelector('.au-rows')
+    await page.evaluate(`import('/src/studio/store.ts').then(m => { m.edit('demo', q => { const P = q.pats[0], c = q.chans.filter(c => c.kind !== 'drum'); c.forEach((x, i) => { P.notes[x.id] = (i ? [[0, 4, 60], [0, 4, 63], [0, 4, 67], [6, 3, 58], [6, 3, 62], [10, 4, 65], [10, 4, 68]] : [[0, 3, 36], [4, 2, 36], [7, 3, 39], [12, 4, 34]]).map(([t, d, k]) => ({ t, d, k, v: .8 })) }) }) })`)
+    if (phone) { await page.waitForTimeout(500); await page.screenshot({ path: 'test-out/phone-st.png' }); jpg('test-out/phone-st.png', 'site/img/phone-st.jpg', 585); await nav('Song') }
+    for (let i = 0; i < 4; i++) await page.click('.au-song .au-bar button.chip:has-text("Pattern 1")')
+    const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.au-song button:has-text("Sound or video")')]); await fc.setFiles('tests/media/look.mp4'); await page.waitForSelector('.au-clip.sound'); await page.waitForTimeout(800)
+    if (phone) { await nav('Remix'); await page.waitForSelector('.au-wave'); await page.click('.au-chips button:has-text("Slowed + reverb")'); await page.waitForTimeout(1200); await page.screenshot({ path: 'test-out/phone-rm.png' }); jpg('test-out/phone-rm.png', 'site/img/phone-rm.jpg', 585) }
+    else { await page.screenshot({ path: 'test-out/studio.png' }); jpg('test-out/studio.png', 'site/img/studio.jpg', 1600) }
+    await close()
+  }
+}
 process.exit(0)
