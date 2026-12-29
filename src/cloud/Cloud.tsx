@@ -10,6 +10,7 @@ import { linkTo } from './linkparse'
 import { doors, follow, forgetAfter, useAfter } from './links'
 import { useNet } from './net'
 import { QR } from './QR'
+import { initials } from './initials'
 import { me, signIn, useAcc, type Provider, signInPassword } from './supa'
 import { codeIn, colorOf, DEVICE, dropRoom, joinByCode, leaveRoom, listRooms, openRoom, quitRoom, shareThis, useRoom, type Shared } from './room'
 import { openTeam } from './Team'
@@ -25,9 +26,10 @@ export const openPanel = (p: Panel) => useUI.setState(me() || p === 'signin' || 
 export const openSignIn = () => openPanel('signin')
 doors.join = code => useUI.setState({ panel: 'join', after: null, code })
 
-const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('') || 'E'
 export function Face({ id, name, size = 26, ring, on, talking }: { id: string; name: string; size?: number; ring?: boolean; on?: boolean; talking?: boolean }) {
-  return <i className={cx('c-face', ring && 'ring', talking && 'talk')} title={name} aria-hidden="true" style={{ width: size, height: size, background: colorOf(id), fontSize: size * .42 }}>{initials(name)}{on !== undefined && <u className={cx(on && 'on')} />}</i>
+  // your own photo, from Google or Discord. The letters are under it, so they show if it can't load
+  const mine = useAcc(s => s.me?.id === id ? s.me.avatar : null), [bad, setBad] = useState(''), pic = mine && /^https:\/\/(lh3\.googleusercontent\.com|cdn\.discordapp\.com)\//.test(mine) && bad !== mine ? mine : null
+  return <i className={cx('c-face', ring && 'ring', talking && 'talk')} title={name} aria-hidden="true" style={{ width: size, height: size, background: colorOf(id), fontSize: size * .42 }}>{initials(name)}{pic && <img src={pic} alt="" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(pic)} />}{on !== undefined && <u className={cx(on && 'on')} />}</i>
 }
 
 // ---- sheet shell --------------------------------------------------------
