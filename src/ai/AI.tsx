@@ -140,6 +140,7 @@ function Finder() {
       {linkSupported() && <div className="ai-field ai-link"><label htmlFor="ai-url"><Link2 size={14} />Or paste a YouTube or Twitch link</label>
       <div className="ai-row"><input id="ai-url" className="c-in" style={{ flex: 1 }} placeholder="https://youtube.com/watch?v=…" value={link} onChange={e => setLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && looksLikeLink(link)) void grab() }} />
         <button className="c-b pri" disabled={!looksLikeLink(link)} onClick={() => void grab()}><Download size={15} />Get it</button></div>
+      <p className="c-note">Only clip videos you made or have permission to use. Others can get claimed or taken down, and repeated copyright strikes can cost you your channel.</p>
       {looksLikeLink(link) && <div className="ai-row ai-range"><span>Only part of it?</span><input className="c-in" placeholder="from 0:00" value={from} onChange={e => setFrom(e.target.value)} aria-label="From" /><input className="c-in" placeholder="to end" value={to} onChange={e => setTo(e.target.value)} aria-label="To" />
         <select className="c-in" value={quality} onChange={e => setQuality(+e.target.value)} aria-label="Quality">{[480, 720, 1080].map(q => <option key={q} value={q}>{q}p</option>)}</select></div>}
     </div>}
@@ -151,6 +152,7 @@ function Finder() {
       {linkSupported() && <div className="ai-field ai-link"><label htmlFor="ai-url"><Link2 size={14} />Or paste a YouTube or Twitch link</label>
       <div className="ai-row"><input id="ai-url" className="c-in" style={{ flex: 1 }} placeholder="https://youtube.com/watch?v=…" value={link} onChange={e => setLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && looksLikeLink(link)) void grab() }} />
         <button className="c-b pri" disabled={!looksLikeLink(link)} onClick={() => void grab()}><Download size={15} />Get it</button></div>
+      <p className="c-note">Only clip videos you made or have permission to use. Others can get claimed or taken down, and repeated copyright strikes can cost you your channel.</p>
       {looksLikeLink(link) && <div className="ai-row ai-range"><span>Only part of it?</span><input className="c-in" placeholder="from 0:00" value={from} onChange={e => setFrom(e.target.value)} aria-label="From" /><input className="c-in" placeholder="to end" value={to} onChange={e => setTo(e.target.value)} aria-label="To" />
         <select className="c-in" value={quality} onChange={e => setQuality(+e.target.value)} aria-label="Quality">{[480, 720, 1080].map(q => <option key={q} value={q}>{q}p</option>)}</select></div>}
     </div>}

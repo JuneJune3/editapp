@@ -173,9 +173,9 @@ export function readLook(px: Uint8ClampedArray[]): { look: Look; bars: boolean }
   const luma = L / n / 255, con = Math.sqrt(L2 / n - (L / n) ** 2) / 255, sat = S / n, tint = (q: number[]) => q[3] < n * .03 ? null : { warm: (q[0] - q[2]) / q[3], green: (q[1] - (q[0] + q[2]) / 2) / q[3] }, a = tint(sh), z = tint(hi), say: string[] = [], use: Use[] = []
   say.push(luma < .24 ? 'Dark' : luma > .58 ? 'Bright' : 'Medium brightness', con > .27 ? 'strong contrast' : con < .15 ? 'soft contrast' : 'normal contrast', sat < .05 ? 'no color' : sat < .2 ? 'faded color' : sat > .5 ? 'rich color' : 'natural color')
   if (a && a.warm < -14) say.push('blue shadows'); else if (a && a.warm > 16) say.push('warm shadows'); if (z && z.warm > 22) say.push('warm highlights'); else if (z && z.warm < -14) say.push('cool highlights')
-  const film = (name: string) => E('look', 'Film Look: ' + name)
+  const film = (name: string) => E('look', 'Filter: ' + name)
   if (sat < .05) use.push(P('ccmanga', 'Manga'), film('Noir')); else if (a && a.warm < -12 && z && z.warm > 12) use.push(film('Teal & orange')); else if (z && z.warm > 24) use.push(film('Golden hour')); else if (a && a.warm < -14) use.push(film('Cold steel')); else if (sat < .2) use.push(film(con > .24 ? 'Bleach bypass' : 'Faded film')); else if (con > .27) use.push(P('cchdr', 'Crisp quality'))
-  if (luma < .24 && con > .16) use.push(P('ccdark', 'Dark cinematic')); if (!use.length) use.push(E('grade', 'Color Grade'))
+  if (luma < .24 && con > .16) use.push(P('ccdark', 'Dark cinematic')); if (!use.length) use.push(E('grade', 'Adjust'))
   // the main colors, skipping ones that look the same
   const colors: number[][] = []; for (const c of [...bins.values()].sort((x, y) => y[3] - x[3])) { const v = [c[0] / c[3], c[1] / c[3], c[2] / c[3]]; if (colors.every(o => Math.hypot(o[0] - v[0], o[1] - v[1], o[2] - v[2]) > 62)) colors.push(v); if (colors.length === 5) break }
   // black bars: the same black rows at the top and bottom of every picture

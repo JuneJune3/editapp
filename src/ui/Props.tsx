@@ -13,6 +13,7 @@ import { addFontFile, FONTS, loadFont } from './persist'
 import { TextPresetGrid } from './textfx'
 import { AllCaptions, WordColors } from './wordcolor'
 import { moveMarks } from '../core/textmarks'
+import { ColorSection, ColorTool, fxOf, oneOn, type ColorKind } from './color'
 import { useTime } from './playback'
 import { addEffect, comp, copyEffects, editFx, editLayers, editMask, fit, freeze, get, jumpKey, layer, moveFx, set, setProp, setSpeed, toggleAnim, toggleKey, toggleRemap, useS } from './store'
 import { mkMask } from '../core/factory'
@@ -96,13 +97,14 @@ export function EffectControls() {
         {(['feather', 'opacity', 'expand', 'scale', 'offset'] as const).map(n => <PropRow key={n} l={l} t={t} r={{ layer: l.id, group: 'mask', item: m.id, name: n }} p={m.p[n]} name={n === 'scale' ? 'Mask scale' : PROP_NAMES[n]} m={n === 'scale' ? { kind: 'num', step: 1, unit: '%', min: 0 } : meta(n)} />)}
       </div>)}
     </Section>}
+    {!noFx && <Section id="color" title="Filters and color"><ColorSection l={l} t={t} /></Section>}
     {!noFx && <Section id="fx" title={`Effects${l.effects.length ? ` (${l.effects.length})` : ''}`} right={l.effects.length > 0 && <><Btn title="Copy all effects" onClick={copyEffects}><Copy size={12} /></Btn><Btn title={l.fx ? 'Turn effects off' : 'Turn effects on'} on={l.fx} onClick={() => editLayers('Toggle effects', [l.id], x => { x.fx = !x.fx })}>{l.fx ? <Eye size={12} /> : <EyeOff size={12} />}</Btn></>}>
       {!l.effects.length && <p className="note">Double-click an effect in the library on the right, or drag it here.</p>}
       <div onDragOver={e => { if (e.dataTransfer.types.includes('ea/fx') || e.dataTransfer.types.includes('ea/newfx')) { e.preventDefault(); e.stopPropagation(); const els = [...e.currentTarget.querySelectorAll('.fx')]; let i = els.findIndex(x => { const b = x.getBoundingClientRect(); return e.clientY < b.top + b.height / 2 }); if (i < 0) i = els.length; setOver(i) } }} onDragLeave={() => setOver(-1)} onDrop={e => { const x = e.dataTransfer.getData('ea/fx'); if (x) { e.stopPropagation(); moveFx(l.id, x, over) } setOver(-1) }}>
         {l.effects.map((e, i) => { const d = FX[e.type]; if (!d) return null
           return <div key={e.id} className={cx('fx', fxSel === e.id && 'sel', !e.on && 'dim', over === i && 'ins')} onPointerDown={() => set({ fx: e.id, mask: null })}>
             <header draggable onDragStart={x => x.dataTransfer.setData('ea/fx', e.id)} onDoubleClick={() => editFx(l.id, e.id, 'Fold effect', x => { x.open = !x.open })}><GripVertical size={12} className="grip" /><Btn title={e.on ? 'Turn off' : 'Turn on'} onClick={() => editFx(l.id, e.id, 'Toggle effect', x => { x.on = !x.on })}>{e.on ? <b className="fxi">fx</b> : <b className="fxi off">fx</b>}</Btn><span className="fn">{d.name}</span><Btn title={e.open ? 'Fold' : 'Unfold'} onClick={() => editFx(l.id, e.id, 'Fold effect', x => { x.open = !x.open })}>{e.open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}</Btn><button className="chip" onClick={() => editFx(l.id, e.id, 'Reset effect', x => { for (const q of d.params) x.p[q.id] = { v: structuredClone(q.def) } })}>Reset</button><Btn title="Delete effect" onClick={() => editLayers('Delete effect', [l.id], x => { x.effects = x.effects.filter(k => k.id !== e.id) })}><Trash2 size={12} /></Btn></header>
-            {e.open && <>{d.cat === 'Plus' && <NotShown />}{d.hint && <p className="note">{d.hint}</p>}{d.params.map(q => e.p[q.id] && <PropRow key={q.id} l={l} t={t} r={{ layer: l.id, group: 'fx', item: e.id, name: q.id }} p={e.p[q.id]} name={q.name} param={q} />)}</>}
+            {e.open && <>{d.cat === 'Plus' && <NotShown />}{d.hint && <p className="note">{d.hint}</p>}{(['hslx', 'curves', 'wheels'].includes(e.type) && fxOf(l, e.type)?.id === e.id) ? <div className="cl-sec"><ColorTool kind={e.type as ColorKind} l={l} t={t} one={oneOn(l)} /></div> : d.params.map(q => <PropRow key={q.id} l={l} t={t} r={{ layer: l.id, group: 'fx', item: e.id, name: q.id }} p={e.p[q.id] ?? { v: q.def as Val }} name={q.name} param={q} />)}</>}
           </div> })}
       </div>
     </Section>}

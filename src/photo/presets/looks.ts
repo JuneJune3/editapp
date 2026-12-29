@@ -7,7 +7,7 @@ const luma = (c: C) => .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
 /** ease into the ends so nothing clips hard */
 const end = (v: number) => v < .03 ? .03 * Math.exp((v - .03) / .03) : v > .97 ? 1 - .03 * Math.exp((.97 - v) / .03) : v
 const each = (c: C, f: (v: number, i: number) => number): C => [f(c[0], 0), f(c[1], 1), f(c[2], 2)]
-interface Recipe {
+export interface Recipe {
   /** how much each color goes into gray, for black and white */ mono?: C
   sat?: number; /** more for dull colors, less for strong ones */ vib?: number
   /** turn colors toward two hues, warm and cool */ split?: number
@@ -17,7 +17,7 @@ interface Recipe {
   /** each channel's own contrast */ cross?: C
   /** shadows, (middle), highlights: replace colors by these, by brightness */ tones?: C[]; keep?: number
 }
-function look(o: Recipe): Look {
+export function look(o: Recipe): Look {
   const { sat = 1, vib = 0, split = 0, con = 0, gamma = 1, exp = 1, lo = [0, 0, 0], mid = [0, 0, 0], hi = [0, 0, 0], lift = 0, roll = 0, cross, tones, keep = 0 } = o
   return (r, g, b) => {
     let c: C = [r, g, b]

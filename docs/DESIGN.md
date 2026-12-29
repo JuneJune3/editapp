@@ -16,7 +16,7 @@
 | A crash loses hours of work | Unsaved work is copied to disk every few seconds and offered back on the next start |
 | Motion blur only works on simple moves | Blur is made by drawing each layer many times inside one frame, effects included, so shakes blur too |
 | Speed ramps are hard to make | Speed is an ordinary animated property with presets, beat sync and built-in frame interpolation |
-| Almost everything costs money | 61 effects, their presets and transitions are free, and presets are plain files you can send to anyone. Only the 22 Plus effects and what's made from them, and the AI, come with Plus |
+| Almost everything costs money | 91 effects, 60 filters, their presets and transitions are free, and presets are plain files you can send to anyone. Only the 22 Plus effects and what's made from them, and the AI, come with Plus |
 | Watermarks on free exports | None |
 | Simple tools don't lead to advanced ones | Presets and transitions build ordinary keyframes, so they can be opened up and learned from |
 

@@ -11,14 +11,14 @@ export interface FxCtx {
   ext: [number, number]; edge: number
 }
 export type P = Record<string, Val>
-type Run = (c: FxCtx, i: Tex, p: P) => Tex
+export type Run = (c: FxCtx, i: Tex, p: P) => Tex
 
 const N = (v: Val) => v as number
 const V = (v: Val) => v as number[]
 const rad = (d: Val) => (d as number) * Math.PI / 180
 const pc = (v: Val) => V(v).map(x => x / 100)
 
-function out(c: FxCtx, i: Tex, frag: string, u: Record<string, Uni>, scale = 1, hdr = false): RT {
+export function out(c: FxCtx, i: Tex, frag: string, u: Record<string, Uni>, scale = 1, hdr = false): RT {
   const r = c.g.rt(i.w * scale, i.h * scale, hdr)
   c.g.pass(frag, { tex: i, s: c.s, time: c.t, ...u }, r)
   return r
@@ -64,13 +64,7 @@ const decay = (c: FxCtx, d: Val) => N(d) > 0 ? Math.exp(-N(d) * Math.max(0, c.ti
 const BRIGHT = `uniform float thr; uniform vec3 tint; void main(){ vec4 c=textureLod(tex,uv,0.); float l=max(c.r,max(c.g,c.b)); float k=smoothstep(thr,min(1.,thr+.35)+1e-3,l); o=vec4(c.rgb*k*tint,c.a*k); }`
 const ADDG = `uniform sampler2D gl; uniform float k; void main(){ vec4 c=textureLod(tex,uv,0.),g=textureLod(gl,uv,0.)*k; vec3 r=c.rgb+g.rgb*(1.-clamp(c.rgb,0.,1.)*.35); o=vec4(r,clamp(max(c.a,c.a+(1.-c.a)*clamp(max(g.r,max(g.g,g.b)),0.,1.)),0.,1.)); }`
 
-const COLOR = (body: string, uni = '') => `${uni} void main(){ vec4 t=textureLod(tex,uv,0.); vec4 q=un(t); vec3 c=q.rgb; ${body} o=vec4(clamp(c,0.,1.)*q.a,q.a); }`
-const GRADE = COLOR(`
-  c*=vec3(1.+.3*tp.x+.0*tp.y, 1.-.25*tp.y, 1.-.3*tp.x)*vec3(1.+.1*tp.y,1.,1.+.1*tp.y);
-  float l=luma(c); c+=hs.x*.5*smoothstep(.35,1.,l)*(1.-abs(l-.75)*.6)*.6; c+=hs.y*.5*(1.-smoothstep(0.,.6,l))*smoothstep(-.05,.25,l)*.7;
-  c+=wb.x*.4*smoothstep(.55,1.05,l); c+=wb.y*.3*(1.-smoothstep(0.,.35,l));
-  c=(c-.5)*(1.+con)+.5; l=luma(c); float sa=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
-  c=mix(vec3(l),c,max(0.,1.+st.y+st.x*(1.-clamp(sa,0.,1.))));`, 'uniform vec2 tp,hs,wb,st; uniform float con;')
+export const COLOR = (body: string, uni = '') => `${uni} void main(){ vec4 t=textureLod(tex,uv,0.); vec4 q=un(t); vec3 c=q.rgb; ${body} o=vec4(clamp(c,0.,1.)*q.a,q.a); }`
 const LOOK = COLOR(`vec3 z=c; float l=luma(c);
   if(k<.5){ vec3 sh=vec3(-.04,.03,.07), hi=vec3(.09,.03,-.07); z=c+mix(sh,hi,smoothstep(.2,.8,l)); z=(z-.5)*1.12+.5; z=mix(vec3(luma(z)),z,1.15); }
   else if(k<1.5){ z=c*.82+.09; z=mix(vec3(luma(z)),z,.78); z+=vec3(.02,.005,.03)*(1.-l); }
@@ -172,7 +166,6 @@ void main(){ vec4 c=textureLod(tex,uv,0.); for(int l=2;l>=0;l--){ float f=float(
   bc: (c, i, p) => out(c, i, COLOR(`c=(c-.5)*k+.5+b;`, 'uniform float k,b;'), { k: 1 + N(p.c) / 100, b: N(p.b) / 200 }),
   exposure: (c, i, p) => out(c, i, COLOR(`c=pow(max(vec3(0),pow(c,vec3(2.2))*e+f),vec3(1./2.2/g));`, 'uniform float e,f,g;'), { e: Math.pow(2, N(p.e)), f: N(p.off), g: N(p.g) }),
   hsl: (c, i, p) => out(c, i, COLOR(`vec3 h=rgb2hsl(c); h.x=fract(h.x+a.x); h.y=clamp(h.y*(1.+a.y),0.,1.); c=hsl2rgb(h); c=a.z>0.?mix(c,vec3(1),a.z):c*(1.+a.z);`, 'uniform vec3 a;'), { a: [N(p.h) / 360, N(p.s) / 100, N(p.l) / 100] }),
-  grade: (c, i, p) => out(c, i, GRADE, { tp: [N(p.temp) / 100, N(p.tint) / 100], hs: [N(p.hi) / 100, N(p.sh) / 100], wb: [N(p.wh) / 100, N(p.bl) / 100], st: [N(p.vib) / 100, N(p.sat) / 100], con: N(p.con) / 100 }),
   wheels: (c, i, p) => out(c, i, COLOR(`vec3 z=c; float l=luma(c); z+=(L-.5)*(1.-smoothstep(0.,.7,l)); z*=1.+(H-.5)*1.4*smoothstep(.2,1.,l); z=pow(max(z,0.),1./max(vec3(.2),1.+(M-.5)*1.4)); c=mix(c,z,k);`, 'uniform vec3 L,M,H; uniform float k;'), { L: V(p.lift), M: V(p.gamma), H: V(p.gain), k: N(p.amt) / 100 }),
   look: (c, i, p) => out(c, i, LOOK, { k: N(p.look), amt: N(p.amt) / 100 }),
   tint: (c, i, p) => out(c, i, COLOR(`c=mix(c,mix(a,b,luma(c)),k);`, 'uniform vec3 a,b; uniform float k;'), { a: V(p.a), b: V(p.b), k: N(p.amt) / 100 }),

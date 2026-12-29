@@ -1,6 +1,7 @@
 import { oneMore } from './streak'
 import { create } from 'zustand'
 import { applyPatches, enablePatches, produce, setAutoFreeze, type Patch } from 'immer'
+import { FX } from '../core/effects'
 import type { Comp, Effect, Ease, Key, Layer, Mask, MatteMode, Project, Prop, PropRef, Val } from '../core/types'
 import { animated, evalProp, keyBefore, LINEAR, mkKey, num, setKey, sourceTime, uid } from '../core/anim'
 import { fitScale, layerFromAsset, mkComp, mkEffect, mkLayer, mkProject, pr } from '../core/factory'
@@ -123,8 +124,10 @@ export function loadProject(p: Project, path: string | null) {
 }
 
 // ---- properties ---------------------------------------------------------
+/** A setting of an effect. One that didn't exist yet when the project was made has its usual value. */
+const fxProp = (e: Effect | undefined, n: string): Prop | undefined => { const d = e && !e.p[n] ? FX[e.type]?.params.find(q => q.id === n) : undefined; return d ? { v: d.def as Val } : e?.p[n] }
 export function propOf(l: Layer, r: PropRef): Prop | undefined {
-  return r.group === 'p' ? l.p[r.name] : r.group === 'fx' ? l.effects.find(e => e.id === r.item)?.p[r.name] : l.masks.find(m => m.id === r.item)?.p[r.name]
+  return r.group === 'p' ? l.p[r.name] : r.group === 'fx' ? fxProp(l.effects.find(e => e.id === r.item), r.name) : l.masks.find(m => m.id === r.item)?.p[r.name]
 }
 function putProp(l: Layer, r: PropRef, p: Prop) {
   if (r.group === 'p') l.p[r.name] = p

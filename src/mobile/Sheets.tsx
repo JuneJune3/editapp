@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, ArrowDown, ArrowUp, Box, Check, ImageDown, ChevronLeft, Copy, Diamond, Download, Film, FlipHorizontal2, FlipVertical2, Music2, Move3d, Plus, RotateCcw, RotateCw, Scale3d, Scissors, Share2, Sun, Trash2, Zap, Maximize, Shrink, Move, Sparkles } from 'lucide-react'
+import { Activity, ArrowDown, ArrowUp, Box, Check, ImageDown, ChevronLeft, Copy, Diamond, Download, Film, FlipHorizontal2, FlipVertical2, Music2, Move3d, Plus, RotateCcw, RotateCw, Scale3d, Scissors, Share2, Sun, Trash2, Zap, Maximize, Shrink, Move, Sparkles, Palette, SlidersHorizontal, Play, Blend, SquareDashed, Layers } from 'lucide-react'
 import { animated, bezier, EASES, evalProp, LINEAR, num, setKey, vec } from '../core/anim'
-import { CATS, EFFECTS, FX, LOOKS, type Param } from '../core/effects'
+import { CATS, EFFECTS, FX, type Param } from '../core/effects'
 import { fitScale, meta, PROP_NAMES, shownProps } from '../core/factory'
 import { PRESETS, presetFrom, TRANSITIONS, VELOCITY } from '../core/presets'
 import { useAsk } from './ask'
-import type { BlendMode, Ease, Layer, Prop, PropRef, Val } from '../core/types'
+import type { BlendMode, Ease, Layer, Prop, PropRef, TextDoc, Val } from '../core/types'
 import { END, isTall } from '../ui/render'
 import { QUICK, quick, useExport } from '../ui/useExport'
 import { change, setting, useSettings } from '../account/settings'
@@ -28,6 +28,7 @@ import { preview, useTime } from '../ui/playback'
 import { maskShape, add as addMask } from '../ui/Props'
 import { applyPreset, applyVelocity, beatSync, comp, edit, editComp, editFx, editLayers, editMask, endMerge, fail, findBeats, get, propOf, relink, resizeComp, selected, set, setKeyAt, setProp, setSpeed, setTransition, snapT, splitAtBeats, toast, useS } from '../ui/store'
 import { BLENDS } from '../ui/Timeline'
+import { COLOR_TABS, colorsToAll, ColorTool, fxOf, resetColor, type ColorKind } from '../ui/color'
 import { addFx, addLayerFor, close, dropFx, easeHere, label, mains, oneFx, open, pick, setEaseHere, toggleKey, keyHere, useM } from './ops'
 import { available } from '../engine/media'
 import { animPic, locked } from '../plus/gate'
@@ -114,7 +115,7 @@ function EffectsSheet() {
 /** Presets that make a clip arrive, leave or keep moving. Trying another one takes the last one off again. */
 const MOVES = PRESETS.filter(p => ['Moves', 'Shakes', 'Plus'].includes(p.cat)).map(p => ({ p, kind: p.fx.every(f => f.from === 'out') ? 'out' : p.fx.some(f => f.k && f.from !== 'frac') ? 'in' : 'loop' }))
 function AnimSheet() {
-  const l = useSel(), [tab, setTab] = useState('in'), last = useRef<Record<string, { id: string; fx: string[] }>>({}), [on, setOn] = useState<Record<string, string>>({}); if (!l) return null
+  const l = useSel(), [tab, setTab] = useState(() => useM.getState().sheet?.a ?? (get().sel.length && selected()[0]?.type === 'text' ? 'type' : 'in')), last = useRef<Record<string, { id: string; fx: string[] }>>({}), [on, setOn] = useState<Record<string, string>>({}); if (!l) return null
   const off = () => { const w = last.current[tab]; if (w) editLayers('Remove animation', [l.id], x => { x.effects = x.effects.filter(e => !w.fx.includes(e.id)) }); delete last.current[tab]; setOn(o => ({ ...o, [tab]: '' })) }
   const put = (p: typeof PRESETS[number]) => {
     if (p.cat === 'Plus' && locked('animation', p.name, 'p-' + p.id)) return
@@ -122,7 +123,7 @@ function AnimSheet() {
     // show it once
     const from = tab === 'out' ? Math.max(l.in, l.out - 1.1) : l.in; set({ time: snapT(from) }); if (!get().playing) preview.toggle(); setTimeout(() => { if (get().playing && useM.getState().sheet?.n === 'anim') preview.pause() }, 1200)
   }
-  return <Panel title="Animation" tabs={<Chips v={tab} on={setTab} items={[['in', 'In'], ['out', 'Out'], ['loop', 'Loop']]} />}><div className="m-grid"><Tile name="None" active={!on[tab]} on={off} />{MOVES.filter(m => m.kind === tab).map(({ p }) => <Tile key={p.id} img={'p-' + p.id} plus={p.cat === 'Plus'} name={p.name} active={on[tab] === p.id} on={() => put(p)} />)}</div></Panel>
+  return <Panel title="Animation" tabs={<Chips v={tab} on={setTab} items={[...(l.text ? [['type', 'Letters']] as [string, string][] : []), ['in', 'In'], ['out', 'Out'], ['loop', 'Loop']]} />}>{tab === 'type' && l.text ? <Letters l={l} /> : <div className="m-grid"><Tile name="None" active={!on[tab]} on={off} />{MOVES.filter(m => m.kind === tab).map(({ p }) => <Tile key={p.id} img={'p-' + p.id} plus={p.cat === 'Plus'} name={p.name} active={on[tab] === p.id} on={() => put(p)} />)}</div>}</Panel>
 }
 /** The picture a project shows up with. */
 function CoverSheet() {
@@ -132,7 +133,7 @@ function CoverSheet() {
 }
 function FxSheet({ lid, eid }: { lid: string; eid: string }) {
   const l = useS(s => s.project.comps[s.comp].layers.find(l => l.id === lid)), t = useTime(), e = l?.effects.find(e => e.id === eid), d = e && FX[e.type]; if (!l || !e || !d) return null
-  return <Panel title={d.name} back={() => open('fxlist')} right={<button aria-label="Delete effect" onClick={() => { editLayers('Delete effect', [lid], x => { x.effects = x.effects.filter(q => q.id !== eid) }); useM.setState({ sheet: { n: 'fxlist' } }) }}><Trash2 size={17} /></button>}>{d.cat === 'Plus' && <NotShown />}{d.hint && <p className="m-note">{d.hint}</p>}{d.params.map((q: Param) => <Row key={q.id} l={l} t={t} r={{ layer: lid, group: 'fx', item: eid, name: q.id }} name={q.name} p={e.p[q.id]} q={q} />)}</Panel>
+  return <Panel title={d.name} back={() => open('fxlist')} right={<button aria-label="Delete effect" onClick={() => { editLayers('Delete effect', [lid], x => { x.effects = x.effects.filter(q => q.id !== eid) }); useM.setState({ sheet: { n: 'fxlist' } }) }}><Trash2 size={17} /></button>}>{d.cat === 'Plus' && <NotShown />}{d.hint && <p className="m-note">{d.hint}</p>}{['grade', 'hslx', 'curves', 'wheels'].includes(e.type) && fxOf(l, e.type)?.id === e.id ? <ColorTool kind={e.type as ColorKind} l={l} t={t} one={oneFx} phone /> : d.params.map((q: Param) => <Row key={q.id} l={l} t={t} r={{ layer: lid, group: 'fx', item: eid, name: q.id }} name={q.name} p={e.p[q.id] ?? { v: q.def as Val }} q={q} />)}</Panel>
 }
 function FxList() {
   const l = useSel(); if (!l) return null; const list = l.effects.filter(e => !e.tr)
@@ -140,14 +141,11 @@ function FxList() {
     {list.length > 0 && !['adjust'].includes(l.type) && <div className="m-row2 bool"><span>Motion blur</span><div className="c"><button className={cx('m-sw', l.motionBlur && 'on')} role="switch" aria-checked={l.motionBlur} aria-label="Motion blur" onClick={() => editLayers('Motion blur', [l.id], x => { x.motionBlur = !x.motionBlur })}><i /></button></div><span className="m-dia" /></div>}{list.length > 0 && <div className="m-btns lg"><button onClick={() => useAsk.setState({ q: { title: 'Save these effects', value: 'My preset', ok: 'Save', run: n => { void savePresets([...get().userPresets, presetFrom(JSON.parse(JSON.stringify(l)), n)]); toast(`Saved. Find “${n}” under Effects, Yours.`) } } })}>Save as my preset</button></div>}</Panel>
 }
 const cur = (l: Layer | undefined, type: string) => l?.effects.find(e => e.type === type && !e.tr)
-function FilterSheet() {
-  const l = useSel(), t = useTime(), e = cur(l, 'look'), v = e ? evalProp(e.p.look, 0) : -1
-  return <Panel title="Filters">{e && l && <Row l={l} t={t} r={{ layer: l.id, group: 'fx', item: e.id, name: 'amt' }} name="Strength" p={e.p.amt} q={{ kind: 'num', min: 0, max: 100, unit: '%' }} />}<div className="m-grid"><Tile name="None" active={!e} on={() => dropFx('look')} />{LOOKS.map((n, i) => <Tile key={n} img={'look-' + i} name={n} active={v === i} on={() => oneFx('look', { look: i })} />)}</div></Panel>
-}
-function AdjustSheet() {
-  const l = useSel(), t = useTime(), e = cur(l, 'grade')
-  useEffect(() => { if (!e) oneFx('grade', { con: 0, vib: 0 }) }, [])
-  return <Panel title="Adjust" right={e && <button aria-label="Reset" onClick={() => { for (const q of FX.grade.params) oneFx('grade', { [q.id]: 0 }) }}><RotateCcw size={17} /></button>}>{e && l && FX.grade.params.map(q => <Row key={q.id} l={l} t={t} r={{ layer: l.id, group: 'fx', item: e.id, name: q.id }} name={q.name} p={e.p[q.id]} q={q} />)}</Panel>
+const COLOR_NAMES: [ColorKind, string][] = [['look', 'Filters'], ...COLOR_TABS]
+/** Filters, adjustments, single colors, curves and wheels, for whatever is picked, or for the whole video when nothing is. */
+function ColorSheet({ first }: { first: ColorKind }) {
+  const sel = useSel(), t = useTime(), [tab, setTab] = useState(first), whole = useS(s => s.project.comps[s.comp].layers.find(l => l.type === 'adjust' && l.effects.length === 1 && l.effects[0].type === tab && l.in <= t && l.out > t)), l = sel && !['audio', 'null', 'camera'].includes(sel.type) ? sel : whole, e = fxOf(l, tab)
+  return <Panel title="Color" tabs={<Chips v={tab} on={k => setTab(k as ColorKind)} items={COLOR_NAMES} />} right={<>{e && l && sel && <button className="t" onClick={() => colorsToAll(l)}>Use on all</button>}{e && <button aria-label="Reset" onClick={() => resetColor(l, tab)}><RotateCcw size={17} /></button>}</>}><ColorTool kind={tab} l={l} t={t} one={oneFx} phone /></Panel>
 }
 function TransitionSheet({ a, b }: { a: string; b: string }) {
   const c = useS(s => s.project.comps[s.comp]), A = c.layers.find(l => l.id === a), B = c.layers.find(l => l.id === b), id = B?.effects.find(e => e.tr === 'in')?.trId ?? A?.effects.find(e => e.tr === 'out')?.trId, tr = TRANSITIONS.find(t => t.id === id), [d, setD] = useState(.3), h = useHint(x => x.use); if (!A || !B) return null
@@ -158,6 +156,15 @@ function TransitionSheet({ a, b }: { a: string; b: string }) {
 }
 
 // ---- text and shapes ----------------------------------------------------
+/** What an overlay can do, a text can too. */
+const MORE: [string, any, string][] = [['Effects', Sparkles, 'effects'], ['Filters', Palette, 'filters'], ['Adjust', SlidersHorizontal, 'adjust'], ['Moves', Play, 'anim'], ['Place and size', Move, 'transform'], ['Opacity and blend', Blend, 'blend'], ['Mask', SquareDashed, 'mask'], ['Order', Layers, 'order']]
+/** How the letters, words or lines of a text come and go. */
+function Letters({ l }: { l: Layer }) {
+  const d = l.text!, put = (o: Partial<TextDoc>, k = '') => editLayers('Text', [l.id], x => { Object.assign(x.text!, o) }, k)
+  return <>
+    {(['In', 'Out'] as const).map(s => { const k = s === 'In' ? 'animIn' : 'animOut', q = s === 'In' ? 'animInDur' : 'animOutDur'; return <div key={s}><div className="m-row2"><span>{s === 'In' ? 'Appear' : 'Disappear'}</span><div className="c"><Slider v={d[q]} min={.1} max={3} step={.05} label={`${s} length`} on={v => put({ [q]: v }, q)} /><b>{d[q].toFixed(2)}s</b></div></div><div className="m-strip">{TEXT_ANIMS.map(a => <button key={a} className="m-pill" aria-pressed={d[k] === a} onClick={() => { if (PLUS_ANIMS.includes(a) && locked('text animation', a, animPic(a))) return; put({ [k]: a }); if (a !== 'None') { set({ time: snapT(s === 'In' ? l.in : Math.max(l.in, l.out - d[q] - .1)) }); if (!get().playing) preview.toggle(); setTimeout(() => get().playing && preview.pause(), d[q] * 1000 + 500) } }}>{a}{PLUS_ANIMS.includes(a) && <PlusTag />}</button>)}</div></div> })}
+    <div className="m-btns">{([['char', 'By letter'], ['word', 'By word'], ['line', 'By line']] as const).map(([k, n]) => <button key={k} aria-pressed={d.animBy === k} onClick={() => put({ animBy: k })}>{n}</button>)}</div></>
+}
 function TextSheet({ fresh }: { fresh?: boolean }) {
   const l = useSel(), t = useTime(), fonts = useS(s => s.fonts), [tab, setTab] = useState(() => useM.getState().sheet?.a ?? 'type'), ta = useRef<HTMLTextAreaElement>(null)
   useEffect(() => { if (fresh && !get().sel.some(i => comp().layers.find(l => l.id === i)?.type === 'text')) addLayerFor('text', {}, {}); void usedFonts() }, [])
@@ -165,13 +172,13 @@ function TextSheet({ fresh }: { fresh?: boolean }) {
   if (!l?.text) return null; const d = l.text, put = (o: any, k = '') => { editLayers('Text', [l.id], x => { if (o.text !== undefined && x.text!.marks) x.text!.marks = moveMarks(x.text!.marks, x.text!.text, o.text); Object.assign(x.text!, o) }, k); if (o.font || o.weight || o.italic !== undefined) void loadFont(o.font ?? d.font, o.weight ?? d.weight, o.italic ?? d.italic) }
   const looks: [string, string, () => void][] = [['Plain', 'pl', () => style([1, 1, 1], 0)], ['Outline', 'ol', () => style([1, 1, 1], 6, [0, 0, 0])], ['Pop', 'po', () => style([1, .9, .2], 8, [0, 0, 0])], ['Hot', 'ho', () => style([1, .42, .27], 0, undefined, 'dglow')], ['Neon', 'ne', () => style([.45, 1, .95], 0, undefined, 'dglow')], ['Shadow', 'sh', () => style([1, 1, 1], 0, undefined, 'shadow')]]
   const style = (fill: number[], w: number, stroke?: number[], fx?: string) => { editLayers('Text style', [l.id], x => { x.p.fill = { v: fill }; x.p.strokeW = { v: w }; if (stroke) x.p.stroke = { v: stroke }; x.effects = x.effects.filter(e => !['dglow', 'shadow'].includes(e.type)) }); if (fx) { const r = addFx(fx)!; if (fx === 'dglow') editFx(l.id, r.e, 'Text style', e => { e.p.tint = { v: fill }; e.p.exp = { v: .7 }; e.p.r = { v: 80 } }); set({ fx: null }) } }
-  return <Panel tall title="Text" tabs={<Chips v={tab} on={setTab} items={[['type', 'Text'], ['looks', 'Looks'], ['font', 'Font'], ['style', 'Style'], ['anim', 'Animation']]} />}>
+  return <Panel tall title="Text" tabs={<Chips v={tab} on={setTab} items={[['type', 'Text'], ['looks', 'Looks'], ['font', 'Font'], ['style', 'Style'], ['anim', 'Animation'], ['more', 'More']]} />}>
+    {tab === 'more' && <div className="m-also">{MORE.map(([n, I, to]) => <button key={n} onClick={() => open(to)}><I size={20} strokeWidth={1.8} />{n}</button>)}</div>}
     {tab === 'type' && <><textarea ref={ta} id="textbox" rows={2} value={d.text} aria-label="Text" onChange={e => put({ text: e.target.value }, 'text' + l.id)} /><WordColors l={l} box={ta} /><AllCaptions l={l} /><div className="m-btns">{(['left', 'center', 'right'] as const).map(a => <button key={a} aria-pressed={d.align === a} onClick={() => put({ align: a })}>{a[0].toUpperCase() + a.slice(1)}</button>)}<button aria-pressed={d.caps} onClick={() => put({ caps: !d.caps })}>ALL CAPS</button></div>{rows(l, ['size'], t)}</>}
     {tab === 'looks' && <TextPresetGrid layerId={l.id} />}
     {tab === 'font' && <><div className="m-btns"><button onClick={addFontFile}><Plus size={14} />Add a font</button><button aria-pressed={d.weight >= 700} onClick={() => put({ weight: d.weight >= 700 ? 400 : 800 })}><b>Bold</b></button><button aria-pressed={d.italic} onClick={() => put({ italic: !d.italic })}><i>Italic</i></button></div><div className="m-fonts">{[...new Set([...fonts, ...FONTS])].map(f => <button key={f} aria-pressed={d.font === f} style={{ fontFamily: `"${f}"` }} onClick={() => put({ font: f })}>{f}</button>)}</div></>}
     {tab === 'style' && <><div className="m-strip">{looks.map(([n, k, f]) => <button key={n} className="m-look" onClick={f}><b className={k}>Aa</b>{n}</button>)}</div>{rows(l, ['fill', 'stroke', 'strokeW', 'track', 'lead'], t)}<div className="m-row2 bool"><span>Box behind</span><div className="c"><button className={cx('m-sw', d.plate && 'on')} role="switch" aria-checked={!!d.plate} aria-label="Box behind the text" onClick={() => put({ plate: d.plate ? null : { c: [0, 0, 0], o: 65 } })}><i /></button></div><span className="m-dia" /></div>{d.plate && <div className="m-row2"><span>Box color</span><div className="c"><Color v={d.plate.c} label="Box color" on={c => put({ plate: { ...d.plate!, c } }, 'plate')} /><Slider v={d.plate.o} min={5} max={100} label="How solid the box is" on={o => put({ plate: { ...d.plate!, o } }, 'plate')} /><b>{Math.round(d.plate.o)}%</b></div></div>}</>}
-    {tab === 'anim' && (['In', 'Out'] as const).map(s => { const k = s === 'In' ? 'animIn' : 'animOut', q = s === 'In' ? 'animInDur' : 'animOutDur'; return <div key={s}><div className="m-row2"><span>{s === 'In' ? 'Appear' : 'Disappear'}</span><div className="c"><Slider v={d[q]} min={.1} max={3} step={.05} label={`${s} length`} on={v => put({ [q]: v }, q)} /><b>{d[q].toFixed(2)}s</b></div></div><div className="m-strip">{TEXT_ANIMS.map(a => <button key={a} className="m-pill" aria-pressed={d[k] === a} onClick={() => { if (PLUS_ANIMS.includes(a) && locked('text animation', a, animPic(a))) return; put({ [k]: a }); if (a !== 'None') { set({ time: snapT(s === 'In' ? l.in : Math.max(l.in, l.out - d[q] - .1)) }); if (!get().playing) preview.toggle(); setTimeout(() => get().playing && preview.pause(), d[q] * 1000 + 500) } }}>{a}{PLUS_ANIMS.includes(a) && <PlusTag />}</button>)}</div></div> })}
-    {tab === 'anim' && <div className="m-btns">{([['char', 'By letter'], ['word', 'By word'], ['line', 'By line']] as const).map(([k, n]) => <button key={k} aria-pressed={d.animBy === k} onClick={() => put({ animBy: k })}>{n}</button>)}</div>}</Panel>
+    {tab === 'anim' && <Letters l={l} />}</Panel>
 }
 const SP: Record<string, string> = { Rectangle: 'M4 6H28V26H4Z', Ellipse: 'M16 4A12 12 0 1 1 15.9 4Z', Triangle: 'M16 4L29 27H3Z', Polygon: 'M16 3L27 9.5V22.5L16 29L5 22.5V9.5Z', Star: 'M16 3L20 12L29.5 13L22 19.5L24.5 29L16 24L7.5 29L10 19.5L2.5 13L12 12Z', Heart: 'M16 28C4 19 3 14 3 11C3 4 12 3 16 9C20 3 29 4 29 11C29 14 28 19 16 28Z', Arrow: 'M3 12H18V5L29 16L18 27V20H3Z', Line: 'M3 15H29V17H3Z', Ring: 'M16 3A13 13 0 1 1 15.9 3ZM16 9A7 7 0 1 0 16.1 9Z', Cross: 'M12 3H20V12H29V20H20V29H12V20H3V12H12Z', Bolt: 'M19 2L6 18H14L12 30L26 13H17Z', Speech: 'M3 4H29V21H14L9 28V21H3Z' }
 function ShapesSheet() { return <Panel title="Shapes"><div className="m-shapes">{SHAPES.filter(s => s !== 'Path').map(s => <button key={s} aria-label={s} onClick={() => { addLayerFor('shape', { shape: { kind: s }, name: s }, s === 'Line' ? { strokeW: { v: 12 } } : {}); open('shape') }}><svg viewBox="0 0 32 32"><path d={SP[s]} fillRule="evenodd" /></svg></button>)}</div></Panel> }
@@ -232,7 +239,7 @@ export function Sheets() {
   const s = useM(m => m.sheet), id = useS(x => x.sel[0]); if (!s) return null
   switch (s.n) {
     case 'transform': return <TransformSheet key={id} />; case 'speed': return <SpeedSheet key={id} />; case 'curve': return <CurveSheet />; case 'anim': return <AnimSheet key={id} />; case 'cover': return <CoverSheet />; case 'effects': return <EffectsSheet />; case 'fx': return <FxSheet lid={s.a!} eid={s.id!} />; case 'fxlist': return <FxList />
-    case 'filters': return <FilterSheet />; case 'adjust': return <AdjustSheet key={id} />; case 'transition': return <TransitionSheet a={s.a!} b={s.b!} />; case 'text': return <TextSheet />; case 'newtext': return <TextSheet fresh />; case 'shapes': return <ShapesSheet />; case 'shape': return <ShapeSheet />
+    case 'filters': return <ColorSheet key="look" first="look" />; case 'adjust': return <ColorSheet key="grade" first="grade" />; case 'transition': return <TransitionSheet a={s.a!} b={s.b!} />; case 'text': return <TextSheet />; case 'newtext': return <TextSheet fresh />; case 'shapes': return <ShapesSheet />; case 'shape': return <ShapeSheet />
     case 'volume': return <VolumeSheet />; case 'mask': return <MaskSheet />; case 'chroma': return <ChromaSheet />; case 'blend': return <BlendSheet />; case 'order': return <OrderSheet />; case 'format': return <FormatSheet />; case 'sound': return <SoundSheet />; case 'missing': return <MissingSheet />; case 'export': return <ExportSheet />
   }
   return null

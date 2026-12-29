@@ -1,5 +1,7 @@
 /** Effect catalogue: names, categories and parameters. No GPU code here, so every platform can share it. */
 import { PLUS_EFFECTS } from '../plus/list'
+import { adjustMore, effectsMore } from './effectsMore'
+import { FILTERS } from './filters'
 export type ParamKind = 'num' | 'angle' | 'color' | 'bool' | 'select' | 'point'
 export interface Param { id: string; name: string; kind: ParamKind; def: number | number[] | boolean; min?: number; max?: number; step?: number; unit?: string; options?: string[] }
 export interface EffectDef { type: string; name: string; cat: string; params: Param[]; hint?: string; moves?: boolean; tags?: string }
@@ -12,7 +14,7 @@ const sel = (id: string, name: string, options: string[], def = 0): Param => ({ 
 const pt = (id = 'center', name = 'Center'): Param => ({ id, name, kind: 'point', def: [50, 50], unit: '%', step: 0.5 })
 const EDGE = sel('edge', 'Edges', ['Transparent', 'Stretch', 'Mirror', 'Repeat'], 2)
 
-export const LOOKS = ['Teal & orange', 'Faded film', 'Cold steel', 'Golden hour', 'Bleach bypass', 'Noir', 'Neon night', 'Crisp HDR']
+export const LOOKS = FILTERS.map(f => f.name), MAKE = { n, ang, col, chk, sel, pt, EDGE }
 
 export const EFFECTS: EffectDef[] = [
   // ---- motion
@@ -55,9 +57,9 @@ export const EFFECTS: EffectDef[] = [
   { type: 'bc', name: 'Brightness & Contrast', cat: 'Color', params: [n('b', 'Brightness', 0, -100, 100), n('c', 'Contrast', 20, -100, 200)] },
   { type: 'exposure', name: 'Exposure', cat: 'Color', params: [n('e', 'Exposure', 0.5, -10, 10, 'EV'), n('off', 'Offset', 0, -1, 1), n('g', 'Gamma', 1, 0.1, 5)] },
   { type: 'hsl', name: 'Hue & Saturation', cat: 'Color', params: [ang('h', 'Hue'), n('s', 'Saturation', 20, -100, 200), n('l', 'Lightness', 0, -100, 100)] },
-  { type: 'grade', name: 'Color Grade', cat: 'Color', tags: 'correction temperature', params: [n('temp', 'Temperature', 0, -100, 100), n('tint', 'Tint', 0, -100, 100), n('con', 'Contrast', 10, -100, 100), n('hi', 'Highlights', 0, -100, 100), n('sh', 'Shadows', 0, -100, 100), n('wh', 'Whites', 0, -100, 100), n('bl', 'Blacks', 0, -100, 100), n('vib', 'Vibrance', 15, -100, 200), n('sat', 'Saturation', 0, -100, 200)] },
+  { type: 'grade', name: 'Adjust', cat: 'Color', tags: 'color grade correction temperature exposure brightness clarity sharpen fade whites blacks', params: [n('temp', 'Temperature', 0, -100, 100), n('tint', 'Tint', 0, -100, 100), n('con', 'Contrast', 10, -100, 100), n('hi', 'Highlights', 0, -100, 100), n('sh', 'Shadows', 0, -100, 100), n('wh', 'Whites', 0, -100, 100), n('bl', 'Blacks', 0, -100, 100), n('vib', 'Vibrance', 15, -100, 200), n('sat', 'Saturation', 0, -100, 200), ...adjustMore(MAKE)] },
   { type: 'wheels', name: 'Color Wheels', cat: 'Color', tags: 'lift gamma gain', params: [col('lift', 'Shadows', [0.5, 0.5, 0.5]), col('gamma', 'Midtones', [0.5, 0.5, 0.5]), col('gain', 'Highlights', [0.5, 0.5, 0.5]), n('amt', 'Amount', 100, 0, 200, '%')] },
-  { type: 'look', name: 'Film Look', cat: 'Color', tags: 'lut filter preset', params: [sel('look', 'Look', LOOKS), n('amt', 'Amount', 100, 0, 150, '%')] },
+  { type: 'look', name: 'Filter', cat: 'Color', tags: 'lut film look preset', params: [sel('look', 'Filter', LOOKS), n('amt', 'Amount', 100, 0, 150, '%')] },
   { type: 'tint', name: 'Tint', cat: 'Color', params: [col('a', 'Map black to', [0, 0, 0]), col('b', 'Map white to', [1, 1, 1]), n('amt', 'Amount', 100, 0, 100, '%')] },
   { type: 'tri', name: 'Gradient Map', cat: 'Color', tags: 'tritone duotone', params: [col('a', 'Shadows', [0.05, 0, 0.2]), col('b', 'Midtones', [0.9, 0.1, 0.4]), col('c', 'Highlights', [1, 0.95, 0.7]), n('amt', 'Amount', 100, 0, 100, '%')] },
   { type: 'bw', name: 'Black & White', cat: 'Color', params: [n('amt', 'Amount', 100, 0, 100, '%'), n('c', 'Contrast', 20, -100, 200)] },
@@ -90,6 +92,6 @@ export const EFFECTS: EffectDef[] = [
   { type: 'snow', name: 'Snow', cat: 'Party', tags: 'winter christmas snowfall', params: [n('amt', 'How much', 60, 0, 100, '%'), n('size', 'Size', 100, 20, 400, '%'), n('speed', 'Speed', 1, 0, 5), n('wind', 'Wind', 0.15, -2, 2), n('seed', 'Seed', 1, 0, 999)] },
   { type: 'hearts', name: 'Hearts', cat: 'Party', tags: 'valentine love', params: [n('amt', 'How much', 45, 0, 100, '%'), n('size', 'Size', 100, 20, 400, '%'), n('speed', 'Speed', 1, 0, 5), col('color', 'Color', [1, 0.25, 0.42]), n('seed', 'Seed', 1, 0, 999)] },
 ]
-EFFECTS.push(...PLUS_EFFECTS)
+EFFECTS.push(...effectsMore(MAKE), ...PLUS_EFFECTS)
 export const FX = Object.fromEntries(EFFECTS.map(e => [e.type, e])) as Record<string, EffectDef>
 export const CATS = ['Plus', ...new Set(EFFECTS.map(e => e.cat).filter(c => c !== 'Plus'))]
