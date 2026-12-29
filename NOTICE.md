@@ -6,6 +6,10 @@
 | [serde_json](https://github.com/serde-rs/json) and [RustCrypto](https://github.com/RustCrypto/hashes) SHA-2, in the Windows app | MIT |
 | [WebView2](https://developer.microsoft.com/microsoft-edge/webview2) loader, © Microsoft Corporation, in the Windows app | BSD-3-Clause |
 | [Mediabunny](https://mediabunny.dev) and its AAC encoder | MPL-2.0 |
+| Mediabunny's MP3 encoder, with [LAME](https://lame.sourceforge.io) inside | MPL-2.0, and LGPL-2.0 or later for LAME |
+| [FFmpeg](https://ffmpeg.org) 7.1 sound decoders, in `public/ai/anysound.wasm`. How it's built is in `scripts/sound` | LGPL-2.1 or later |
+| [ONNX Runtime](https://onnxruntime.ai), © Microsoft Corporation | MIT |
+| [Whisper](https://github.com/openai/whisper) base speech model, © 2022 OpenAI, in the form published by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), made smaller by `scripts/speech`. An optional download | MIT |
 | [FFmpeg](https://ffmpeg.org) AAC encoder, inside the Mediabunny encoder | LGPL-2.1 or later |
 | [Capacitor](https://capacitorjs.com), in the Android app | MIT |
 | AndroidX libraries, in the Android app | Apache-2.0 |
@@ -13,7 +17,7 @@
 | React, Zustand, Immer | MIT |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT |
 | [Lucide](https://lucide.dev) icons | ISC |
-| Fonts from [Fontsource](https://fontsource.org): Figtree, Anton, Bebas Neue, Montserrat, Poppins, Oswald, Archivo Black, Barlow Condensed, Bangers, Pacifico, Playfair Display, Cinzel, UnifrakturCook, Press Start 2P, VT323, Space Mono, Rubik Glitch | SIL Open Font License 1.1 |
+| Fonts from [Fontsource](https://fontsource.org): Figtree, Bricolage Grotesque, Anton, Bebas Neue, Montserrat, Poppins, Oswald, Archivo Black, Barlow Condensed, Bangers, Pacifico, Playfair Display, Cinzel, UnifrakturCook, Press Start 2P, VT323, Space Mono, Rubik Glitch | SIL Open Font License 1.1 |
 | Permanent Marker font | Apache-2.0 |
 
 ## Preview pictures

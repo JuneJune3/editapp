@@ -18,6 +18,7 @@ const row = async (id: string) => (await sql('select supporter, thanks from publ
 const own = (id: string, q: string, v: unknown[] = []) => L.back.asPerson(id, x => x.query(q, v)).then(r => r.rows)
 const sessions = () => [...S.db.sessions.values()], subs = () => [...S.db.subs.values()]
 try {
+  await sql(`update private.config set v = '0' where k = 'plus_trial_days'`) /* the free trial has a test of its own */
   const a = await L.device('June'), b = await L.device('Kai', { phone: true }); await net(a); await net(b)
   const aid = await a.signIn('June Lee', 'junejuneeditz@gmail.com'), bid = await b.signIn('Kai'), cid = (await L.back.person('Mia')).user.id as string
   await you(b); ok('nobody hears about tips before they’re on', !(await b.page.locator('.su-card').count())); const early = await b.use('account/plus.ts', m => m.getPlus({ tip: 500 }).then(() => 'opened', (e: Error) => e.message)); ok('or can give one', /Tips are off/.test(early), early)

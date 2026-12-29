@@ -18,6 +18,7 @@ const plan = async (id: string) => (await sql('select * from public.plus where p
 const you = async (d: any) => { await d.page.keyboard.press('Escape'); await d.page.evaluate(`import('/src/account/Account.tsx').then(m => m.openAccount())`); await d.page.waitForSelector('.ac-ways'); await d.page.waitForTimeout(500) }
 const sync = async (id: string) => S.event('customer.subscription.updated', [...S.db.subs.values()].find(s => s.customer === id) ?? { customer: id })
 try {
+  await sql(`update private.config set v = '0' where k = 'plus_trial_days'`) /* the free trial has a test of its own */
   const a = await L.device('June'), b = await L.device('Kai', { phone: true }); await net(a); await net(b)
   const aid = await a.signIn('June Lee', 'junejuneeditz@gmail.com'), bid = await b.signIn('Kai')
   await you(b); ok('nobody sees Plus before it’s for sale', !(await b.page.locator('.ac-plus').count())); const early = await b.use('account/plus.ts', m => m.getPlus().then(() => 'opened', (e: Error) => e.message)); ok('or can buy it', /isn’t for sale/.test(early), early)

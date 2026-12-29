@@ -26,7 +26,8 @@
 - **Speed curves fit the footage.** A curve that would run past the end of a clip is slowed as a whole instead of freezing on the last frame.
 - **Shakes restart on every cut.** Their decay counts from the start of the layer, so cutting on beats gives a hit on every beat.
 - **Preview equals export.** Both use the same renderer, and random motion comes from a seed, so a shake looks the same every time and on every computer.
-- **Own look.** The icons, logo, colors and code are original.
+- **Own look.** The icons, logo, colors and code are original. Buttons and cards have two round and two sharp corners, like an eased keyframe, and the marks on tabs and sliders are keyframe diamonds.
+- **Buttons are a choice.** People can hide, add and move them and change every shortcut (`src/account/custom.ts`).
 
 ## How it is built
 
@@ -100,6 +101,35 @@ Everything here looks at small pictures or short stretches of sound, one at a ti
 | Beats | `src/engine/audio.ts` | The kick counts as much as everything else together, so a loud hi-hat can't pull the beat off |
 | Sounds and voices | `src/ai/sounds.ts`, `src/engine/voicefx.ts` | Written as formulas, so there's nothing to download or license |
 | Edit by typing | `worker/prompts.js`, `src/ai/command.ts` | The AI may only answer with steps from a fixed list. The app checks each one and builds it itself |
+
+## The offline AI
+
+Without a connection, or always for people who choose that in Settings, the same tools use what's on the device.
+
+| | Where | How |
+| --- | --- | --- |
+| Listening | `src/ai/local/hear.ts`, `speech.worker.ts` | A small speech model (81 MB, an optional download) on ONNX Runtime, in a worker. It listens 30 seconds at a time, and the time of each word comes from where in the sound the model was looking when it wrote it |
+| The model | `scripts/speech` | Made from an open one: its word table is stored in 8 bits, which halves the download, and the decoder also gives out where it looks. It lives on the `speech` branch and next to the website, and every piece is checked against its SHA-256 |
+| Thinking | `src/ai/local/think.ts` | Picking clips, opening lines, emojis and edit by typing are plain rules. They answer in the same form as the online AI, so everything after them is the same code. They know less, and the app says so |
+
+Who may use it is what the server said last, so being offline is no way around needing an account.
+
+## Audio studio
+
+Everything is in `src/studio`, loaded when someone opens it.
+
+| | Where | How |
+| --- | --- | --- |
+| Song | `song.ts` | Patterns of steps and notes, clips on tracks, and a mixer. Plain data, like a project |
+| Sound | `drums.ts`, `synth.ts`, `fx.ts` | The drums and instruments are formulas, so there's nothing to download or license. Playing and exporting use the same code |
+| Slower and faster | `slow.ts`, `stretch.ts` | "Auto" lets the pitch drop a little with the speed, as a tape would, and makes up the rest by stretching with the phases kept together around each peak. Then it clears the mud and gives back some brightness, as much as the change calls for |
+| Bass booster | `fx.ts` | Lifts the low end, adds a little warmth above it so small speakers show it too, and holds the peaks so it can't crackle |
+| Any file | `extract.ts`, `scripts/sound` | FFmpeg's sound decoders, built to WebAssembly with nothing else in it, read files the browser can't. It also finds sounds inside packages |
+| In a project | `start.ts` | A clip's sound opens as a song. Coming back, it's one sound under the clip that remembers the song, so it can be opened again |
+
+## Files from other places
+
+`src/bring` reads scene XML and draft JSON into an ordinary project. What has no match here is left out and listed, never guessed at silently. The package with a project and its clips is a ZIP written as it goes, so a big one doesn't have to fit in memory.
 
 ## Photo editor
 

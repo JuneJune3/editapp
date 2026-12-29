@@ -61,6 +61,7 @@ export const linkLib = (id: string, room: Item['room'] | null) => index(l => l.m
 /** Start keeping a project in the library. */
 export function openNew(p: Project) { loadProject(p, null); set({ lib: p.id }); void saveLib(p); if (!desktop) void navigator.storage?.persist?.().catch(() => {}) }
 export async function openLib(id: string) {
+  const old = (await bin()).find(x => x.id === id); if (old && !(await list()).some(x => x.id === id)) { await bringBack(id); toast(`“${old.name}” was deleted, so it’s back in your projects.`) }
   const it = (await list()).find(x => x.id === id); if (it?.photo) { await (await import('../photo/start')).openPhoto(id); return true } if (it?.song) { await (await import('../studio/keep')).openKept(id); return true }
   const p = await getData<Project | null>('proj-' + id, null); if (!p?.comps) return toast('That project can’t be opened', true)
   await getMedia(p); loadProject(p, null); set({ lib: id })

@@ -17,6 +17,7 @@ const plusBits = (d: any) => d.run((ea: any) => { const c = Object.values(ea.get
 const sheet = async (d: any) => { const s = d.page.locator('.c-sheet:has(.plus-err)'); if (!(await s.waitFor({ timeout: 4000 }).then(() => true, () => false))) return ''; const t = `${await s.locator('h2').textContent()} | ${await s.locator('.plus-err').textContent()}`; await d.page.keyboard.press('Escape'); await s.waitFor({ state: 'detached' }); return t }
 const state = (d: any) => d.use('plus/pack.ts', (m: any) => m.usePlusState.getState().s) as Promise<string>
 try {
+  await sql(`update private.config set v = '0' where k = 'plus_trial_days'`) /* the free trial has a test of its own */
   const a = await L.device('June'), b = await L.device('Kai', { phone: true }), n = await L.device('Nobody'); for (const d of [a, b, n]) await net(d)
   const aid = await a.signIn('June Lee', 'junejuneeditz@gmail.com'), bid = await b.signIn('Kai')
   // ---- nothing to find in what everyone gets ----
