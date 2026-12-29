@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Asset } from '../../core/types'
 import { online } from '../../cloud/net'
-import { isPhone } from '../../ui/platform'
+import { desktop, isNative, isPhone } from '../../ui/platform'
 import type { Seg } from '../words'
 import { extractPcm } from '../wav'
 import META from '../../../scripts/speech/pieces.json'
@@ -12,14 +12,17 @@ import type { Info } from './hear'
  * Every piece is checked against its fingerprint before it's used, wherever it came from.
  */
 const pieces = META.pieces as [string, number, string][], total = pieces.reduce((n, p) => n + p[1], 0), BOX = 'speech-' + pieces[0][2].slice(0, 8)
-export const SPEECH_MB = Math.round(total / 1e6)
+/** The web app doesn't carry what runs the model, so that comes along. It's shared with the background remover, in its cache. */
+declare const __PACK__: { cache: string; files: [string, number][] }
+const RUN = desktop || isNative ? [] : __PACK__.files.filter(f => f[0].startsWith('ort-')), all = total + RUN.reduce((n, f) => n + f[1], 0), here = (f: string) => new URL('./ai/' + f, location.href).href
+export const SPEECH_MB = Math.round(all / 1e6)
 const FROM = ['https://editapp.pages.dev/speech/', 'https://raw.githubusercontent.com/JuneJune3/editapp/speech/']
 export const useSpeech = create<{ state: 'ask' | 'none' | 'get' | 'have'; done: number }>(() => ({ state: 'ask', done: 0 }))
 const key = (f: string) => 'https://editapp.pages.dev/speech/' + f
 
 export async function speechReady(): Promise<boolean> {
   if (useSpeech.getState().state === 'get') return false; let have = false
-  try { if (await caches.has(BOX)) { const c = await caches.open(BOX); have = (await Promise.all(pieces.map(p => c.match(key(p[0]))))).every(Boolean) } } catch { /* private windows */ }
+  try { if (await caches.has(BOX)) { const c = await caches.open(BOX); have = (await Promise.all(pieces.map(p => c.match(key(p[0]))))).every(Boolean); if (have && RUN.length) { const r = await caches.open(__PACK__.cache); have = (await Promise.all(RUN.map(f => r.match(here(f[0]))))).every(Boolean) } } } catch { /* private windows */ }
   useSpeech.setState({ state: have ? 'have' : 'none' }); return have
 }
 const print = async (b: ArrayBuffer) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), x => x.toString(16).padStart(2, '0')).join('')
@@ -40,9 +43,10 @@ export const getSpeech = () => running ??= (async () => {
   try {
     for (const k of await caches.keys()) if (k.startsWith('speech-') && k !== BOX) await caches.delete(k)
     const c = await caches.open(BOX)
-    for (const p of pieces) { if (!await c.match(key(p[0]))) await c.put(key(p[0]), new Response(await piece(p, n => useSpeech.setState({ done: (got + n) / total })))); got += p[1]; useSpeech.setState({ done: got / total }) }
+    for (const p of pieces) { if (!await c.match(key(p[0]))) await c.put(key(p[0]), new Response(await piece(p, n => useSpeech.setState({ done: (got + n) / all })))); got += p[1]; useSpeech.setState({ done: got / all }) }
+    if (RUN.length) { const r = await caches.open(__PACK__.cache); for (const [f, n] of RUN) { if (!await r.match(here(f))) { const x = await fetch(here(f), { cache: 'reload' }); if (!x.ok) throw new Error('The download stopped. Try again.'); await r.put(here(f), x) } got += n; useSpeech.setState({ done: got / all }) } }
     useSpeech.setState({ state: 'have', done: 1 }); void navigator.storage?.persist?.().catch(() => {})
-  } catch (e) { useSpeech.setState({ state: 'none', done: 0 }); throw (e as Error).name === 'QuotaExceededError' ? new Error('There isn’t enough room on this device.') : e }
+  } catch (e) { useSpeech.setState({ state: 'none', done: 0 }); throw e instanceof TypeError ? new Error('The download stopped. Check your connection and try again.') : (e as Error).name === 'QuotaExceededError' ? new Error('There isn’t enough room on this device.') : e }
 })().finally(() => { running = null })
 export async function dropSpeech() { sleep(); await caches.delete(BOX); useSpeech.setState({ state: 'none', done: 0 }) }
 
