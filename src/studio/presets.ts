@@ -39,18 +39,18 @@ export const PARTS: Part[] = [
 ]
 export const partOf = (l: Fx[], p: Part) => l.find(f => f.type === p.type && f.on)
 
-/** One-tap sounds. `Auto` keeps slowed voices sounding like voices. */
+export const AS_IT_WAS: Remix = { name: 'As it was', speed: 1, tone: 'auto', semi: 0, fx: [] }
+/** Whole mixes in one tap. Single effects aren't here: they're ticks, which add up. `Auto` keeps slowed voices sounding like voices. */
 export const REMIXES: Remix[] = [
-  { name: 'As it was', speed: 1, tone: 'auto', semi: 0, fx: [] },
-  { name: 'Slowed', speed: .85, tone: 'auto', semi: 0, fx: [] },
+  AS_IT_WAS,
   { name: 'Slowed + reverb', speed: .82, tone: 'auto', semi: 0, fx: [['reverb', { mix: 34, len: 3.6, dark: .6 }]] },
-  { name: 'Bass boosted', speed: 1, tone: 'auto', semi: 0, fx: [['bass', { amt: 75 }]] },
-  { name: 'Slow and heavy', speed: .8, tone: 'auto', semi: 0, fx: [['bass', { amt: 60, f: 70 }], ['reverb', { mix: 22, len: 2.8, dark: .6 }]] },
-  { name: 'Sped up', speed: 1.2, tone: 'auto', semi: 0, fx: [] },
-  { name: 'High and fast', speed: 1.25, tone: 'tape', semi: 0, fx: [] },
-  { name: 'Around your head', speed: 1, tone: 'auto', semi: 0, fx: [['spin', {}], ['reverb', { mix: 18, len: 2 }]] },
-  { name: 'Lo-fi', speed: .95, tone: 'auto', semi: 0, fx: [['tape', { amt: 65, wob: 45 }]] },
-  { name: 'From next door', speed: 1, tone: 'auto', semi: 0, fx: [['filter', { f: 420, q: 1 }], ['reverb', { mix: 20, len: 1.2, dark: .8 }]] },
+  { name: 'Slowed + reverb + bass', speed: .85, tone: 'auto', semi: 0, fx: [['bass', { amt: 65 }], ['reverb', { mix: 32, len: 3.2, dark: .6 }]] },
   { name: 'Slowed, deep and clear', speed: .85, tone: 'auto', semi: 0, fx: [['voice', { amt: 60 }], ['bass', { amt: 65 }], ['reverb', { mix: 28, len: 3.2, dark: .6 }]] },
-  { name: 'Clear voice', speed: 1, tone: 'auto', semi: 0, fx: [['voice', { amt: 75 }], ['limit', { push: 3 }]] },
+  { name: 'Slow and heavy', speed: .8, tone: 'auto', semi: 0, fx: [['bass', { amt: 80, f: 50 }], ['reverb', { mix: 22, len: 2.8, dark: .6 }]] },
+  { name: 'Sped up + reverb', speed: 1.2, tone: 'auto', semi: 0, fx: [['reverb', { mix: 24, len: 2.4 }]] },
+  { name: 'High and fast', speed: 1.25, tone: 'tape', semi: 0, fx: [] },
+  { name: 'Around your head + reverb', speed: 1, tone: 'auto', semi: 0, fx: [['spin', {}], ['reverb', { mix: 18, len: 2 }]] },
+  { name: 'Lo-fi night', speed: .92, tone: 'auto', semi: 0, fx: [['tape', { amt: 65, wob: 45 }], ['reverb', { mix: 18, len: 2 }]] },
+  { name: 'Party next door', speed: 1, tone: 'auto', semi: 0, fx: [['filter', { f: 420, q: 1 }], ['bass', { amt: 45 }], ['reverb', { mix: 20, len: 1.2, dark: .8 }]] },
+  { name: 'Clear and loud', speed: 1, tone: 'auto', semi: 0, fx: [['voice', { amt: 75 }], ['limit', { push: 3 }]] },
 ]

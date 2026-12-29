@@ -18,7 +18,7 @@ import { ExportSong } from './ui/ExportSong'
 import { KeysPane } from './ui/KeysPane'
 import { MixPane } from './ui/MixPane'
 import { ask, Meter, now, Seg, useFrame } from './ui/parts'
-import { RemixPane } from './ui/RemixPane'
+import { RemixPane, SoundBar } from './ui/RemixPane'
 import { SongPane } from './ui/SongPane'
 import { Start } from './ui/Start'
 import './studio.css'
@@ -86,7 +86,7 @@ export default function StudioApp() {
   const Dock = pane === 'song' ? BeatPane : Body, shown = pane === 'song' ? 'beat' : pane
   return <div className="studio" onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }} onDrop={e => { const f = [...e.dataTransfer.files]; if (f.length) { e.preventDefault(); void addFiles(f) } }}>
     <header className="top"><button className="logo" title={inside ? 'Back to the project' : 'Home'} onClick={leave}>{inside ? <ChevronLeft size={18} /> : <Mark s={18} />}</button><button className="nm" title="Rename" onClick={rename}>{s.name}</button>{inside && <span className="au-in">for {get().project.name}</span>}<Transport /><span className="drag" /><FullSwitch />{undoB}<button className={cx('b2', !inside && 'pri')} onClick={() => put({ out: true })}>Export</button>{done}{wc}</header>
-    <div className="au-main" style={{ gridTemplateRows: `minmax(150px,1fr) 34px ${lay}px` }}><SongPane />
+    <div className="au-main" style={{ gridTemplateRows: `minmax(120px,1fr) auto 34px ${lay}px` }}><SongPane /><div className="au-barw"><SoundBar /></div>
       <div className="au-dockt" onPointerDown={e => { if ((e.target as HTMLElement).closest('button')) return; const h = lay; drag(e, (_x, dy) => setLay(Math.max(170, Math.min(innerHeight - 260, h - dy))), undefined, 'ns-resize') }}>{PANES.slice(1).map(([k, n, I]) => <button key={k} role="tab" aria-selected={shown === k} onClick={() => put({ pane: k })}><I size={14} />{n}</button>)}<i className="grip" /></div>
       <div className="au-dock"><Dock key={shown} /></div></div>{out && <ExportSong />}<Ask /></div>
 }
