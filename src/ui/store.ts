@@ -19,7 +19,7 @@ export type Tool = 'select' | 'hand' | 'zoom' | 'rotate' | 'anchor' | 'shape' | 
 export type Dialog = null | 'comp' | 'newcomp' | 'export' | 'keys' | 'about' | 'savepreset'
 export interface Toast { id: number; text: string; bad?: boolean; act?: { label: string; run: () => void }; /** what it's about, so it can go once that's been seen */ tag?: string }
 interface S {
-  view: 'home' | 'edit' | 'photo'; mode: 'mobile' | 'pro' | null; booted: boolean
+  view: 'home' | 'edit' | 'photo' | 'studio'; mode: 'mobile' | 'pro' | null; booted: boolean
   /** id in the on-device library; null for a project kept as a file */
   lib: string | null
   project: Project; path: string | null; saved: Project | null
