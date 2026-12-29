@@ -6,7 +6,8 @@ import { deck } from '../deck'
 import { DRUMS } from '../drums'
 import { takeAll } from '../extract'
 import { GROOVES, HUES, MASTER, type Chan } from '../song'
-import { addChan, addPat, dropChan, dropPat, edit, groove, keepSound, ownInsert, patToSong, put, setLen, setStep, settleEdit, soundChan, ss, useStudio } from '../store'
+import { addChan, addPat, dropChan, dropPat, edit, groove, keepBeat, keepSound, ownBeat, ownInsert, patToSong, put, setLen, setStep, settleEdit, soundChan, ss, useStudio } from '../store'
+import { forgetOwn, useOwn } from '../presets'
 import { INSTS } from '../synth'
 import { set as appSet, toast } from '../../ui/store'
 import { dots } from '../draw'
@@ -32,7 +33,7 @@ export function PatBar({ touch }: { touch?: boolean }) {
 }
 /** Drums and instruments, one row each, with a button for every step. */
 export function BeatPane({ touch }: { touch?: boolean }) {
-  const s = useStudio(q => q.song)!, cur = useStudio(q => q.pat), chan = useStudio(q => q.chan), p = s.pats.find(q => q.id === cur), [hard, setHard] = useState(false), [page, setPage] = useState(0), grid = useRef<HTMLDivElement>(null), n = p?.len ?? 16, per = touch ? 8 : n, from = touch ? Math.min(page, Math.ceil(n / 8) - 1) * 8 : 0, cols = Math.min(per, n - from), solo = s.chans.some(c => c.solo)
+  const s = useStudio(q => q.song)!, cur = useStudio(q => q.pat), chan = useStudio(q => q.chan), p = s.pats.find(q => q.id === cur), [hard, setHard] = useState(false), [page, setPage] = useState(0), grid = useRef<HTMLDivElement>(null), n = p?.len ?? 16, per = touch ? 8 : n, from = touch ? Math.min(page, Math.ceil(n / 8) - 1) * 8 : 0, cols = Math.min(per, n - from), solo = s.chans.some(c => c.solo), own = useOwn(o => o.beats)
   useFrame(() => { const g = grid.current; if (!g) return; const on = ss().playing && ss().mode === 'pat', t = on ? Math.floor((deck.time() * 4) % n) : -1; if (g.dataset.t !== String(t)) { g.dataset.t = String(t); g.style.setProperty('--now', String(t - from)); g.classList.toggle('run', on && t >= from && t < from + cols); if (touch && on && page !== Math.floor(t / 8)) setPage(Math.floor(t / 8)) } })
   if (!p) return null
   const paint = (e: React.PointerEvent) => {
@@ -43,7 +44,7 @@ export function BeatPane({ touch }: { touch?: boolean }) {
     addEventListener('pointermove', m); addEventListener('pointerup', u); addEventListener('pointercancel', u)
   }
   return <section className="au-beat" aria-label="Beat maker">
-    <div className="au-bar"><PatBar touch={touch} /><i className="au-gap" /><Pick label="Ready-made beat" v="" on={v => { if (v) groove(v) }} opts={[['', touch ? 'Beats' : 'Ready-made beats'], ...Object.keys(GROOVES).map(g => [g, g] as [string, string])]} />
+    <div className="au-bar"><PatBar touch={touch} /><i className="au-gap" /><Pick label="Ready-made beat" v="" on={v => { if (v === '+') return void ask('Name this beat', p.name, n => toast(keepBeat(n.slice(0, 30)) ? 'Saved. It’s under Beats in every song.' : 'Add some drum steps first.')); const o = own.find(b => b.id === v); if (o) ownBeat(o); else if (v) groove(v) }} opts={[['', touch ? 'Beats' : 'Beats and presets'], ...own.map(b => [b.id, `★ ${b.name}`] as [string, string]), ...Object.keys(GROOVES).map(g => [g, g] as [string, string]), ['+', 'Save this beat…']]} />{own.length > 0 && <Btn title="Forget one of my beats" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); popup(own.map(x => ({ label: `Forget ${x.name}`, run: () => forgetOwn(x.id) })), b.left, b.bottom + 4, 180) }}><Trash2 size={14} /></Btn>}
       <Btn title="Set how hard each step hits: drag steps up or down" on={hard} onClick={() => setHard(!hard)}><Gauge size={15} /></Btn><span className="sp" />{!touch && <button className="chip" onClick={() => patToSong()}><ListPlus size={12} />Put in the song</button>}<button className="chip pri" onClick={addMenu}><Plus size={12} />{touch ? 'Add' : 'Add instrument'}</button></div>
     {touch && n > 8 && <div className="au-pages" role="tablist" aria-label="Steps">{Array.from({ length: Math.ceil(n / 8) }, (_, i) => <button key={i} role="tab" aria-selected={from === i * 8} onClick={() => setPage(i)}>{i * 8 + 1}–{i * 8 + 8}</button>)}</div>}
     <div className="au-rows" ref={grid} style={{ '--n': cols } as React.CSSProperties} onPointerDown={paint}>

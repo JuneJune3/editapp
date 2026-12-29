@@ -3,17 +3,16 @@ import { ArrowLeft, Ellipsis, Phone, Search, Send, Swords, UserPlus, Users } fro
 import { callFriend, useCall } from '../cloud/call'
 import { Face } from '../cloud/Cloud'
 import { doors } from '../cloud/links'
-import { addFriend, answerFriend, blocked, blockPerson, dropFriend, isOn, joinCode, openTalk, pal, refreshPals, report, sendDm, unsend, usePals, watching, type Dm, type Pal } from '../cloud/friends'
+import { addFriend, answerFriend, blocked, blockPerson, dropFriend, isOn, joinCode, templateIn, openTalk, pal, refreshPals, report, sendDm, unsend, usePals, watching, type Dm, type Pal } from '../cloud/friends'
 import { openBattles } from '../community/Challenge'
 import { useNet } from '../cloud/net'
 import { joinByCode } from '../cloud/room'
 import { me } from '../cloud/supa'
-import { cx, Fan, popup } from '../ui/bits'
+import { ago, cx, Fan, popup } from '../ui/bits'
 import { fail, toast, untoast } from '../ui/store'
 import { closeAccount, openAccount, useAccount } from './Account'
 
 doors.friend = name => openAccount('friends', name)
-const ago = (iso: string) => { const d = new Date(iso), s = (Date.now() - +d) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : s < 604800 ? d.toLocaleDateString(undefined, { weekday: 'short' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }
 const lastSeen = (p: Pal) => isOn(p) ? 'Online' : p.seen_at ? `Last here ${ago(p.seen_at) === 'now' ? 'just now' : /[mh]$/.test(ago(p.seen_at)) ? ago(p.seen_at) + ' ago' : ago(p.seen_at)}` : ''
 
 function Add() {
@@ -26,15 +25,15 @@ function Add() {
 function Row({ p, on }: { p: Pal; on: boolean }) {
   if (p.status === 'asked') return <li className="fr-ask"><Face id={p.id} name={p.name} size={38} /><div><b>{p.name}</b><span>@{p.username} wants to be friends</span></div><button className="c-b" onClick={() => void answerFriend(p.id, false).catch(fail)}>No</button><button className="c-b pri" onClick={() => void answerFriend(p.id, true).catch(fail)}>Accept</button></li>
   if (p.status === 'sent') return <li className="fr-ask"><Face id={p.id} name={p.name} size={38} /><div><b>{p.name}</b><span>Waiting for an answer</span></div><button className="c-b" onClick={() => void dropFriend(p.id).catch(fail)}>Cancel</button></li>
-  return <li><button className={cx('fr-row', on && 'on')} onClick={() => void openTalk(p.id)}><Face id={p.id} name={p.name} size={38} on={isOn(p)} /><div><b>{p.name}{p.supporter && <Fan />}</b><span className={cx(p.unread > 0 && 'new')}>{p.last_body ? `${p.last_mine ? 'You: ' : ''}${joinCode(p.last_body) ? 'Lobby invite' : p.last_body}` : lastSeen(p) || '@' + p.username}</span></div>{p.unread > 0 ? <em>{p.unread}</em> : p.last_at && <i>{ago(p.last_at)}</i>}</button></li>
+  return <li><button className={cx('fr-row', on && 'on')} onClick={() => void openTalk(p.id)}><Face id={p.id} name={p.name} size={38} on={isOn(p)} /><div><b>{p.name}{p.supporter && <Fan />}</b><span className={cx(p.unread > 0 && 'new')}>{p.last_body ? `${p.last_mine ? 'You: ' : ''}${joinCode(p.last_body) ? 'Lobby invite' : templateIn(p.last_body) ? 'A template' : p.last_body}` : lastSeen(p) || '@' + p.username}</span></div>{p.unread > 0 ? <em>{p.unread}</em> : p.last_at && <i>{ago(p.last_at)}</i>}</button></li>
 }
 
 const day = (iso: string) => { const d = new Date(iso), t = new Date(), y = new Date(Date.now() - 864e5); return d.toDateString() === t.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) }
 function Bubble({ m, id }: { m: Dm; id: string }) {
-  const mine = m.sender === me()?.id, code = joinCode(m.body), [busy, setBusy] = useState(false)
+  const mine = m.sender === me()?.id, code = joinCode(m.body), tpl = templateIn(m.body), [busy, setBusy] = useState(false)
   const menu = (e: React.MouseEvent) => { if (!mine) return; e.preventDefault(); popup([{ label: 'Copy', run: () => void navigator.clipboard.writeText(m.body) }, { label: 'Unsend', run: () => void unsend(id, m).catch(fail) }], e.clientX, e.clientY) }
   const join = async () => { setBusy(true); try { await joinByCode(code!); closeAccount(); toast('You’re in.') } catch (e) { fail(e) } finally { setBusy(false) } }
-  return <div className={cx('fr-msg', mine && 'mine')} onContextMenu={menu}>{code ? <div className="fr-lobby"><b>{mine ? 'You sent a lobby invite' : 'Come edit with me'}</b><span>Code {code}</span>{!mine && <button className="c-b pri" disabled={busy} onClick={() => void join()}>{busy ? 'Joining…' : 'Join'}</button>}</div> : <p>{m.body}</p>}<time>{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time></div>
+  return <div className={cx('fr-msg', mine && 'mine')} onContextMenu={menu}>{code ? <div className="fr-lobby"><b>{mine ? 'You sent a lobby invite' : 'Come edit with me'}</b><span>Code {code}</span>{!mine && <button className="c-b pri" disabled={busy} onClick={() => void join()}>{busy ? 'Joining…' : 'Join'}</button>}</div> : tpl ? <div className="fr-lobby"><b>{mine ? 'You sent a template' : 'Look at this template'}</b><button className="c-b pri" onClick={() => { closeAccount(); doors.template?.(tpl) }}>Open it</button></div> : <p>{m.body}</p>}<time>{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time></div>
 }
 function Talk({ id }: { id: string }) {
   const p = usePals(s => s.pals.find(x => x.id === id)), msgs = usePals(s => s.talk[id]), call = useCall(), on = useNet(s => s.on), [text, setText] = useState(''), box = useRef<HTMLDivElement>(null)

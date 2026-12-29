@@ -1,3 +1,4 @@
+import { saveBeat, type OwnBeat } from './presets'
 import { create } from 'zustand'
 import { current, isDraft, produce } from 'immer'
 import { uid } from '../core/anim'
@@ -6,7 +7,7 @@ import { deck } from './deck'
 import { drumBuffer, DRUMS, DRUM_ROOT } from './drums'
 import { blobs, pcm, render } from './engine'
 import { peaksOf, takeAll, type Taken } from './extract'
-import { mkFx, type Chain } from './fx'
+import { mkFx, tidy, type Chain } from './fx'
 import { beats, GROOVES, grooveRow, HUES, MASTER, mkChan, mkInsert, mkPat, mkSong, mkTrack, secs, songLen, soundLen, type Chan, type Clip, type Insert, type Note, type Pat, type Song, type Sound } from './song'
 import { INSTS } from './synth'
 
@@ -60,6 +61,10 @@ export function dropPat(id: string) { edit('Delete pattern', s => { s.pats = s.p
 export const setStep = (c: string, i: number, v: number, merge = '') => edit(v ? 'Add step' : 'Remove step', s => { const p = s.pats.find(p => p.id === ss().pat); if (!p) return; const r = p.steps[c] ??= Array(p.len).fill(0); while (r.length < p.len) r.push(0); r[i] = v }, merge)
 export function setLen(len: number) { edit('Pattern length', s => { const p = s.pats.find(p => p.id === ss().pat); if (!p) return; const old = p.len; p.len = len; for (const [k, r] of Object.entries(p.steps)) if (len > r.length) p.steps[k] = Array.from({ length: len }, (_, i) => r[i] ?? r[i % old] ?? 0); for (const l of Object.values(p.notes)) if (len > old) for (let b = old; b < len; b += old) l.push(...l.filter(n => n.t < old && n.t + b < len).map(n => ({ ...n, id: uid('n'), t: n.t + b }))) }) }
 export function groove(name: string) { const g = GROOVES[name]; edit('Load a beat', s => { const p = s.pats.find(p => p.id === ss().pat); if (!p) return; s.bpm = g.bpm; s.swing = g.swing ?? 0; p.steps = {}; p.len = Math.max(16, p.len); for (const k of Object.keys(g.rows)) { let c = s.chans.find(c => c.kind === 'drum' && (c.inst === k || c.inst.startsWith(k))); if (!c) { c = mkChan('drum', k, DRUMS[k].name, HUE(s.chans.length)); s.chans.push(c) } const r = grooveRow(name, k); p.steps[c.id] = Array.from({ length: p.len }, (_, i) => r[i % r.length] ?? 0) } }); keepSel() }
+/** One of your own rhythms, into the open pattern. Drums it needs are added. */
+export function ownBeat(b: OwnBeat) { edit('Load a beat', s => { const p = s.pats.find(p => p.id === ss().pat); if (!p) return; s.bpm = b.bpm; s.swing = b.swing; p.steps = {}; p.len = Math.max(p.len, b.len); const used = new Set<string>(); for (const r of b.rows) { let c = s.chans.find(c => c.kind === 'drum' && c.inst === r.inst && !used.has(c.id)); if (!c) { if (!DRUMS[r.inst]) continue; c = mkChan('drum', r.inst, DRUMS[r.inst].name, HUE(s.chans.length)); s.chans.push(c) } used.add(c.id); p.steps[c.id] = Array.from({ length: p.len }, (_, i) => r.steps[i % b.len] ?? 0) } }); keepSel() }
+/** The drums of the open pattern, to use again in other songs. */
+export function keepBeat(name: string) { const s = song(), p = pat(); if (!p) return false; const rows = s.chans.filter(c => c.kind === 'drum' && p.steps[c.id]?.some(v => v)).map(c => ({ inst: c.inst, steps: p.steps[c.id].slice(0, p.len) })); if (!rows.length) return false; saveBeat({ name, bpm: s.bpm, swing: s.swing, len: p.len, rows }); return true }
 /** Put the open pattern in the song, after whatever's there. */
 export function patToSong(at?: number, track?: string) { const p = pat(); if (!p) return; edit('Add pattern to the song', s => { const len = p.len / 4, t = track ?? s.tracks.find(t => s.clips.some(c => c.track === t.id && c.kind === 'pat'))?.id ?? freeTrack(s, 0, 1e9), z = at ?? Math.max(0, ...s.clips.filter(c => c.track === t).map(c => c.at + c.len)); s.clips.push({ id: uid('k'), track: t, kind: 'pat', ref: p.id, at: z, len, off: 0, gain: 0, in: 0, out: 0, speed: 1, tone: 'auto', semi: 0, rev: false, ins: MASTER }) }); if (!ss().playing) put({ mode: 'song' }) }
 
@@ -86,7 +91,7 @@ export const setSpeed = (v: number, merge = 'speed') => editClips('Speed', (c, s
 export function addInsert(name?: string) { let id = ''; edit('Add mixer track', s => { const i = mkInsert(name ?? `Mix ${s.ins.length}`, HUE(s.ins.length)); s.ins.push(i); id = i.id }); put({ ins: id }); return id }
 export const editIns = (label: string, id: string, f: (i: Insert) => void, merge = '') => edit(label, s => { const i = s.ins.find(i => i.id === id); if (i) f(i) }, merge)
 export function addFx(id: string, type: string, p: Record<string, number> = {}) { const f = mkFx(type, p); editIns('Add effect', id, i => { i.fx.push(f) }); put({ fx: f.id }) }
-export const loadChain = (id: string, c: Chain) => { editIns(`Preset ${c.name}`, id, i => { i.fx = c.fx.map(([t, p]) => mkFx(t, p)) }); put({ fx: null }) }
+export const loadChain = (id: string, c: Chain) => { editIns(`Preset ${c.name}`, id, i => { i.fx = tidy(c.fx.map(([t, p]) => mkFx(t, { ...p }))) }); put({ fx: null }) }
 /** An own mixer track for one instrument or sound, made when it's first needed. */
 export function ownInsert(what: { chan?: string; clip?: string }): string { const s = song(), o = what.chan ? s.chans.find(c => c.id === what.chan)?.out : s.clips.find(c => c.id === what.clip)?.ins; if (o && o !== MASTER && s.ins.some(i => i.id === o)) return o; const x = what.chan ? s.chans.find(c => c.id === what.chan)! : s.clips.find(c => c.id === what.clip)!, name = 'kind' in x && x.kind === 'sound' && 'ref' in x ? s.sounds[x.ref]?.name ?? 'Sound' : (x as Chan).name ?? 'Sound', id = uid('i'); edit('Add mixer track', q => { q.ins.push({ ...mkInsert(name.slice(0, 18), HUE(q.ins.length)), id }); if (what.chan) q.chans.find(c => c.id === what.chan)!.out = id; else q.clips.find(c => c.id === what.clip)!.ins = id }); return id }
 

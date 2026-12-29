@@ -6,6 +6,8 @@ export interface Choices { names?: Record<string, string>; fixed?: string[] }
 /** The words people get to change: the texts on the main timeline that aren't locked, in the order they show up. */
 export const wordsOf = (c: Comp, all = false) => c.layers.filter(l => l.type === 'text' && !l.locked && (all || !l.fixed)).sort((a, b) => a.in - b.in || c.layers.indexOf(b) - c.layers.indexOf(a)).slice(0, 24)
 
+/** The same for a whole edit. When it was put together from several templates, each part's words come along. */
+export const allWords = (p: Project) => { const m = p.comps[p.order[0]]; return m ? [m, ...m.layers.filter(l => l.type === 'comp' && l.main && l.comp && p.comps[l.comp]).sort((a, b) => a.in - b.in).map(l => p.comps[l.comp!])].flatMap(c => wordsOf(c)).slice(0, 48) : [] }
 /** Only the comps the shared comp uses, with every media file turned into an empty slot. */
 export function toTemplateDoc(p: Project, compId: string, o: Choices = {}): { doc: Project; slots: number } {
   const need = new Set<string>(), walk = (id: string) => { if (need.has(id)) return; need.add(id); for (const l of p.comps[id].layers) if (l.comp && p.comps[l.comp]) walk(l.comp) }

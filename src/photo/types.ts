@@ -68,6 +68,7 @@ export interface Layer {
   /** where the layer's own pixel 0,0 sits in the document. Whole numbers. */ x: number; y: number
   lock?: { trans?: boolean; paint?: boolean; pos?: boolean; all?: boolean }
   color?: number
+  /** which one-tap look made this layer */ preset?: string
   /** the picture: painted for pixel layers, drawn from the data below for text, shapes and smart objects */ pix?: Surface
   mask?: Mask; vmask?: { subs: SubPath[]; on: boolean }
   fx?: Styles; blendIf?: BlendIf

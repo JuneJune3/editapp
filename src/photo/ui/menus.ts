@@ -17,13 +17,16 @@ import type { Group } from '../filters/kit'
 /** The menu bar. The phone layout shows the same lists as sheets. */
 const dlg = (k: string, x: object = {}) => () => pset({ dlg: { k, ...x } })
 const has = () => !!open(), L_ = () => has() ? act() : undefined
-export const panelNames: [PanelId, string, string?][] = [['actions', 'Actions'], ['adjustments', 'Adjustments'], ['brushset', 'Brush Settings', 'F5'], ['brushes', 'Brushes'], ['channels', 'Channels'], ['char', 'Character & Paragraph'], ['source', 'Clone Source'], ['color', 'Color', 'F6'], ['frames', 'Frames'], ['gradients', 'Gradients'], ['histogram', 'Histogram'], ['history', 'History'], ['info', 'Info', 'F8'], ['layers', 'Layers', 'F7'], ['navigator', 'Navigator'], ['paths', 'Paths'], ['patterns', 'Patterns'], ['properties', 'Properties'], ['shapes', 'Shapes'], ['styles', 'Styles'], ['swatches', 'Swatches']]
+export const panelNames: [PanelId, string, string?][] = [['actions', 'Actions'], ['adjustments', 'Adjustments'], ['brushset', 'Brush Settings', 'F5'], ['brushes', 'Brushes'], ['channels', 'Channels'], ['char', 'Character & Paragraph'], ['source', 'Clone Source'], ['color', 'Color', 'F6'], ['frames', 'Frames'], ['gradients', 'Gradients'], ['histogram', 'Histogram'], ['history', 'History'], ['info', 'Info', 'F8'], ['layers', 'Layers', 'F7'], ['navigator', 'Navigator'], ['paths', 'Paths'], ['patterns', 'Patterns'], ['presets', 'Presets'], ['properties', 'Properties'], ['shapes', 'Shapes'], ['styles', 'Styles'], ['swatches', 'Swatches']]
 /** Panels that live in the dock on the right, box by box. The others open next to it. */
-export const DOCK: PanelId[][] = [['color', 'swatches', 'gradients', 'patterns', 'shapes'], ['properties', 'adjustments', 'styles'], ['layers', 'channels', 'paths']]
+export const DOCK: PanelId[][] = [['color', 'swatches', 'gradients', 'patterns', 'shapes'], ['properties', 'presets', 'adjustments', 'styles'], ['layers', 'channels', 'paths']]
+/** Simple shows the tools people use all the time, with words under them. Everything stays reachable through search and Full. */
+export const isFull = (s = ps()) => !!s.opt['ui.full']
 export const phoneUi: { panel: ((k: PanelId) => void) | null } = { panel: null }
 export const shownPanel = (k: PanelId, s = ps()) => { const g = DOCK.findIndex(d => d.includes(k)); return g < 0 ? s.panels[k] : (s.opt['ui.dock' + g] ?? DOCK[g][0]) === k && !s.opt['ui.shut' + g] }
 export function togglePanel(k: PanelId, on?: boolean) {
   if (phoneUi.panel) { if (on !== false) phoneUi.panel(k); return } const g = DOCK.findIndex(d => d.includes(k)); if (g < 0) return pset(s => ({ panels: { ...s.panels, [k]: on ?? !s.panels[k] } }))
+  if (!isFull() && on !== false && (g === 0 || k === 'channels' || k === 'paths')) pset(s => ({ opt: { ...s.opt, 'ui.extra': k } }))
   const was = shownPanel(k); pset(s => ({ opt: { ...s.opt, ['ui.dock' + g]: k, ['ui.shut' + g]: on === undefined ? was : !on } }))
 }
 export const GROUPS: Group[] = ['Blur', 'Blur Gallery', 'Distort', 'Light', 'Noise', 'Pixelate', 'Render', 'Sharpen', 'Stylize', 'Other']
