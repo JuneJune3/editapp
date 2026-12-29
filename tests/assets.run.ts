@@ -51,7 +51,7 @@ if (want('studio')) {
     if (phone) { await page.waitForTimeout(500); await page.screenshot({ path: 'test-out/phone-st.png' }); jpg('test-out/phone-st.png', 'site/img/phone-st.jpg', 585); await nav('Song') }
     for (let i = 0; i < 4; i++) await page.click('.au-song .au-bar button.chip:has-text("Pattern 1")')
     const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.au-song button:has-text("Sound or video")')]); await fc.setFiles('tests/media/look.mp4'); await page.waitForSelector('.au-clip.sound'); await page.waitForTimeout(800)
-    if (phone) { await nav('Remix'); await page.waitForSelector('.au-wave'); await page.click('.au-chips button:has-text("Slowed + reverb")'); await page.waitForTimeout(1200); await page.screenshot({ path: 'test-out/phone-rm.png' }); jpg('test-out/phone-rm.png', 'site/img/phone-rm.jpg', 585) }
+    if (phone) { await nav('Remix'); await page.waitForSelector('.au-wave'); await page.click('.au-pre button:has-text("Start from")'); await page.click('.menu >> text=Slowed + reverb'); await page.waitForTimeout(1200); await page.screenshot({ path: 'test-out/phone-rm.png' }); jpg('test-out/phone-rm.png', 'site/img/phone-rm.jpg', 585) }
     else { await page.screenshot({ path: 'test-out/studio.png' }); jpg('test-out/studio.png', 'site/img/studio.jpg', 1600) }
     await close()
   }
