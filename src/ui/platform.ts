@@ -47,7 +47,7 @@ let dbp: Promise<IDBDatabase> | undefined
 const db = () => dbp ??= new Promise((ok, no) => { const r = indexedDB.open('editapp', 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('media') }; r.onsuccess = () => ok(r.result); r.onerror = () => { dbp = undefined; no(r.error) } })
 export async function idb<T>(store: 'kv' | 'media', mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest): Promise<T> {
   const d = await db()
-  return new Promise((ok, no) => { const t = d.transaction(store, mode), r = f(t.objectStore(store)); t.oncomplete = () => ok(r.result as T); t.onabort = t.onerror = () => no(t.error?.name === 'QuotaExceededError' ? new Error('This device is out of space. Delete an old project and try again.') : t.error) })
+  return new Promise((ok, no) => { const t = d.transaction(store, mode), r = f(t.objectStore(store)); t.oncomplete = () => ok(r.result as T); t.onabort = t.onerror = () => no(t.error?.name === 'QuotaExceededError' ? new Error('This device is out of space. Erase a deleted project in Recover projects, or delete one you don’t need, and try again.') : t.error) })
 }
 export async function getData<T>(key: string, d: T): Promise<T> {
   try { const s = desktop ? await desktop.getData(key) : await idb<string | undefined>('kv', 'readonly', s => s.get(key)); return s ? JSON.parse(s) : d } catch { return d }

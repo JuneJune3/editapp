@@ -14,6 +14,7 @@ import { TextPresetGrid } from '../ui/textfx'
 import { AllCaptions, WordColors } from '../ui/wordcolor'
 import { moveMarks } from '../core/textmarks'
 import { exportStill, type StillKind } from '../ui/photo'
+import { FormatPick, useFormat, whereTo } from '../ui/formats'
 import { shot } from '../ui/library'
 import { HEIGHTS, QUALITY, RATES, useOut } from './out'
 import { four, layerSize } from '../engine/renderer'
@@ -212,15 +213,18 @@ function PhotoExportSheet() {
     <div className="m-btns lg"><button className="pri" onClick={() => { void exportStill(kind).then(close) }}><ImageDown size={16} />Save photo</button></div></Panel>
 }
 function VideoExportSheet() {
-  const { c, h, fps, q, W, H, mbps, len, end, mb, put } = useOut(), who = useAcc(s => s.me), x = useExport(220), off = !c.layers.length, all: [number, number] = [0, c.dur], res = x.res
-  if (x.st) return <section className="m-sheet m-exp" aria-label="Export"><canvas ref={x.cv} /><h2>{res ? 'Your video is ready' : 'Exporting'}</h2><div className="pbar"><i style={{ width: `${x.st.d / x.st.n * 100}%` }} /></div>
-    {res ? <><p>{res.uri ? 'Saved to your gallery, in the EditApp album.' : res.path ? `Saved to ${res.path}` : x.can ? 'Tap Save or share, then Save Video to put it in your photos.' : 'Tap Download to keep it.'}</p><div className="m-btns lg">{(x.can || res.uri) && <button className="pri" onClick={x.share}><Share2 size={16} />{res.uri ? 'Share' : 'Save or share'}</button>}{res.blob && <button className={cx(!x.can && 'pri')} onClick={() => download(res.name, res.blob!)}><Download size={16} />Download</button>}{res.path && <button onClick={() => desktop!.reveal(res.path!)}>Show in folder</button>}<button onClick={close}>Done</button></div></> : <><p>{x.wait}</p><p className="m-note">Keep the app open and the screen on until it finishes.</p><div className="m-btns lg"><button onClick={x.cancel}>Cancel</button></div></>}</section>
-  return <Panel title="Export">
+  const { c, h, fps, q, W, H, mbps, len, end, mb, put } = useOut(), who = useAcc(s => s.me), x = useExport(220), off = !c.layers.length, all: [number, number] = [0, c.dur], res = x.res, f = useFormat(c, all, x), film = res ? res.mime === 'video/mp4' : f.fmt === 'video'
+  if (x.st) return <section className="m-sheet m-exp" aria-label="Export"><canvas ref={x.cv} /><h2>{res ? film ? 'Your video is ready' : 'Your file is ready' : 'Exporting'}</h2><div className="pbar"><i style={{ width: `${x.st.d / x.st.n * 100}%` }} /></div>
+    {res ? <><p>{res.uri || res.path ? whereTo(res) : x.can ? film ? 'Tap Save or share, then Save Video to put it in your photos.' : 'Tap Save or share to keep it.' : 'Tap Download to keep it.'}{!!res.left?.length && ` These clips couldn’t be found, so they aren’t in it: ${res.left.join(', ')}.`}</p><div className="m-btns lg">{(x.can || res.uri) && <button className="pri" onClick={x.share}><Share2 size={16} />{res.uri ? 'Share' : 'Save or share'}</button>}{res.blob && <button className={cx(!x.can && 'pri')} onClick={() => download(res.name, res.blob!)}><Download size={16} />Download</button>}{res.path && <button onClick={() => desktop!.reveal(res.path!)}>Show in folder</button>}<button onClick={close}>Done</button></div></> : <><p>{x.wait}</p><p className="m-note">Keep the app open and the screen on until it finishes.</p><div className="m-btns lg"><button onClick={x.cancel}>Cancel</button></div></>}</section>
+  if (f.fmt !== 'video') return <Panel title="Export"><FormatPick v={f.fmt} on={f.pick} /><p className="m-note">{f.about}</p>
+    {f.rows.map(r => <div className="m-row2 st" key={r.name}><span>{r.name}</span><Steps label={r.name} v={r.v} items={r.opts} on={r.on} /></div>)}
+    {f.info && <p className="m-note">{f.info}</p>}<div className="m-btns lg"><button className="pri" disabled={off} onClick={f.go}><Download size={16} />{f.label}</button><button onClick={() => f.keep({ h, fps: fps === c.fps ? 0 : fps, q })}>Save as my default</button></div></Panel>
+  return <Panel title="Export"><FormatPick v={f.fmt} on={f.pick} />
     <div className="m-quick">{QUICK.map(t => <button key={t} disabled={off} onClick={() => void x.start(quick(c.id, c, all, end, t))}><b>{t}</b><span>One tap</span></button>)}</div>
     {!isTall(c) && <p className="m-note">For those, your edit sits in the middle of a phone-shaped video with a blurred copy behind it.</p>}
     <div className="m-row2 st"><span>Resolution</span><Steps label="Resolution" v={h} items={HEIGHTS.map(s => [s, `${s}p`])} on={h => put({ h })} /></div><div className="m-row2 st"><span>Frame rate</span><Steps label="Frame rate" v={fps} items={RATES.map(f => [f, String(f)])} on={fps => put({ fps })} /></div><div className="m-row2 st"><span>Quality</span><Steps label="Quality" v={q} items={QUALITY.map((n, i) => [i, n])} on={q => put({ q })} /></div>
     <div className="m-row2 bool"><span>“Made with EditApp” ending{who ? ', +3 AI credits a day' : ''}</span><div className="c"><button className={cx('m-sw', end && 'on')} role="switch" aria-checked={end} aria-label="Made with EditApp ending" onClick={() => change({ ending: !end })}><i /></button></div><span /></div>
-    <p className="m-note">{W} × {H}, {len.toFixed(1)} s, about {mb} MB. No watermark.</p><div className="m-btns lg"><button className="pri" disabled={off} onClick={() => void x.start({ comp: c.id, height: h, fps, mbps, range: all, samples: 12, ending: end })}><Download size={16} />Export video</button><button disabled={off} onClick={() => void exportStill('jpeg')}><ImageDown size={16} />Save this frame</button></div></Panel>
+    <p className="m-note">{W} × {H}, {len.toFixed(1)} s, about {mb} MB. No watermark.</p><div className="m-btns lg"><button className="pri" disabled={off} onClick={() => void x.start({ comp: c.id, height: h, fps, mbps, range: all, samples: 12, ending: end })}><Download size={16} />Export video</button><button onClick={() => f.keep({ h, fps: fps === c.fps ? 0 : fps, q })}>Save as my default</button></div></Panel>
 }
 
 export function Sheets() {

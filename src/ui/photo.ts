@@ -3,6 +3,8 @@ import { Renderer } from '../engine/renderer'
 import { openNew } from './library'
 import { desktop, download, isIOS, native, pickFiles, safeName } from './platform'
 import { usedFonts } from './persist'
+import { askPlus, listed, plusHere, plusIn } from '../plus/gate'
+import { plusKnown } from '../plus/pack'
 import { comp, editComp, fail, get, importMedia, loadProject, set, toast } from './store'
 
 const even = (x: number) => Math.max(2, Math.round(x / 2) * 2)
@@ -61,7 +63,8 @@ export async function saveImage(b: Blob, base: string, kind: StillKind | 'webp' 
 }
 
 /** One call for the export buttons: render, save, say where it went. */
-export async function exportStill(kind: StillKind) {
+export async function exportStill(kind: StillKind, anyway = false): Promise<void> {
+  if (!anyway) { const n = plusIn(get().project, get().comp); if (n.length) { await plusKnown(); const m = plusIn(get().project, get().comp); if (!plusHere() && m.length) return askPlus({ what: 'export', name: listed(m), go: () => void exportStill(kind, true) }) } }
   set({ busy: 'Saving photo…' })
   try {
     const b = await renderStill(kind)

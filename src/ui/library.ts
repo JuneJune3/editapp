@@ -4,7 +4,7 @@ import { io } from '../engine/media'
 import { preview } from './playback'
 import { desktop, getData, idb, setData } from './platform'
 import { fail, get, loadProject, set, toast, useS } from './store'
-import { forgetVersions } from './history'
+import { forgetVersions, readVersion, versions } from './history'
 
 /** Projects kept inside the app and saved as you work. Both layouts share them. */
 export interface Item {
@@ -65,18 +65,39 @@ export async function openLib(id: string) {
 }
 export const rename = async (id: string, name: string) => { const k = await isPhoto(id); if (k) { await k.rename(id, name); return void await index(l => l.map(x => x.id === id ? { ...x, name } : x)) } const p = await getData<Project | null>('proj-' + id, null); if (p) { p.name = name; await setData('proj-' + id, p); await index(l => l.map(x => x.id === id ? { ...x, name } : x)); hooks.saved?.(id) } }
 export async function duplicate(id: string) { const k = await isPhoto(id); if (k) { const it = (await list()).find(x => x.id === id)!; return void await k.twin(id, uid('f'), it.name + ' copy') } const p = await getData<Project | null>('proj-' + id, null); if (!p) return; const n = uid('p'); p.id = n; p.name += ' copy'; await setData('proj-' + n, p); await index(l => { const o = l.find(x => x.id === id)!; return [{ ...o, id: n, name: p.name, at: Date.now(), room: undefined, sync: undefined }, ...l] }); hooks.saved?.(n) }
+/** How long a deleted project can still be brought back on this device. */
+export const KEEP_DAYS = 30
+export type Gone = Item & { gone: number }
+export const bin = async () => (await getData<Gone[]>('bin', [])).sort((a, b) => b.gone - a.gone)
+/** Deleting moves a project out of sight. Nothing is erased until the time is up or someone empties it. */
 export async function remove(id: string, everywhere = true) {
-  const it = (await list()).find(x => x.id === id), k = await isPhoto(id); if (k) { await k.forget(id); return void await index(l => l.filter(x => x.id !== id)) }
-  await setData('proj-' + id, null); await index(l => l.filter(x => x.id !== id)); void forgetVersions(id)
-  if (it && everywhere) hooks.gone?.(it)
+  const it = (await list()).find(x => x.id === id); if (!it) return
+  await setData('bin', [{ ...it, room: undefined, sync: undefined, gone: Date.now() }, ...(await bin()).filter(x => x.id !== id)]); await index(l => l.filter(x => x.id !== id))
+  if (everywhere && !it.photo) hooks.gone?.(it)
+}
+export async function bringBack(id: string) {
+  const g = (await bin()).find(x => x.id === id); if (!g) return; const { gone, ...it } = g; void gone
+  await index(l => [{ ...it, at: Date.now() }, ...l.filter(x => x.id !== id)]); await setData('bin', (await bin()).filter(x => x.id !== id)); hooks.saved?.(id); ping()
+}
+/** Erase deleted projects for good: the ones given, or all whose time is up. */
+export async function erase(ids?: string[]) {
+  const all = await bin(), out = all.filter(g => ids ? ids.includes(g.id) : Date.now() - g.gone > KEEP_DAYS * 864e5); if (!out.length) return
+  await setData('bin', all.filter(g => !out.includes(g)))
+  const near = new Set((await list()).map(i => i.id)); for (const g of out) { if (near.has(g.id)) continue; if (g.photo) await (await import('../photo/io/keep')).forget(g.id); else { await setData('proj-' + g.id, null); await forgetVersions(g.id) } }
+  ping(); await sweep()
+}
+/** Clips no project needs any more. */
+async function sweep() {
   if (desktop) return
-  const used = new Set<string>(); for (const i of await list()) { const p = await getData<Project | null>('proj-' + i.id, null); for (const a of Object.keys(p?.assets ?? {})) used.add(a) }
+  const used = new Set<string>(); for (const i of [...await list(), ...await bin()]) { const p = await getData<Project | null>('proj-' + i.id, null); for (const a of Object.keys(p?.assets ?? {})) used.add(a) }
+  for (const i of [...await list(), ...await bin()]) for (const v of await versions(i.id)) { const p = await readVersion(i.id, v.id); for (const a of Object.keys(p?.assets ?? {})) used.add(a) }
   const rec = await getData<{ project: Project } | null>('recovery', null); for (const a of Object.keys(rec?.project?.assets ?? {})) used.add(a)
   for (const k of await idb<IDBValidKey[]>('media', 'readonly', s => s.getAllKeys())) if (!used.has(String(k)) && !/^(study|later|ph)-/.test(String(k))) { await idb('media', 'readwrite', s => s.delete(k)); io.blobs.delete(String(k)) }
 }
 let timer: ReturnType<typeof setTimeout> | undefined
 export const flush = async () => { clearTimeout(timer); const s = get(); if (s.lib && s.project !== s.saved) await saveLib().catch(fail) }
 export function startLibrary() {
+  setTimeout(() => void erase().catch(console.warn), 20_000)
   useS.subscribe((s, p) => { if (s.project !== p.project && s.view === 'edit' && s.lib) { clearTimeout(timer); timer = setTimeout(() => void flush(), 900) } })
   document.addEventListener('visibilitychange', () => { if (document.hidden) { preview.pause(); void flush() } }); addEventListener('pagehide', () => void flush())
 }

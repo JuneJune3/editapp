@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { canEncodeVideo } from 'mediabunny'
-import { ArrowRight, Download, Ellipsis, FolderOpen, History, Image as ImageIcon, LayoutTemplate, Scissors, Smartphone, Sparkles, Trophy, GraduationCap } from 'lucide-react'
+import { ArrowRight, Download, Ellipsis, FolderOpen, History, Image as ImageIcon, LifeBuoy, LayoutTemplate, Scissors, Smartphone, Sparkles, Trophy, GraduationCap } from 'lucide-react'
 import { mkProject, mkComp } from '../core/factory'
 import type { Comp } from '../core/types'
 import { four } from '../engine/renderer'
@@ -24,9 +24,12 @@ import { startClipping } from '../ai/AI'
 import { ClipsView, HomeTabs, useHomeTab } from '../ai/ClipsTab'
 import { makeTemplate, openTemplates, TemplateRow } from '../templates/Templates'
 import { useNet } from '../cloud/net'
+import { openRecover } from './Recover'
+import { openBring } from '../bring/Import'
 import { openChallenge } from '../community/Challenge'
 import { openLook } from '../ideas/Look'
 import { exportStill, type StillKind } from './photo'
+import { FormatPick, useFormat, whereTo } from './formats'
 import { startPhoto } from '../photo/start'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', 'Portrait photo', 3, 4], ['2:3', 'Pinterest', 2, 3], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['3:2', 'Photo', 3, 2], ['21:9', 'Cinema', 21, 9]]
@@ -55,7 +58,7 @@ export function Home() {
   return <main className="home">
     <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
       <div className="ctas"><button className="clipcta" disabled={!on} onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={startPhoto}><ImageIcon size={18} />Edit a photo</button><button className="photocta" disabled={!on} onClick={openChallenge}><Trophy size={18} />Challenges</button></div>
-      <div className="hl"><button onClick={() => openProject()}><FolderOpen size={16} />Open a file</button><button onClick={() => { void openSample().then(usedFonts) }}><Sparkles size={16} />Explore the example</button><button onClick={openLook}><GraduationCap size={16} />Learn from an edit</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
+      <div className="hl"><button onClick={() => openBring()}><FolderOpen size={16} />Open or import</button><button onClick={openRecover}><LifeBuoy size={16} />Recover projects</button><button onClick={() => { void openSample().then(usedFonts) }}><Sparkles size={16} />Explore the example</button><button onClick={openLook}><GraduationCap size={16} />Learn from an edit</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
       {lib.length < 4 && <TemplateRow />}
       <SharedHome />
       {desktop && upd.state === 'new' && <div className="rec upd"><Download size={16} /><div><b>Version {upd.version} is out</b><span>You have {VERSION}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => void installUpdate()}>Get it</button></div>}
@@ -70,7 +73,7 @@ export function Home() {
       {tab !== 'clips' && recent.length > 0 && <div className="recent"><h2>Project files</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
     </div>
     <form className="new" onSubmit={e => { e.preventDefault(); go() }}><h2>New project</h2><CompForm v={v} on={setV} noDur /><button className="big" type="submit">Create<ArrowRight size={16} /></button></form>
-    {gone && <Modal title={`Delete “${gone.name}”?`} close={() => setGone(null)} foot={<><button className="b2" onClick={() => setGone(null)}>Cancel</button><button className="b2 pri" onClick={() => { void removeShown(gone); setGone(null) }}>Delete</button></>}><p>{gone.where === 'here' ? 'This can’t be undone.' : 'It goes from all your devices. You can bring the edit back for 30 days from Settings.'}</p></Modal>}
+    {gone && <Modal title={`Delete “${gone.name}”?`} close={() => setGone(null)} foot={<><button className="b2" onClick={() => setGone(null)}>Cancel</button><button className="b2 pri" onClick={() => { void removeShown(gone); setGone(null) }}>Delete</button></>}><p>{gone.where === 'here' ? 'You can bring it back for 30 days from Recover projects.' : 'It goes from all your devices. You can bring it back for 30 days from Recover projects.'}</p></Modal>}
   </main>
 }
 export const Mark = ({ s = 20 }: { s?: number }) => <svg width={s} height={s} viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ff6b45" /><path d="M7 21.5C12 21.5 12.5 10.5 17 10.5S21 21.5 25 21.5" fill="none" stroke="#17110f" strokeWidth="3" strokeLinecap="round" /><rect x="14.4" y="7.9" width="5.2" height="5.2" rx="1" transform="rotate(45 17 10.5)" fill="#fff" /></svg>
@@ -88,14 +91,16 @@ function PhotoExportDialog() {
     <div className="f"><span>Size</span><em>{c.w} × {c.h}</em></div></div></Modal>
 }
 function ExportDialog() {
-  const c = comp(), res0 = setting('res'), [h, setH] = useState([480, 720, 1080].includes(res0) ? res0 : Math.min(1080, Math.min(c.w, c.h))), [fps, setFps] = useState(Math.min(60, c.fps)), [q, setQ] = useState(1), [all, setAll] = useState(c.work[0] < .01 && c.work[1] > c.dur - .01), [enc, setEnc] = useState(true), end = useSettings(s => s.ending), who = useAcc(s => s.me), x = useExport(320)
+  const c = comp(), res0 = setting('res'), def = setting('out'), [h, setH] = useState([480, 720, 1080].includes(res0) ? res0 : Math.min(1080, Math.min(c.w, c.h))), [fps, setFps] = useState(Math.min(60, def?.fps || c.fps)), [q, setQ] = useState(def?.q ?? 1), [all, setAll] = useState(c.work[0] < .01 && c.work[1] > c.dur - .01), [enc, setEnc] = useState(true), end = useSettings(s => s.ending), who = useAcc(s => s.me), x = useExport(320)
   const range: [number, number] = all ? [0, c.dur] : c.work, len = range[1] - range[0] + (end ? END : 0), k = h / Math.min(c.w, c.h), W = four(c.w * k), H = four(c.h * k), mbps = Math.max(1, Math.round(W * H * fps * [0.07, 0.13, 0.24][q] / 1e5) / 10)
   useEffect(() => { void canEncodeVideo('avc', { width: W, height: H, bitrate: mbps * 1e6 }).then(setEnc) }, [W, H, mbps])
-  const close = () => { if (x.st && !x.res) return; set({ dialog: null }) }
+  const close = () => { if (x.st && !x.res) return; set({ dialog: null }) }, f = useFormat(c, range, x), video = f.fmt === 'video'
   useEffect(() => { if (x.res?.blob) download(x.res.name, x.res.blob) }, [x.res])
   if (x.st) return <Modal title={x.res ? 'Export finished' : 'Exporting'} close={close} foot={x.res ? <><button className="b2" onClick={x.reset}>Export again</button>{x.res.path && <button className="b2" onClick={() => desktop!.reveal(x.res!.path!)}>Show in folder</button>}{x.res.blob && <button className="b2" onClick={() => download(x.res!.name, x.res!.blob!)}><Download size={14} />Save again</button>}<button className="b2 pri" onClick={() => set({ dialog: null })}>Done</button></> : <button className="b2" onClick={x.cancel}>Cancel export</button>}>
-    <div className="expo"><canvas ref={x.cv} /><div className="pbar" role="progressbar" aria-valuenow={Math.round(x.st.d / x.st.n * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${x.st.d / x.st.n * 100}%` }} /></div>{x.res ? <p>{x.res.path ? `Saved to ${x.res.path}` : `Saved to your downloads as ${x.res.name}`}</p> : <p>{x.wait}</p>}</div></Modal>
-  return <Modal title="Export video" close={close} foot={<><button className="b2" onClick={() => { close(); void exportStill('png') }}>Save this frame</button><span className="sp" /><button className="b2" onClick={close}>Cancel</button><button className="b2 pri" disabled={!c.layers.length} onClick={() => void x.start({ comp: c.id, height: h, fps, mbps, range, samples: 16, ending: end })}>Export MP4</button></>}><div className="form">
+    <div className="expo"><canvas ref={x.cv} /><div className="pbar" role="progressbar" aria-valuenow={Math.round(x.st.d / x.st.n * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${x.st.d / x.st.n * 100}%` }} /></div>{x.res ? <p>{whereTo(x.res)}{!!x.res.left?.length && ` These clips couldn’t be found, so they aren’t in it: ${x.res.left.join(', ')}.`}</p> : <p>{x.wait}</p>}</div></Modal>
+  return <Modal title="Export" close={close} foot={<><button className="b2" onClick={() => f.keep({ h, fps: fps === c.fps ? 0 : fps, q })}>Save as my default</button><span className="sp" /><button className="b2" onClick={close}>Cancel</button><button className="b2 pri" disabled={!c.layers.length} onClick={() => !video ? f.go() : void x.start({ comp: c.id, height: h, fps, mbps, range, samples: 16, ending: end })}>{video ? 'Export MP4' : f.label}</button></>}><FormatPick v={f.fmt} on={f.pick} />{!video ? <div className="form"><p className="note">{f.about}</p>
+    {f.rows.map(r => <div className="f" key={r.name}><span>{r.name}</span><Pick v={r.v} label={r.name} on={r.on} opts={r.opts} /></div>)}
+    {(f.fmt === 'gif' || f.fmt === 'frames') && <div className="f"><span>Range</span><Pick v={all ? 1 : 0} label="Range" on={x => setAll(!!x)} opts={[[0, 'Work area'], [1, 'Whole comp']]} /></div>}{f.info && <p className="note">{f.info}</p>}</div> : <div className="form">
     <div className="f"><span>Quick export</span><div className="qx">{QUICK.map(t => <button key={t} type="button" disabled={!c.layers.length} onClick={() => void x.start(quick(c.id, c, range, end, t))}>{t}</button>)}</div></div>
     <p className="note">1080 × 1920, ready to post.{isTall(c) ? '' : ' Your edit isn’t phone-shaped, so it sits in the middle with a blurred copy behind it.'}</p>
     <div className="f"><span>Resolution</span><Pick v={h} label="Resolution" on={setH} opts={[...new Set([480, 720, 1080, h])].sort((a, b) => a - b).map(v => [v, `${v}p`])} /><em>{W} × {H}</em></div>
@@ -103,7 +108,7 @@ function ExportDialog() {
     <div className="f"><span>Quality</span><Pick v={q} label="Quality" on={setQ} opts={[[0, 'Small file'], [1, 'High'], [2, 'Best']]} /><em>{mbps} Mbps, about {Math.max(1, Math.round((mbps + .25) * len / 8))} MB</em></div>
     <div className="f"><span>Range</span><Pick v={all ? 1 : 0} label="Range" on={x => setAll(!!x)} opts={[[0, 'Work area'], [1, 'Whole comp']]} /><em>{len.toFixed(1)} s</em></div>
     <label className="f"><span>Ending</span><span className="chk"><input type="checkbox" checked={end} onChange={e => change({ ending: e.target.checked })} />Add “Made with EditApp”</span><em>{who ? '+3 AI credits a day' : '1.5 s'}</em></label>
-    {!enc && <p className="note">This computer can’t make standard H.264 at this size, so a newer video format will be used inside the MP4. Some apps may not play it.</p>}</div></Modal>
+    {!enc && <p className="note">This computer can’t make standard H.264 at this size, so a newer video format will be used inside the MP4. Some apps may not play it.</p>}</div>}</Modal>
 }
 export const KEYS: [string, [string, string][]][] = [
   ['Playback', [['Space', 'Play or pause'], ['Page Up / Down', 'One frame back or forward'], ['Shift+Page Up / Down', 'Ten frames'], ['Home / End', 'Start or end'], ['J / K', 'Previous or next keyframe'], ['B / N', 'Work area start or end'], ['M', 'Add marker']]],

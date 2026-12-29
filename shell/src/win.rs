@@ -104,7 +104,7 @@ fn main_ask(name: &str, a: &[Value]) -> Reply {
         "openProject" => { let p = match f.knows_project(s(0)) { Some(p) => p, None => match pick("", "EditApp project", "*.editapp", false)?.pop() { Some(p) => p.into(), None => return js(Value::Null) } }; let (p, t) = f.open_project(&p)?; js(json!({"path": files::text(&p), "text": t})) }
         "saveProject" => { let p = match f.knows_project(s(1)) { Some(p) => p, None => match save(&FOLDERID_Documents, s(2), "EditApp project", "editapp")? { Some(p) => p, None => return js(Value::Null) } }; files::atomic(&p, s(0).as_bytes())?; js(files::text(&f.add_project(&p))) }
         "openText" => { let Some(k) = KINDS.iter().find(|k| k.0 == s(0)) else { return js(Value::Null) }; let Some(p) = pick("", k.1, &format!("*.{}", k.2), false)?.pop() else { return js(Value::Null) }; if fs::metadata(&p).map_or(0, |m| m.len()) > 8 << 20 { return Err("That file is too big to be a preset.".into()) } js(fs::read_to_string(p).map_err(|e| e.to_string())?) }
-        "writer" => { let Some(p) = save(&FOLDERID_Videos, s(0), "MP4 video", "mp4")? else { return js(Value::Null) }; let t = files::text(&p); js(json!({"id": f.writer(p)?, "path": t})) }
+        "writer" => { let (dir, label, end) = out_kind(s(0)); let Some(p) = save(dir, s(0), label, end)? else { return js(Value::Null) }; let t = files::text(&p); js(json!({"id": f.writer(p)?, "path": t})) }
         "reveal" => { if f.was_made(s(0)) { reveal(s(0)) } js(Value::Null) }
         "clipShow" => { shell_open(&files::text(app().clip.out())); js(Value::Null) }
         "link" => { match s(0) { "repo" => shell_open(REPO), "releases" => shell_open(&format!("{REPO}/releases/latest")), "youtube" => shell_open("https://www.youtube.com/upload"), "tiktok" => shell_open("https://www.tiktok.com/tiktokstudio/upload"), "instagram" => shell_open("https://www.instagram.com/"), _ => {} } js(Value::Null) }
@@ -115,6 +115,10 @@ fn main_ask(name: &str, a: &[Value]) -> Reply {
         "ready" => { let (o, u) = ui(|u| (u.open.take(), u.auth.take())); if let Some(p) = o { tell("open", p.into()) } if let Some(a) = u { tell("auth", a.into()) } js(Value::Null) }
         _ => Err("blocked".into()),
     }
+}
+/// Where a finished file goes, from its ending: only the kinds EditApp makes.
+fn out_kind(name: &str) -> (&'static GUID, &'static str, &'static str) {
+    match name.rsplit('.').next().unwrap_or("") { "gif" => (&FOLDERID_Pictures, "GIF picture", "gif"), "zip" => (&FOLDERID_Pictures, "ZIP package", "zip"), "editpack" => (&FOLDERID_Documents, "EditApp project with its clips", "editpack"), "xml" => (&FOLDERID_Documents, "Scene XML", "xml"), _ => (&FOLDERID_Videos, "MP4 video", "mp4") }
 }
 fn save_file(name: &str, kind: &str, data: &[u8]) -> Reply { let Some(k) = KINDS.iter().find(|k| k.0 == kind) else { return js(Value::Null) }; let Some(p) = save(if kind == "preset" { &FOLDERID_Documents } else { &FOLDERID_Pictures }, name, k.1, k.2)? else { return js(Value::Null) }; files::atomic(&p, data)?; js(files::text(&p)) }
 

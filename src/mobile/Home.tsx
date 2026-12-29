@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Calendar, ChevronDown, CircleUser, Ellipsis, FolderOpen, GraduationCap, Image as ImageIcon, LayoutTemplate, Plus, Scissors, Sparkles, Trophy, UserPlus, X } from 'lucide-react'
+import { Calendar, ChevronDown, CircleUser, Ellipsis, FolderOpen, GraduationCap, LifeBuoy, Image as ImageIcon, LayoutTemplate, Plus, Scissors, Sparkles, Trophy, UserPlus, X } from 'lucide-react'
 import { mkProject } from '../core/factory'
 import { cx, popup } from '../ui/bits'
 import { Mark } from '../ui/Dialogs'
@@ -7,7 +7,7 @@ import { openNew } from '../ui/library'
 import { copyShown, openShown, removeShown, renameShown, styleFrom, Thumb, useProjects, Where } from '../ui/Projects'
 import { openSample } from '../ui/example'
 import { startPhoto } from '../photo/start'
-import { openProject, usedFonts } from '../ui/persist'
+import { usedFonts } from '../ui/persist'
 import { getData, setData } from '../ui/platform'
 import { set } from '../ui/store'
 import { closeAccount, openAccount, useAccount } from '../account/Account'
@@ -18,6 +18,8 @@ import { unread, usePals } from '../cloud/friends'
 import { useNet } from '../cloud/net'
 import { useAcc } from '../cloud/supa'
 import type { Shown } from '../cloud/sync'
+import { openRecover } from '../ui/Recover'
+import { openBring } from '../bring/Import'
 import { openChallenge } from '../community/Challenge'
 import { openLook } from '../ideas/Look'
 import { leave, ui as useTpl } from '../templates/shell'
@@ -46,7 +48,7 @@ function Nav() {
 function Quick() {
   const on = useNet(s => s.on), [all, setAll] = useState(false)
   const list: [string, any, () => void, { off?: boolean; tag?: string }?][] = [['Find clips', Scissors, startClipping, { off: !on, tag: 'AI' }], ['Edit a photo', ImageIcon, startPhoto], ['Learn an edit', GraduationCap, openLook], ['Schedule', Calendar, openSchedule],
-    ['Join', UserPlus, () => openPanel('join'), { off: !on }], ['Open a file', FolderOpen, () => openProject()], ['Example', Sparkles, example], ['Templates', LayoutTemplate, () => openTemplates()]]
+    ['Join', UserPlus, () => openPanel('join'), { off: !on }], ['Import', FolderOpen, () => openBring()], ['Recover', LifeBuoy, openRecover], ['Templates', LayoutTemplate, () => openTemplates()]]
   return <><div className="m-quickies">{(all ? list : list.slice(0, 4)).map(([n, I, f, o]) => <button key={n} disabled={o?.off} onClick={f}><i><I size={22} />{o?.tag && <em>{o.tag}</em>}</i><span>{n}</span></button>)}</div>
     <button className={cx('m-more', all && 'up')} aria-expanded={all} aria-label={all ? 'Show fewer' : 'Show more'} onClick={() => setAll(!all)}><ChevronDown size={18} /></button></>
 }
@@ -55,9 +57,9 @@ export function Home() {
   const items = useProjects(), tab = useHomeTab(), [fresh, setFresh] = useState(false), [v, setV] = useState<any>({ w: 1080, h: 1920, fps: 30, bg: [0, 0, 0] })
   useEffect(() => { void getData('mnew', v).then(setV) }, [])
   const create = () => { void setData('mnew', v); openNew(mkProject(new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' edit', { name: 'Main', ...v, dur: .5, work: [0, .5], auto: true })); set({ pps: 60 }); setFresh(false) }
-  const menu = (e: React.MouseEvent, i: Shown) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => { useAsk.setState({ q: { title: 'Rename project', value: i.name, ok: 'Rename', run: n => void renameShown(i, n) } }) } }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, !i.photo && { label: 'Same style, new clips', run: () => void styleFrom(i) }, !i.photo && i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => { useAsk.setState({ q: { title: `Delete “${i.name}”?`, text: i.where === 'here' ? 'This can’t be undone.' : 'It goes from all your devices. You can bring the edit back for 30 days from Settings.', ok: 'Delete', run: () => void removeShown(i) } }) } }], Math.min(b.left, innerWidth - 220), b.bottom, 200) }
+  const menu = (e: React.MouseEvent, i: Shown) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => { useAsk.setState({ q: { title: 'Rename project', value: i.name, ok: 'Rename', run: n => void renameShown(i, n) } }) } }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, !i.photo && { label: 'Same style, new clips', run: () => void styleFrom(i) }, !i.photo && i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => { useAsk.setState({ q: { title: `Delete “${i.name}”?`, text: i.where === 'here' ? 'You can bring it back for 30 days from Recover projects.' : 'It goes from all your devices. You can bring it back for 30 days from Recover projects.', ok: 'Delete', run: () => void removeShown(i) } }) } }], Math.min(b.left, innerWidth - 220), b.bottom, 200) }
   const shape = (i: Shown) => i.w && i.h ? i.w === i.h ? 'Square' : i.w > i.h ? 'Wide' : 'Tall' : ''
-  return <><main className="m-home"><header><Mark s={28} /><h1>EditApp</h1><NetBadge /><button aria-label="Menu" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Open project file…', run: () => openProject() }, { label: 'Explore the example', run: example }, { label: 'Settings', run: () => openAccount('settings') }, '-', { label: 'Switch to Pro style', run: () => setMode('pro') }], b.right - 210, b.bottom, 210) }}><Ellipsis size={20} /></button></header>
+  return <><main className="m-home"><header><Mark s={28} /><h1>EditApp</h1><NetBadge /><button aria-label="Menu" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Import a project…', run: () => openBring() }, { label: 'Recover projects', run: openRecover }, { label: 'Explore the example', run: example }, { label: 'Settings', run: () => openAccount('settings') }, '-', { label: 'Switch to Pro style', run: () => setMode('pro') }], b.right - 210, b.bottom, 210) }}><Ellipsis size={20} /></button></header>
     <button className="m-new" onClick={() => setFresh(true)}><i><Plus size={24} /></i>New project</button>
     <Quick />
     {items && items.length < 4 && <TemplateRow />}

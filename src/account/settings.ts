@@ -19,8 +19,12 @@ export interface Settings {
   updates: boolean
   /** the app's color, for people who support EditApp; empty is the usual orange */
   accent: string
+  /** the export choices someone saved as their own */
+  out: OutDef | null
 }
-export const DEFAULTS: Settings = { sync: true, ending: false, ease: true, sounds: true, mic: '', res: 1080, updates: true, accent: '' }
+export interface OutDef { fmt: Fmt; h: number; fps: number; q: number; gw: number; gf: number; pic: 'png' | 'jpeg'; clear: boolean }
+export type Fmt = 'video' | 'gif' | 'frames' | 'frame' | 'bundle' | 'xml' | 'template'
+export const DEFAULTS: Settings = { sync: true, ending: false, ease: true, sounds: true, mic: '', res: 1080, updates: true, accent: '', out: null }
 export const useSettings = create<Settings & { ready: boolean }>(() => ({ ...DEFAULTS, ready: false }))
 export const setting = <K extends keyof Settings>(k: K) => useSettings.getState()[k]
 export async function loadSettings() { useSettings.setState({ ...DEFAULTS, ...(await getData<Partial<Settings>>('settings', {})), ready: true }) }

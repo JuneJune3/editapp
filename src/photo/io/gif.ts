@@ -1,14 +1,9 @@
 import type { Doc } from '../types'
 import { applyFrame } from '../doc'
 import { picture } from '../engine'
+import { lzw, palette } from '../../engine/gif'
 
-/** A small GIF writer: picks the best colors for all frames together, then packs them. */
-function palette(samples: Uint32Array, n: number): number[][] {
-  // split the box of colors with the widest spread until there are enough
-  let boxes = [[...samples]]; const rng = (b: number[]) => { let r = [255, 0], g = [255, 0], c = [255, 0]; for (const v of b) { const R = v >> 16, G = v >> 8 & 255, B = v & 255; r = [Math.min(r[0], R), Math.max(r[1], R)]; g = [Math.min(g[0], G), Math.max(g[1], G)]; c = [Math.min(c[0], B), Math.max(c[1], B)] } return [r[1] - r[0], (g[1] - g[0]) * 1.2, (c[1] - c[0]) * .9] }
-  const info = boxes.map(b => ({ b, r: rng(b) })); while (info.length < n) { let k = -1, m = 0; info.forEach((x, i) => { const s = Math.max(...x.r) * Math.sqrt(x.b.length); if (x.b.length > 1 && s > m) { m = s; k = i } }); if (k < 0) break; const { b, r } = info[k], sh = r[0] === Math.max(...r) ? 16 : r[1] === Math.max(...r) ? 8 : 0; b.sort((p, q) => (p >> sh & 255) - (q >> sh & 255)); const h = b.length >> 1; info.splice(k, 1, { b: b.slice(0, h), r: rng(b.slice(0, h)) }, { b: b.slice(h), r: rng(b.slice(h)) }) } boxes = info.map(x => x.b)
-  return boxes.map(b => { let r = 0, g = 0, c = 0; for (const v of b) { r += v >> 16; g += v >> 8 & 255; c += v & 255 } return [r, g, c].map(v => Math.round(v / b.length)) })
-}
+/** The picture's frames as one moving GIF. */
 export async function makeGif(d: Doc, w: number, colors: number, dither: boolean, loop: boolean): Promise<Blob> {
   const h = Math.max(1, Math.round(d.h * w / d.w)), fr = d.frames!, frames: Uint8ClampedArray[] = [], cur = fr.cur; for (let i = 0; i < fr.list.length; i++) { const src = picture({ ...(i === cur ? d : applyFrame(d, fr.list[i])), frames: undefined }), c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true })!; x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h); frames.push(x.getImageData(0, 0, w, h).data); await new Promise(r => setTimeout(r)) }
   const clear = frames.some(f => { for (let i = 3; i < f.length; i += 4) if (f[i] < 128) return true; return false }), n = Math.max(2, Math.min(256, colors) - (clear ? 1 : 0)), st = Math.max(1, Math.floor(frames.length * w * h / 40000)), smp: number[] = []; let k = 0; for (const f of frames) for (let i = 0; i < f.length; i += 4) if (k++ % st === 0 && f[i + 3] > 127) smp.push(f[i] << 16 | f[i + 1] << 8 | f[i + 2]); const pal = palette(new Uint32Array(smp.length ? smp : [0]), n), T = pal.length; if (clear) pal.push([0, 0, 0]); while (pal.length < 2) pal.push([0, 0, 0])
@@ -22,4 +17,3 @@ export async function makeGif(d: Doc, w: number, colors: number, dither: boolean
   }
   parts.push(new Uint8Array([0x3b])); return new Blob(parts, { type: 'image/gif' })
 }
-function lzw(px: Uint8Array, bits: number): Uint8Array<ArrayBuffer> { const CC = 1 << bits, out: number[] = []; let buf: number[] = [], acc = 0, nb = 0, cs = bits + 1, next = CC + 2, dict = new Map<number, number>(); const emit = (c: number) => { acc |= c << nb; nb += cs; while (nb >= 8) { buf.push(acc & 255); acc >>= 8; nb -= 8; if (buf.length === 255) { out.push(255, ...buf); buf = [] } } }; emit(CC); let p = px[0]; for (let i = 1; i < px.length; i++) { const k = px[i], key = p << 8 | k, d = dict.get(key); if (d !== undefined) p = d; else { emit(p); if (next < 4096) { dict.set(key, next++); if (next > 1 << cs && cs < 12) cs++ } else { emit(CC); dict = new Map(); next = CC + 2; cs = bits + 1 } p = k } } emit(p); emit(CC + 1); if (nb > 0) buf.push(acc & 255); if (buf.length) out.push(buf.length, ...buf); out.push(0); return new Uint8Array(out) }

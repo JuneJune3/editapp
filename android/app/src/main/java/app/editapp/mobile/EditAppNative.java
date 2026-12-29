@@ -39,23 +39,23 @@ public class EditAppNative extends Plugin {
     public void save(PluginCall call) {
         String name = call.getString("name", "EditApp.mp4").replaceAll("[\\\\/:*?\"<>|]", " ");
         String mime = call.getString("mime", "video/mp4");
-        boolean photo = mime.startsWith("image/");
+        boolean photo = mime.startsWith("image/"), file = !photo && !mime.startsWith("video/");
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH, (photo ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_MOVIES) + "/EditApp");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, (file ? Environment.DIRECTORY_DOWNLOADS : photo ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_MOVIES) + "/EditApp");
         v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         ContentResolver r = getContext().getContentResolver();
         Job j = new Job();
         j.mime = mime;
         try {
-            j.uri = r.insert(photo ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+            j.uri = r.insert(file ? MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : photo ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
             if (j.uri == null) throw new IOException("no uri");
             j.out = r.openOutputStream(j.uri);
             if (j.out == null) throw new IOException("no stream");
         } catch (Exception e) {
             if (j.uri != null) r.delete(j.uri, null, null);
-            call.reject((photo ? "The photo" : "The video") + " couldn\u2019t be saved. Check that the phone has free space.");
+            call.reject((file ? "The file" : photo ? "The photo" : "The video") + " couldn\u2019t be saved. Check that the phone has free space.");
             return;
         }
         int id;
@@ -90,7 +90,7 @@ public class EditAppNative extends Plugin {
     @PluginMethod
     public void share(PluginCall call) {
         Uri u = Uri.parse(call.getString("uri", ""));
-        if (!MediaStore.AUTHORITY.equals(u.getAuthority())) { call.reject("That video can\u2019t be shared."); return; }
+        if (!MediaStore.AUTHORITY.equals(u.getAuthority())) { call.reject("That file can\u2019t be shared."); return; }
         Intent i = new Intent(Intent.ACTION_SEND).setType(call.getString("mime", "video/mp4")).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         getActivity().startActivity(Intent.createChooser(i, null));
         call.resolve();
