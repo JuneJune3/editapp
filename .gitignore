@@ -12,3 +12,6 @@ android/**/build/
 *.keystore
 *.jks
 shell/target
+
+scripts/speech/out/
+site/speech/

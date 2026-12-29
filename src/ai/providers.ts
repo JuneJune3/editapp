@@ -3,6 +3,8 @@ import { transcribeAsset, transcriptLines, type Seg } from './transcribe'
 import { callAI, refreshCredits } from './builtin'
 import { chunkCaptions } from './captions'
 import { cutOut } from './words'
+import { pickClips } from './local/think'
+import { onDevice } from './local/use'
 
 export { sanitizeForTest, type FindOpts, type Highlight, type OnStage } from './pick'
 import { sanitize, type FindOpts, type Highlight, type OnStage } from './pick'
@@ -17,6 +19,7 @@ export async function findHighlights(a: Asset, o: FindOpts, on: OnStage): Promis
   const segs = await transcribeAsset(a, on)
   if (!segs.length) throw new Error('No speech was found in this video.')
   on('Finding the best moments…')
+  if (onDevice()) { const hs = sanitize(pickClips(segs, o, a.dur), a.dur, o); for (const h of hs) h.captions = captionsFor(h, segs); if (!hs.length) throw new Error('No clear moments were found. Try a video with more talking.'); return hs }
   const r = await callAI<{ clips: any[] }>('/highlights', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ transcript: transcriptLines(segs), count: o.count, minSec: o.minSec, maxSec: o.maxSec, want: o.want, dur: a.dur }) })
   void refreshCredits()
   const hs = sanitize(r.clips ?? [], a.dur, o); for (const h of hs) h.captions = captionsFor(h, segs)

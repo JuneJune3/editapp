@@ -19,6 +19,7 @@ import { openAIClips } from './AI'
 import { CreditsLine } from './ready'
 import { openClips, openSchedule } from './ClipsTab'
 import { transcribeAsset } from './transcribe'
+import { useSpeech } from './local/speech'
 import { buildBeatEdit } from './beatcut'
 import { attachMask, makeMask, subjectInFront } from './cutout'
 import { linkSupported } from './link'
@@ -42,13 +43,13 @@ export function Sheet({ title, children, foot, back, wide }: { title: string; ch
 }
 
 function Home() {
-  const on = useNet(s => s.on), sale = usePlus(s => !!s.offer?.sale), AI = sale ? 'Plus' : 'Uses AI', card = (I: any, name: string, what: string, run: () => void, tag?: string, off?: boolean) => <button className="ai-card" disabled={off} onClick={run}><I size={20} /><span><b>{name}</b>{tag && <em className="tag">{tag}</em>}<small>{what}</small></span></button>
+  const net = useNet(s => s.on), have = useSpeech(s => s.state === 'have'), on = net || have, sale = usePlus(s => !!s.offer?.sale), AI = sale ? 'Plus' : 'Uses AI', card = (I: any, name: string, what: string, run: () => void, tag?: string, off?: boolean) => <button className="ai-card" disabled={off} onClick={run}><I size={20} /><span><b>{name}</b>{tag && <em className="tag">{tag}</em>}<small>{what}</small></span></button>
   return <Sheet title="AI tools" wide>
-    {on ? <CreditsLine /> : <p className="c-off"><CloudOff size={15} />You're offline. The ones without “{AI}” still work.</p>}
-    <button className="ai-ask" disabled={!on} onClick={() => go('type')}><MessageSquareText size={19} /><span>Edit by typing</span><em>“Shake it when the beat drops”</em></button>
+    {on ? <CreditsLine /> : <p className="c-off"><CloudOff size={15} />You're offline. The ones without “{AI}” still work. Get the offline AI in Settings next time, and most of the others will too.</p>}
+    <button className="ai-ask" onClick={() => go('type')}><MessageSquareText size={19} /><span>Edit by typing</span><em>“Shake it when the beat drops”</em></button>
     <h3 className="ai-h">Clips</h3><div className="ai-cards two">
       {card(Scissors, 'Find clips', 'Pick the best short moments from a long video', () => { shut(); openAIClips() }, AI, !on)}
-      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link', () => { shut(); openAIClips() }, AI, !on)}
+      {linkSupported() && card(Link2, 'Clips from a link', 'Paste a YouTube or Twitch link', () => { shut(); openAIClips() }, AI, !net)}
       {card(Film, 'My clips', 'Every clip you’ve saved, ready to post', () => { shut(); openClips() })}
       {card(Clapperboard, 'Rough cut', 'The best bits of your clips, in a row', () => go('rough'))}
       {card(Images, 'Every size', 'One edit for TikTok, YouTube and more', () => go('sizes'))}
@@ -57,7 +58,7 @@ function Home() {
     <h3 className="ai-h">Words</h3><div className="ai-cards two">
       {card(AudioLines, 'Auto captions', 'Looks, effects and words that light up as they’re said', () => go('captions'), AI, !on)}
       {card(TextSelect, 'Edit by words', 'Strike words out and the video closes up', () => go('words'), AI)}
-      {card(Heading, 'Opening line', 'A first line that makes people stay', () => go('hook'), AI, !on)}
+      {card(Heading, 'Opening line', 'A first line that makes people stay', () => go('hook'), AI)}
       {card(Smile, 'Emojis and zooms', 'On the moments that deserve it', () => go('moments'), AI, !on)}
       {card(Search, 'Search your clips', 'Jump to where someone says it', () => go('find'), AI)}
       {card(MicVocal, 'Lyric video', 'A song’s words, in time', () => go('lyrics'), AI, !on)}

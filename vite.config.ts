@@ -5,8 +5,8 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 /** Accounts and shared projects live here; nothing else is reachable from the app. */
 const CLOUD = 'https://dkvcuzqrjramglugridj.supabase.co wss://dkvcuzqrjramglugridj.supabase.co'
-/** The AI clip finder talks straight to the person's own AI service with their key. */
-const AI = 'https://www.googleapis.com https://oauth2.googleapis.com https://editapp-ai.junejuneeditz.workers.dev'
+/** Google for posting, EditApp's own AI, and the two places the offline AI is downloaded from. */
+const AI = 'https://editapp.pages.dev https://raw.githubusercontent.com https://www.googleapis.com https://oauth2.googleapis.com https://editapp-ai.junejuneeditz.workers.dev'
 const csp = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://dkvcuzqrjramglugridj.supabase.co https://lh3.googleusercontent.com https://cdn.discordapp.com; media-src 'self' blob: https://dkvcuzqrjramglugridj.supabase.co; font-src 'self' data: blob:; connect-src 'self' blob: data: ${CLOUD} ${AI}; object-src 'none'; base-uri 'none'`
 /** The background remover (19 MB) isn't part of the offline copy. It's kept in a cache of its own once someone uses it or downloads it. */
 const pack = readdirSync('public/ai').sort().map(f => [f, readFileSync(join('public/ai', f))] as const)

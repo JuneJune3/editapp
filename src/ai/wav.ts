@@ -44,3 +44,13 @@ export function wavBlob(pcm: Int16Array, rate: number): Blob {
   new Int16Array(buf, 44).set(pcm)
   return new Blob([buf], { type: 'audio/wav' })
 }
+
+/** The sound between two exact times as plain numbers, 16,000 a second, for the model on this device. */
+export async function extractPcm(a: Asset, from: number, to: number): Promise<Float32Array> {
+  const out = new Float32Array(Math.max(0, Math.round((Math.min(a.dur, to) - from) * OUT_RATE)))
+  for (let s = Math.floor(from); s < to; s++) {
+    const [l, r] = await block(a, s), base = Math.round((s - from) * OUT_RATE)
+    for (let i = 0; i < OUT_RATE; i++) { const w = base + i; if (w < 0 || w >= out.length) continue; const k = i * STEP; let m = 0; for (let j = 0; j < STEP; j++) m += (l[k + j] ?? 0) + (r[k + j] ?? 0); out[w] = m / (2 * STEP) }
+  }
+  return out
+}

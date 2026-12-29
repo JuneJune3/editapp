@@ -8,6 +8,7 @@ import { cx } from '../ui/bits'
 import { loadFont } from '../ui/persist'
 import { comp, edit, editComp, fail, get, importMedia, openComp, toast, undo, useS } from '../ui/store'
 import { AIGate, CreditsLine, useAIReady } from './ready'
+import { onDevice } from './local/use'
 import { ask } from './ask'
 import { carryOut, songOf, summary, type Done } from './command'
 import { chunkCaptions, lightUp } from './captions'
@@ -36,7 +37,7 @@ export function TypeEdit() {
     {busy && <div className="ty"><div className="ty-it"><div className="ai-spin" /></div></div>}
     {err && <p className="ai-err" role="alert">{err}</p>}<div ref={end} />
     <form className="ty-in" onSubmit={e => { e.preventDefault(); void run() }}><input className="c-in" autoFocus value={text} maxLength={300} disabled={busy} placeholder="Shake it when the beat drops" aria-label="What should happen?" onChange={e => setText(e.target.value)} /><button className="c-b pri" aria-label="Do it" disabled={busy || !text.trim()}><Send size={16} /></button></form>
-    <p className="c-note">One credit each time. Undo takes the whole change back.</p><CreditsLine />
+    <p className="c-note">{onDevice() ? '' : 'One credit each time. '}Undo takes the whole change back.</p><CreditsLine />
   </Sheet>
 }
 

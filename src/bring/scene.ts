@@ -40,7 +40,7 @@ const FXMAP: [RegExp, (n: P, c: (name: string) => number[], h: number) => { type
   [/^vignette/, n => ({ type: 'vig', p: { amt: x(n('strength', .8), 100), size: x(n('scale', .95), 65), soft: x(n('feather', .5), 100) } })],
   [/^(rgbsep|rgbsplit|chroma(tic)?aberration)/, n => ({ type: 'rgb', p: { amt: x(n('strength', .15), 100), angle: n('angle', 0) } })],
   [/^sharpen|^unsharp/, n => ({ type: 'sharp', p: { amt: x(n('strength', 1), 80), r: n('radius', 1) } })],
-  [/^(deepglow|softglow|lightglow|bloom)/, n => ({ type: 'dglow', p: { exp: x(n('intensity', .7), 1), thr: 25 } })],
+  [/^(deep.?glow|softglow|lightglow|bloom)/, n => ({ type: 'dglow', p: { exp: x(n('intensity', .7), 1), thr: 25 } })],
   [/^glow/, () => ({ type: 'glow' })],
   [/^edgeglow/, (_n, c) => ({ type: 'neon', p: { color: c('fillColor') } })],
   [/^chromakey/, (n, c) => ({ type: 'chroma', p: { key: c('keyColor'), tol: x(n('threshold', .1), 200), soft: x(n('feather', .05), 150) } })],

@@ -31,12 +31,13 @@ import { loadStreak } from './ui/streak'
 import { setData } from './ui/platform'
 import { startAccent } from './account/accent'
 import { startPlus } from './plus/pack'
+import { startReady } from './ai/ready'
 import { loadCustom } from './account/custom'
 import './ui/look.css'
 void boot(); void setData('ai-key', null); /* own AI keys are gone: forget any that was saved */ void loadClips(); void loadBrand(); void loadLooks(); void loadStreak(); void loadCustom()
 // the person's choices come first: they decide what may talk to the account at all
 void loadSettings().then(() => {
-  startPlus(); void startAccounts(); startRooms(); startLinks(openSignIn); startProfile(); startCalls(); startSync(); startVersions(); startPosting(); startAccent(); void startUpdates()
+  startPlus(); void startAccounts(); startRooms(); startLinks(openSignIn); startProfile(); startCalls(); startSync(); startVersions(); startPosting(); startAccent(); startReady(); void startUpdates()
   startFriends(id => { openAccount('friends'); if (id) void openTalk(id) })
 })
 if (import.meta.env.DEV) Object.assign(window, { ea: { ...store, preview } })

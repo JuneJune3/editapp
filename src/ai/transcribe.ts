@@ -2,6 +2,8 @@ import type { Asset } from '../core/types'
 import { extractWav } from './wav'
 import { callAI, refreshCredits } from './builtin'
 import { getData, setData } from '../ui/platform'
+import { hearHere } from './local/speech'
+import { onDevice } from './local/use'
 import { cutOut, holes, type Seg, type Word } from './words'
 
 export type { Seg, Word }
@@ -25,6 +27,7 @@ export async function transcribeAsset(a: Asset, on: OnStage, range: [number, num
 export const knownScript = async (a: Asset): Promise<Seg[] | null> => { const k = await getData<Kept | null>('script-' + a.id, null); return k && !holes(k.heard, [0, a.dur]).length ? k.segs : null }
 // The AI takes about a minute of sound at a time.
 async function listen(a: Asset, on: OnStage, [from, to]: [number, number]): Promise<Seg[]> {
+  if (onDevice()) return hearHere(a, on, [from, to])
   const out: Seg[] = [], step = 60, n = Math.max(1, Math.ceil((to - from) / step))
   for (let i = 0; i < n; i++) {
     const s = from + i * step, e = Math.min(to, s + step)

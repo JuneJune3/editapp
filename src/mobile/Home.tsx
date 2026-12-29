@@ -48,7 +48,7 @@ function Nav() {
   </nav>
 }
 
-const QUICKS = (on: boolean): [string, any, () => void, { off?: boolean; tag?: string }?][] => [['Find clips', Scissors, startClipping, { off: !on, tag: 'AI' }], ['Audio studio', AudioLines, startStudio], ['Edit a photo', ImageIcon, startPhoto], ['Learn an edit', GraduationCap, openLook], ['Schedule', Calendar, openSchedule],
+const QUICKS = (on: boolean): [string, any, () => void, { off?: boolean; tag?: string }?][] => [['Find clips', Scissors, startClipping, { tag: 'AI' }], ['Audio studio', AudioLines, startStudio], ['Edit a photo', ImageIcon, startPhoto], ['Learn an edit', GraduationCap, openLook], ['Schedule', Calendar, openSchedule],
   ['Join', UserPlus, () => openPanel('join'), { off: !on }], ['Import', FolderOpen, () => openBring()], ['Recover', LifeBuoy, openRecover], ['Templates', LayoutTemplate, () => openTemplates()], ['Customize', SlidersHorizontal, () => openCustomize()]]
 BUTTONS.quick = () => QUICKS(true).map(([id, icon]) => ({ id, icon }))
 /** Things to start from, four at first. */

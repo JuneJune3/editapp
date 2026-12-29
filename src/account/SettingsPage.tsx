@@ -13,6 +13,7 @@ import { savedTemplates } from '../templates/saved'
 import { useUpdate, autoUpdates, checkUpdate, installUpdate, VERSION } from '../ui/update'
 import { closeAccount, openAccount } from './Account'
 import { openCustomize } from './Customize'
+import { dropSpeech, getSpeech, SPEECH_MB, speechReady, useSpeech } from '../ai/local/speech'
 import { getPack, packReady, dropPack, PACK_MB, usePack } from './packs'
 import { saveProfile, useProfile } from './profile'
 import { change, useSettings } from './settings'
@@ -23,9 +24,9 @@ const Sw = ({ on, name, go, off }: { on: boolean; name: string; go: (v: boolean)
 const Seg = <T extends string | number>({ v, opts, go, name }: { v: T; opts: [T, string][]; go: (v: T) => void; name: string }) => <div className="m-seg" role="group" aria-label={name}>{opts.map(([k, n]) => <button key={k} aria-pressed={v === k} onClick={() => go(k)}>{n}</button>)}</div>
 
 export function SettingsPage() {
-  const s = useSettings(), who = useAcc(x => x.me), prof = useProfile(x => x.p), sync = useSync(), on = useNet(x => x.on), mode = useS(x => x.mode), q = useS(x => x.quality), blur = useS(x => x.blur), snap = useS(x => x.snap), off = useS(x => x.offline), pack = usePack(), upd = useUpdate(), color = useCanColor()
+  const s = useSettings(), who = useAcc(x => x.me), prof = useProfile(x => x.p), sync = useSync(), on = useNet(x => x.on), mode = useS(x => x.mode), q = useS(x => x.quality), blur = useS(x => x.blur), snap = useS(x => x.snap), off = useS(x => x.offline), pack = usePack(), hear = useSpeech(), upd = useUpdate(), color = useCanColor()
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]), [used, setUsed] = useState<number | null>(null), [saved, setSaved] = useState(0), [bin, setBin] = useState(false), gone = who && s.sync ? sync.far.filter(f => f.gone_at) : [], [note, setNote] = useState(typeof Notification === 'undefined' ? 'none' : Notification.permission)
-  useEffect(() => { void navigator.mediaDevices?.enumerateDevices?.().then(d => setMics(d.filter(x => x.kind === 'audioinput' && x.label))).catch(() => {}); if (!desktop) void navigator.storage?.estimate?.().then(e => setUsed(e.usage ?? null)).catch(() => {}); void packReady(); void savedTemplates().then(l => setSaved(l.length)) }, [])
+  useEffect(() => { void navigator.mediaDevices?.enumerateDevices?.().then(d => setMics(d.filter(x => x.kind === 'audioinput' && x.label))).catch(() => {}); if (!desktop) void navigator.storage?.estimate?.().then(e => setUsed(e.usage ?? null)).catch(() => {}); void packReady(); void speechReady(); void savedTemplates().then(l => setSaved(l.length)) }, [])
   return <div className="st">
     <h3>Editing</h3>
     <Row name="Editor style" hint="Both open the same projects."><Seg name="Editor style" v={mode ?? 'mobile'} opts={[['mobile', 'Mobile'], ['pro', 'Pro']]} go={m => void setMode(m)} /></Row>
@@ -50,6 +51,8 @@ export function SettingsPage() {
 
     <h3>Without a connection</h3>
     <Row name="The editor, effects and fonts" hint={off === 'no' ? 'This browser won’t keep a copy, so it needs a connection to open.' : undefined}>{off === 'no' ? null : <span className="st-ok"><Check size={15} />On this device</span>}</Row>
+    <Row name="AI without a connection" hint={hear.state === 'get' ? `Downloading, ${Math.round(hear.done * 100)}%` : hear.state === 'have' ? 'Captions, clips, opening lines and editing by typing. Simpler than the online AI, and it uses no credits.' : `Captions, clips and more when you’re offline. ${SPEECH_MB} MB.`}>{hear.state === 'have' ? <><span className="st-ok"><Check size={15} />On this device</span><button className="c-link" onClick={() => void dropSpeech()}>Remove</button></> : <button className="c-b" disabled={hear.state === 'get' || !on} onClick={() => void getSpeech().then(() => toast('The AI works offline now.')).catch(fail)}><CloudDownload size={15} />{hear.state === 'get' ? 'Downloading' : 'Download'}</button>}</Row>
+    {hear.state === 'have' && <Row name="Always use the AI on this device" hint="Nothing is sent anywhere and no credits are used, but it knows less and takes longer."><Sw name="Always use the AI on this device" on={s.here === 'always'} go={v => change({ here: v ? 'always' : 'offline' })} /></Row>}
     <Row name="Background remover and face tracking" hint={pack.state === 'have' && !desktop && !isNative ? undefined : pack.state === 'get' ? `Downloading, ${Math.round(pack.done * 100)}%` : desktop || isNative ? undefined : `Get it before a trip. ${PACK_MB} MB.`}>{pack.state === 'have' ? <><span className="st-ok"><Check size={15} />On this device</span>{!desktop && !isNative && <button className="c-link" onClick={() => void dropPack()}>Remove</button>}</> : <button className="c-b" disabled={pack.state === 'get' || !on} onClick={() => void getPack().then(() => toast('Background remover is ready offline.')).catch(fail)}><CloudDownload size={15} />{pack.state === 'get' ? 'Downloading' : 'Download'}</button>}</Row>
     <Row name="Saved templates" hint="Open a template and press Save to keep it here."><span className="st-ok">{saved || 'None'}</span></Row>
     {used !== null && <Row name="Space used on this device" hint="Mostly the clips you've imported."><span>{used > 1e9 ? (used / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(used / 1e6)) + ' MB'}</span></Row>}
