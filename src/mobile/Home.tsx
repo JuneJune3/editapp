@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Calendar, ChevronDown, CircleUser, Ellipsis, FolderOpen, GraduationCap, LifeBuoy, Image as ImageIcon, LayoutTemplate, Plus, Scissors, Sparkles, Trophy, UserPlus, X } from 'lucide-react'
+import { Calendar, ChevronDown, CircleUser, Ellipsis, FolderOpen, GraduationCap, LifeBuoy, AudioLines, SlidersHorizontal, Image as ImageIcon, LayoutTemplate, Plus, Scissors, Sparkles, Trophy, UserPlus, X } from 'lucide-react'
 import { mkProject } from '../core/factory'
 import { cx, popup } from '../ui/bits'
 import { Mark } from '../ui/Dialogs'
@@ -19,6 +19,10 @@ import { useNet } from '../cloud/net'
 import { useAcc } from '../cloud/supa'
 import type { Shown } from '../cloud/sync'
 import { openRecover } from '../ui/Recover'
+import { startStudio } from '../studio/start'
+import { arrange, useCustom } from '../account/custom'
+import { BUTTONS } from '../account/buttons'
+import { openCustomize } from '../account/Customize'
 import { openBring } from '../bring/Import'
 import { openChallenge } from '../community/Challenge'
 import { openLook } from '../ideas/Look'
@@ -44,11 +48,13 @@ function Nav() {
   </nav>
 }
 
+const QUICKS = (on: boolean): [string, any, () => void, { off?: boolean; tag?: string }?][] => [['Find clips', Scissors, startClipping, { off: !on, tag: 'AI' }], ['Audio studio', AudioLines, startStudio], ['Edit a photo', ImageIcon, startPhoto], ['Learn an edit', GraduationCap, openLook], ['Schedule', Calendar, openSchedule],
+  ['Join', UserPlus, () => openPanel('join'), { off: !on }], ['Import', FolderOpen, () => openBring()], ['Recover', LifeBuoy, openRecover], ['Templates', LayoutTemplate, () => openTemplates()], ['Customize', SlidersHorizontal, () => openCustomize()]]
+BUTTONS.quick = () => QUICKS(true).map(([id, icon]) => ({ id, icon }))
 /** Things to start from, four at first. */
 function Quick() {
   const on = useNet(s => s.on), [all, setAll] = useState(false)
-  const list: [string, any, () => void, { off?: boolean; tag?: string }?][] = [['Find clips', Scissors, startClipping, { off: !on, tag: 'AI' }], ['Edit a photo', ImageIcon, startPhoto], ['Learn an edit', GraduationCap, openLook], ['Schedule', Calendar, openSchedule],
-    ['Join', UserPlus, () => openPanel('join'), { off: !on }], ['Import', FolderOpen, () => openBring()], ['Recover', LifeBuoy, openRecover], ['Templates', LayoutTemplate, () => openTemplates()]]
+  const cz = useCustom(), list = arrange('quick', QUICKS(on), x => x[0], cz)
   return <><div className="m-quickies">{(all ? list : list.slice(0, 4)).map(([n, I, f, o]) => <button key={n} disabled={o?.off} onClick={f}><i><I size={22} />{o?.tag && <em>{o.tag}</em>}</i><span>{n}</span></button>)}</div>
     <button className={cx('m-more', all && 'up')} aria-expanded={all} aria-label={all ? 'Show fewer' : 'Show more'} onClick={() => setAll(!all)}><ChevronDown size={18} /></button></>
 }
@@ -57,16 +63,16 @@ export function Home() {
   const items = useProjects(), tab = useHomeTab(), [fresh, setFresh] = useState(false), [v, setV] = useState<any>({ w: 1080, h: 1920, fps: 30, bg: [0, 0, 0] })
   useEffect(() => { void getData('mnew', v).then(setV) }, [])
   const create = () => { void setData('mnew', v); openNew(mkProject(new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' edit', { name: 'Main', ...v, dur: .5, work: [0, .5], auto: true })); set({ pps: 60 }); setFresh(false) }
-  const menu = (e: React.MouseEvent, i: Shown) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => { useAsk.setState({ q: { title: 'Rename project', value: i.name, ok: 'Rename', run: n => void renameShown(i, n) } }) } }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, !i.photo && { label: 'Same style, new clips', run: () => void styleFrom(i) }, !i.photo && i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => { useAsk.setState({ q: { title: `Delete “${i.name}”?`, text: i.where === 'here' ? 'You can bring it back for 30 days from Recover projects.' : 'It goes from all your devices. You can bring it back for 30 days from Recover projects.', ok: 'Delete', run: () => void removeShown(i) } }) } }], Math.min(b.left, innerWidth - 220), b.bottom, 200) }
+  const menu = (e: React.MouseEvent, i: Shown) => { e.stopPropagation(); const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => { useAsk.setState({ q: { title: 'Rename project', value: i.name, ok: 'Rename', run: n => void renameShown(i, n) } }) } }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, !i.photo && !i.song && { label: 'Same style, new clips', run: () => void styleFrom(i) }, !i.photo && !i.song && i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => { useAsk.setState({ q: { title: `Delete “${i.name}”?`, text: i.where === 'here' ? 'You can bring it back for 30 days from Recover projects.' : 'It goes from all your devices. You can bring it back for 30 days from Recover projects.', ok: 'Delete', run: () => void removeShown(i) } }) } }], Math.min(b.left, innerWidth - 220), b.bottom, 200) }
   const shape = (i: Shown) => i.w && i.h ? i.w === i.h ? 'Square' : i.w > i.h ? 'Wide' : 'Tall' : ''
-  return <><main className="m-home"><header><Mark s={28} /><h1>EditApp</h1><NetBadge /><button aria-label="Menu" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Import a project…', run: () => openBring() }, { label: 'Recover projects', run: openRecover }, { label: 'Explore the example', run: example }, { label: 'Settings', run: () => openAccount('settings') }, '-', { label: 'Switch to Pro style', run: () => setMode('pro') }], b.right - 210, b.bottom, 210) }}><Ellipsis size={20} /></button></header>
+  return <><main className="m-home"><header><Mark s={28} /><h1>EditApp</h1><NetBadge /><button aria-label="Menu" onClick={e => { const b = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Import a project…', run: () => openBring() }, { label: 'Recover projects', run: openRecover }, { label: 'Explore the example', run: example }, { label: 'Make it yours', run: () => openCustomize() }, { label: 'Settings', run: () => openAccount('settings') }, '-', { label: 'Switch to Pro style', run: () => setMode('pro') }], b.right - 210, b.bottom, 210) }}><Ellipsis size={20} /></button></header>
     <button className="m-new" onClick={() => setFresh(true)}><i><Plus size={24} /></i>New project</button>
     <Quick />
     {items && items.length < 4 && <TemplateRow />}
     <SharedHome mobile />
     <UpdateCard />
     <HomeTabs projects={items?.length ?? 0} />
-    {tab === 'clips' ? <ClipsView onFind={startClipping} /> : items && (items.length ? <div className="m-projs">{items.map(i => <div key={i.id} className="m-proj"><button className="t" onClick={() => void openShown(i)} aria-label={`Open ${i.name}`}><Thumb i={i} /></button><button className="n" onClick={() => void openShown(i)}><b>{i.name}</b><span>{new Date(i.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{shape(i) && ` · ${shape(i)}`} <Where i={i} /></span><span>{i.photo ? 'Photo' : length(i.dur)}</span></button><button className="o" aria-label={`Options for ${i.name}`} onClick={e => menu(e, i)}><Ellipsis size={18} /></button></div>)}</div> : <div className="m-none"><p>Your projects show up here and save by themselves.</p><button onClick={example}><Sparkles size={16} />Explore the example</button></div>)}
+    {tab === 'clips' ? <ClipsView onFind={startClipping} /> : items && (items.length ? <div className="m-projs">{items.map(i => <div key={i.id} className="m-proj"><button className="t" onClick={() => void openShown(i)} aria-label={`Open ${i.name}`}><Thumb i={i} /></button><button className="n" onClick={() => void openShown(i)}><b>{i.name}</b><span>{new Date(i.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{!i.song && shape(i) && ` · ${shape(i)}`} <Where i={i} /></span><span>{i.photo ? 'Photo' : i.song ? `Song, ${length(i.dur)}` : length(i.dur)}</span></button><button className="o" aria-label={`Options for ${i.name}`} onClick={e => menu(e, i)}><Ellipsis size={18} /></button></div>)}</div> : <div className="m-none"><p>Your projects show up here and save by themselves.</p><button onClick={example}><Sparkles size={16} />Explore the example</button></div>)}
     {fresh && <div className="m-veil" onClick={e => { if (e.target === e.currentTarget) setFresh(false) }}><section className="m-sheet m-newp" role="dialog" aria-label="New project"><header><button aria-label="Close" onClick={() => setFresh(false)}><X size={20} /></button><h2>New project</h2><span className="w" /></header><div className="m-sb"><FormatForm v={v} on={o => setV({ ...v, ...o })} /><div className="m-btns lg"><button className="pri" onClick={create}>Create</button></div></div></section></div>}
   </main><Nav /></>
 }

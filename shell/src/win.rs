@@ -118,7 +118,7 @@ fn main_ask(name: &str, a: &[Value]) -> Reply {
 }
 /// Where a finished file goes, from its ending: only the kinds EditApp makes.
 fn out_kind(name: &str) -> (&'static GUID, &'static str, &'static str) {
-    match name.rsplit('.').next().unwrap_or("") { "gif" => (&FOLDERID_Pictures, "GIF picture", "gif"), "zip" => (&FOLDERID_Pictures, "ZIP package", "zip"), "editpack" => (&FOLDERID_Documents, "EditApp project with its clips", "editpack"), "xml" => (&FOLDERID_Documents, "Scene XML", "xml"), _ => (&FOLDERID_Videos, "MP4 video", "mp4") }
+    match name.rsplit('.').next().unwrap_or("") { "gif" => (&FOLDERID_Pictures, "GIF picture", "gif"), "zip" => (&FOLDERID_Pictures, "ZIP package", "zip"), "editpack" => (&FOLDERID_Documents, "EditApp project with its clips", "editpack"), "mp3" => (&FOLDERID_Music, "MP3 sound", "mp3"), "m4a" => (&FOLDERID_Music, "M4A sound", "m4a"), "wav" => (&FOLDERID_Music, "WAV sound", "wav"), "ogg" => (&FOLDERID_Music, "OGG sound", "ogg"), "editsong" => (&FOLDERID_Documents, "EditApp song", "editsong"), "xml" => (&FOLDERID_Documents, "Scene XML", "xml"), _ => (&FOLDERID_Videos, "MP4 video", "mp4") }
 }
 fn save_file(name: &str, kind: &str, data: &[u8]) -> Reply { let Some(k) = KINDS.iter().find(|k| k.0 == kind) else { return js(Value::Null) }; let Some(p) = save(if kind == "preset" { &FOLDERID_Documents } else { &FOLDERID_Pictures }, name, k.1, k.2)? else { return js(Value::Null) }; files::atomic(&p, data)?; js(files::text(&p)) }
 

@@ -26,6 +26,7 @@
     "@capacitor/app": "^9.0.3",
     "@capacitor/cli": "^8.7.2",
     "@capacitor/core": "^9.2.1",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
     "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/archivo-black": "^5.3.1",

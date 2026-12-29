@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { produce } from 'immer'
+import { current, isDraft, produce } from 'immer'
 import { uid } from '../core/anim'
 import { set as appSet, toast } from '../ui/store'
 import { deck } from './deck'
@@ -10,6 +10,8 @@ import { mkFx, type Chain } from './fx'
 import { beats, GROOVES, grooveRow, HUES, MASTER, mkChan, mkInsert, mkPat, mkSong, mkTrack, secs, songLen, soundLen, type Chan, type Clip, type Insert, type Note, type Pat, type Song, type Sound } from './song'
 import { INSTS } from './synth'
 
+/** A copy that shares nothing, also of something that's being changed. */
+const twin = <T,>(v: T): T => structuredClone(isDraft(v) ? current(v as any) : v)
 export type Pane = 'song' | 'beat' | 'keys' | 'mix' | 'remix'
 interface S {
   song: Song | null; saved: Song | null; past: { label: string; s: Song }[]; future: { label: string; s: Song }[]; merge: string
@@ -53,13 +55,13 @@ export const pat = () => song().pats.find(p => p.id === ss().pat)
 export function addChan(kind: Chan['kind'], inst: string, name?: string): string { let id = ''; edit('Add instrument', s => { const c = mkChan(kind, inst, name ?? (kind === 'drum' ? DRUMS[inst].name : kind === 'synth' ? INSTS[inst].name : inst), HUE(s.chans.length)); if (inst === '808' || kind === 'synth') c.p = {}; s.chans.push(c); id = c.id }); put({ chan: id }); return id }
 export function soundChan(x: Sound) { const id = addChan('sound', '', x.name.slice(0, 24)); edit('Add instrument', s => { s.sounds[x.id] = x; const c = s.chans.find(c => c.id === id)!; c.sound = x.id; c.p = { root: 60 } }, 'x'); return id }
 export function dropChan(id: string) { edit('Delete instrument', s => { s.chans = s.chans.filter(c => c.id !== id); for (const p of s.pats) { delete p.steps[id]; delete p.notes[id] } }); keepSel() }
-export function addPat(copy?: Pat) { let id = ''; edit(copy ? 'Copy pattern' : 'New pattern', s => { const p = copy ? { ...structuredClone(copy), id: uid('p'), name: `${copy.name} copy`, c: HUE(copy.c + 1) } : mkPat(`Pattern ${s.pats.length + 1}`, HUE(s.pats.length)); for (const l of Object.values(p.notes)) for (const n of l) n.id = uid('n'); s.pats.push(p); id = p.id }); put({ pat: id, notes: [] }); return id }
+export function addPat(copy?: Pat) { let id = ''; edit(copy ? 'Copy pattern' : 'New pattern', s => { const p = copy ? { ...twin(copy), id: uid('p'), name: `${copy.name} copy`, c: HUE(copy.c + 1) } : mkPat(`Pattern ${s.pats.length + 1}`, HUE(s.pats.length)); for (const l of Object.values(p.notes)) for (const n of l) n.id = uid('n'); s.pats.push(p); id = p.id }); put({ pat: id, notes: [] }); return id }
 export function dropPat(id: string) { edit('Delete pattern', s => { s.pats = s.pats.filter(p => p.id !== id); s.clips = s.clips.filter(c => c.ref !== id); if (!s.pats.length) s.pats.push(mkPat('Pattern 1', 0)) }); keepSel() }
 export const setStep = (c: string, i: number, v: number, merge = '') => edit(v ? 'Add step' : 'Remove step', s => { const p = s.pats.find(p => p.id === ss().pat); if (!p) return; const r = p.steps[c] ??= Array(p.len).fill(0); while (r.length < p.len) r.push(0); r[i] = v }, merge)
 export function setLen(len: number) { edit('Pattern length', s => { const p = s.pats.find(p => p.id === ss().pat); if (!p) return; const old = p.len; p.len = len; for (const [k, r] of Object.entries(p.steps)) if (len > r.length) p.steps[k] = Array.from({ length: len }, (_, i) => r[i] ?? r[i % old] ?? 0); for (const l of Object.values(p.notes)) if (len > old) for (let b = old; b < len; b += old) l.push(...l.filter(n => n.t < old && n.t + b < len).map(n => ({ ...n, id: uid('n'), t: n.t + b }))) }) }
 export function groove(name: string) { const g = GROOVES[name]; edit('Load a beat', s => { const p = s.pats.find(p => p.id === ss().pat); if (!p) return; s.bpm = g.bpm; s.swing = g.swing ?? 0; p.steps = {}; p.len = Math.max(16, p.len); for (const k of Object.keys(g.rows)) { let c = s.chans.find(c => c.kind === 'drum' && (c.inst === k || c.inst.startsWith(k))); if (!c) { c = mkChan('drum', k, DRUMS[k].name, HUE(s.chans.length)); s.chans.push(c) } const r = grooveRow(name, k); p.steps[c.id] = Array.from({ length: p.len }, (_, i) => r[i % r.length] ?? 0) } }); keepSel() }
 /** Put the open pattern in the song, after whatever's there. */
-export function patToSong(at?: number, track?: string) { const p = pat(); if (!p) return; edit('Add pattern to the song', s => { const len = p.len / 4, t = track ?? s.tracks.find(t => s.clips.some(c => c.track === t.id && c.kind === 'pat'))?.id ?? freeTrack(s, 0, 1e9), z = at ?? Math.max(0, ...s.clips.filter(c => c.track === t).map(c => c.at + c.len)); s.clips.push({ id: uid('k'), track: t, kind: 'pat', ref: p.id, at: z, len, off: 0, gain: 0, in: 0, out: 0, speed: 1, tone: 'auto', semi: 0, rev: false, ins: MASTER }) }) }
+export function patToSong(at?: number, track?: string) { const p = pat(); if (!p) return; edit('Add pattern to the song', s => { const len = p.len / 4, t = track ?? s.tracks.find(t => s.clips.some(c => c.track === t.id && c.kind === 'pat'))?.id ?? freeTrack(s, 0, 1e9), z = at ?? Math.max(0, ...s.clips.filter(c => c.track === t).map(c => c.at + c.len)); s.clips.push({ id: uid('k'), track: t, kind: 'pat', ref: p.id, at: z, len, off: 0, gain: 0, in: 0, out: 0, speed: 1, tone: 'auto', semi: 0, rev: false, ins: MASTER }) }); if (!ss().playing) put({ mode: 'song' }) }
 
 // ---- notes ----
 export const notesOf = (p: Pat | undefined, c: string) => p?.notes[c] ?? []
@@ -73,10 +75,10 @@ export const quantize = (g: number) => editNotes('Snap notes to the beat', l => 
 export const picked = () => song().clips.filter(c => ss().clips.includes(c.id))
 export const editClips = (label: string, f: (c: Clip, s: Song) => void, merge = '', ids = ss().clips) => edit(label, s => { for (const c of s.clips) if (ids.includes(c.id)) f(c, s) }, merge)
 export function dropClips() { const ids = ss().clips; if (!ids.length) return; edit(ids.length > 1 ? 'Delete clips' : 'Delete clip', s => { s.clips = s.clips.filter(c => !ids.includes(c.id)) }); put({ clips: [] }) }
-export function split(at = ss().playing ? deck.time() : ss().at, ids = ss().clips) { const fresh: string[] = []; edit('Split', s => { for (const c of [...s.clips]) if ((ids.length ? ids.includes(c.id) : true) && c.at < at - .01 && c.at + c.len > at + .01) { const d = at - c.at, b: Clip = { ...structuredClone(c), id: uid('k'), at, len: c.len - d, off: c.off + (c.kind === 'pat' ? d : secs(s, d)), fadeIn: 0 }; c.len = d; c.fadeOut = 0; s.clips.push(b); fresh.push(b.id) } }); if (fresh.length) put({ clips: fresh }) }
-export function twinClips() { const l = picked(); if (!l.length) return; const a = Math.min(...l.map(c => c.at)), w = Math.max(...l.map(c => c.at + c.len)) - a, d = Math.ceil(w * 4 - 1e-4) / 4, ids: string[] = []; edit('Duplicate', s => { for (const c of l) { const n = { ...structuredClone(c), id: uid('k'), at: c.at + d }; s.clips.push(n); ids.push(n.id) } }); put({ clips: ids }) }
-export const copyClips = () => { const l = picked(); if (l.length) put({ clip: { clips: structuredClone(l), notes: [] } }) }
-export function pasteClips() { const l = ss().clip?.clips; if (!l?.length) return; const a = Math.min(...l.map(c => c.at)), at = ss().at, ids: string[] = []; edit('Paste', s => { for (const c of l) { const n = { ...structuredClone(c), id: uid('k'), at: c.at - a + at, track: s.tracks.some(t => t.id === c.track) ? c.track : s.tracks[0].id }; s.clips.push(n); ids.push(n.id) } }); put({ clips: ids }) }
+export function split(at = ss().playing ? deck.time() : ss().at, ids = ss().clips) { const fresh: string[] = []; edit('Split', s => { for (const c of [...s.clips]) if ((ids.length ? ids.includes(c.id) : true) && c.at < at - .01 && c.at + c.len > at + .01) { const d = at - c.at, b: Clip = { ...twin(c), id: uid('k'), at, len: c.len - d, off: c.off + (c.kind === 'pat' ? d : secs(s, d)), fadeIn: 0 }; c.len = d; c.fadeOut = 0; s.clips.push(b); fresh.push(b.id) } }); if (fresh.length) put({ clips: fresh }) }
+export function twinClips() { const l = picked(); if (!l.length) return; const a = Math.min(...l.map(c => c.at)), w = Math.max(...l.map(c => c.at + c.len)) - a, d = Math.ceil(w * 4 - 1e-4) / 4, ids: string[] = []; edit('Duplicate', s => { for (const c of l) { const n = { ...twin(c), id: uid('k'), at: c.at + d }; s.clips.push(n); ids.push(n.id) } }); put({ clips: ids }) }
+export const copyClips = () => { const l = picked(); if (l.length) put({ clip: { clips: twin(l), notes: [] } }) }
+export function pasteClips() { const l = ss().clip?.clips; if (!l?.length) return; const a = Math.min(...l.map(c => c.at)), at = ss().at, ids: string[] = []; edit('Paste', s => { for (const c of l) { const n = { ...twin(c), id: uid('k'), at: c.at - a + at, track: s.tracks.some(t => t.id === c.track) ? c.track : s.tracks[0].id }; s.clips.push(n); ids.push(n.id) } }); put({ clips: ids }) }
 /** A new speed keeps the clip where it starts and makes it longer or shorter. What was trimmed off the front stays off. */
 export const setSpeed = (v: number, merge = 'speed') => editClips('Speed', (c, s) => { if (c.kind !== 'sound') return; const k = c.speed / v; c.speed = v; c.len *= k; c.off *= k; void s }, merge)
 
@@ -94,7 +96,7 @@ export async function bounce(ids = ss().clips) { const l = song().clips.filter(c
 // ---- new songs ----
 export function newBeat(g = 'Boom bap'): Song {
   const s = mkSong('New beat'), G = GROOVES[g]; s.ins[0].fx = [mkFx('limit', { push: 0 })]; s.bpm = G.bpm; s.swing = G.swing ?? 0; const kit = ['kick', 'snare', 'clap', 'hat', 'open', '808']; for (const k of new Set([...kit, ...Object.keys(G.rows)])) s.chans.push(mkChan('drum', k, DRUMS[k].name, HUE(s.chans.length)))
-  s.chans.push(mkChan('synth', 'piano', 'Soft piano', HUE(s.chans.length)), mkChan('synth', 'bass', 'Round bass', HUE(s.chans.length + 1))); const p = mkPat('Pattern 1', 0); s.pats.push(p); for (const c of s.chans) if (G.rows[c.inst] && c.kind === 'drum') p.steps[c.id] = grooveRow(g, c.inst); return s
+  s.chans.push(mkChan('synth', 'piano', 'Soft piano', HUE(s.chans.length)), mkChan('synth', 'bass', 'Round bass', HUE(s.chans.length + 1))); const p = mkPat('Pattern 1', 0); s.pats.push(p); for (const c of s.chans) if (G.rows[c.inst] && c.kind === 'drum') p.steps[c.id] = grooveRow(g, c.inst); const [dr, ba, ke] = [['Drums', 0], ['Bass', 5], ['Keys', 6]].map(([n, c]) => mkInsert(n as string, c as number)); s.ins.push(dr, ba, ke); for (const c of s.chans) c.out = (c.kind === 'drum' ? c.inst === '808' ? ba : dr : c.inst === 'bass' ? ba : ke).id; return s
 }
 export function blankSong(): Song { const s = mkSong('New song'); s.ins[0].fx = [mkFx('limit', { push: 0 })]; s.pats.push(mkPat('Pattern 1', 0)); for (const k of ['kick', 'snare', 'hat']) s.chans.push(mkChan('drum', k, DRUMS[k].name, HUE(s.chans.length))); s.chans.push(mkChan('synth', 'piano', 'Soft piano', 3)); return s }
 /** A song around sounds that were just picked, laid one under the other. */

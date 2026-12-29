@@ -12,6 +12,7 @@ import { fail, set, toast, useS } from '../ui/store'
 import { savedTemplates } from '../templates/saved'
 import { useUpdate, autoUpdates, checkUpdate, installUpdate, VERSION } from '../ui/update'
 import { closeAccount, openAccount } from './Account'
+import { openCustomize } from './Customize'
 import { getPack, packReady, dropPack, PACK_MB, usePack } from './packs'
 import { saveProfile, useProfile } from './profile'
 import { change, useSettings } from './settings'
@@ -30,6 +31,7 @@ export function SettingsPage() {
     <Row name="Editor style" hint="Both open the same projects."><Seg name="Editor style" v={mode ?? 'mobile'} opts={[['mobile', 'Mobile'], ['pro', 'Pro']]} go={m => void setMode(m)} /></Row>
     <Row name="Preview quality" hint="Auto plays a little softer when this device can’t keep up. Exports are always full quality."><Seg name="Preview quality" v={s.ease ? 'auto' : q <= .25 ? 'low' : q < .5 ? 'mid' : 'high'} opts={[['auto', 'Auto'], ['low', 'Fast'], ['mid', 'Medium'], ['high', 'High']]} go={v => { change({ ease: v === 'auto' }); set({ quality: v === 'low' ? .25 : v === 'mid' || (v === 'auto' && isPhone) ? .33 : .5 }) }} /></Row>
     {color !== 'no' && <Row name="App color" hint={color === 'yes' ? 'Thank you for supporting EditApp.' : 'A thank-you for people who support EditApp.'}>{color === 'yes' ? <Colors /> : <button className="c-b" onClick={openSupport}>Support</button>}</Row>}
+    <Row name="Buttons, shortcuts and presets" hint="Choose what shows, where, and which keys do what."><button className="c-b" onClick={() => openCustomize()}>Make it yours</button></Row>
     <Row name="Motion blur while previewing"><Sw name="Motion blur while previewing" on={blur} go={v => set({ blur: v })} /></Row>
     <Row name="Snap to beats and edges"><Sw name="Snap to beats and edges" on={snap} go={v => set({ snap: v })} /></Row>
 

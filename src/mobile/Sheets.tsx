@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, ArrowDown, ArrowUp, Box, Check, ImageDown, ChevronLeft, Copy, Diamond, Download, Film, FlipHorizontal2, FlipVertical2, Music2, Move3d, Plus, RotateCcw, RotateCw, Scale3d, Scissors, Share2, Sun, Trash2, Zap, Maximize, Shrink, Move } from 'lucide-react'
+import { Activity, ArrowDown, ArrowUp, Box, Check, ImageDown, ChevronLeft, Copy, Diamond, Download, Film, FlipHorizontal2, FlipVertical2, Music2, Move3d, Plus, RotateCcw, RotateCw, Scale3d, Scissors, Share2, Sun, Trash2, Zap, Maximize, Shrink, Move, Sparkles } from 'lucide-react'
 import { animated, bezier, EASES, evalProp, LINEAR, num, setKey, vec } from '../core/anim'
 import { CATS, EFFECTS, FX, LOOKS, type Param } from '../core/effects'
 import { fitScale, meta, PROP_NAMES, shownProps } from '../core/factory'
-import { PRESETS, TRANSITIONS, VELOCITY } from '../core/presets'
+import { PRESETS, presetFrom, TRANSITIONS, VELOCITY } from '../core/presets'
+import { useAsk } from './ask'
 import type { BlendMode, Ease, Layer, Prop, PropRef, Val } from '../core/types'
 import { END, isTall } from '../ui/render'
 import { QUICK, quick, useExport } from '../ui/useExport'
@@ -21,7 +22,7 @@ import { four, layerSize } from '../engine/renderer'
 import { Color, cx, drag, Num, Slider } from '../ui/bits'
 import { clipShape, SIZES } from '../ui/Dialogs'
 import { isHint, showIt, useHint } from '../ui/hint'
-import { addFontFile, FONTS, loadFont, usedFonts } from '../ui/persist'
+import { addFontFile, FONTS, loadFont, savePresets, usedFonts } from '../ui/persist'
 import { desktop, download, native, safeName } from '../ui/platform'
 import { preview, useTime } from '../ui/playback'
 import { maskShape, add as addMask } from '../ui/Props'
@@ -105,10 +106,10 @@ function SpeedSheet() {
 
 // ---- effects, looks, transitions ----------------------------------------
 function EffectsSheet() {
-  const l = useSel(), h = useHint(x => x.use), [tab, setTab] = useState('Presets'), cats = CATS.filter(c => c !== 'Transition' && c !== 'Keying')
+  const l = useSel(), h = useHint(x => x.use), [tab, setTab] = useState('Presets'), cats = CATS.filter(c => c !== 'Transition' && c !== 'Keying'), yours = useS(s => s.userPresets)
   useEffect(() => { if (h?.group === 'effect') setTab(EFFECTS.find(e => e.type === h.id)?.cat ?? 'Presets'); if (h?.group === 'preset') setTab('Presets') }, [h])
-  return <Panel tall title={l && !['audio', 'camera'].includes(l.type) ? 'Effects on this clip' : 'Effects'} right={l && l.effects.some(e => !e.tr) && <button className="t" onClick={() => open('fxlist')}>Edit</button>} tabs={<Chips v={tab} on={setTab} items={['Presets', ...cats].map(c => [c, c])} />}><div className="m-grid">
-    {tab === 'Presets' ? PRESETS.map(p => <Tile key={p.id} img={'p-' + p.id} plus={p.cat === 'Plus'} name={p.name} hint={isHint(h, 'preset', p.id)} on={() => { if (p.cat === 'Plus' && locked('animation', p.name, 'p-' + p.id)) return; if (!selected().some(l => !['audio', 'null', 'camera'].includes(l.type))) addLayerFor('adjust'); applyPreset(p); toast(`Added ${p.name}`) }} />) : EFFECTS.filter(e => e.cat === tab).map(e => <Tile key={e.type} img={e.type} plus={e.cat === 'Plus'} name={e.name} hint={isHint(h, 'effect', e.type)} on={() => { const r = addFx(e.type); if (r) open('fx', { a: r.l, id: r.e }) }} />)}</div></Panel>
+  return <Panel tall title={l && !['audio', 'camera'].includes(l.type) ? 'Effects on this clip' : 'Effects'} right={l && l.effects.some(e => !e.tr) && <button className="t" onClick={() => open('fxlist')}>Edit</button>} tabs={<Chips v={tab} on={setTab} items={['Presets', ...(yours.length ? ['Yours'] : []), ...cats].map(c => [c, c])} />}><div className="m-grid">
+    {tab === 'Yours' ? yours.map(p => <button key={p.id} className="m-own" onClick={() => { if (!selected().some(l => !['audio', 'null', 'camera'].includes(l.type))) addLayerFor('adjust'); applyPreset(p); toast(`Added ${p.name}`) }}><Sparkles size={20} /><span>{p.name}</span></button>) : tab === 'Presets' ? PRESETS.map(p => <Tile key={p.id} img={'p-' + p.id} plus={p.cat === 'Plus'} name={p.name} hint={isHint(h, 'preset', p.id)} on={() => { if (p.cat === 'Plus' && locked('animation', p.name, 'p-' + p.id)) return; if (!selected().some(l => !['audio', 'null', 'camera'].includes(l.type))) addLayerFor('adjust'); applyPreset(p); toast(`Added ${p.name}`) }} />) : EFFECTS.filter(e => e.cat === tab).map(e => <Tile key={e.type} img={e.type} plus={e.cat === 'Plus'} name={e.name} hint={isHint(h, 'effect', e.type)} on={() => { const r = addFx(e.type); if (r) open('fx', { a: r.l, id: r.e }) }} />)}</div></Panel>
 }
 /** Presets that make a clip arrive, leave or keep moving. Trying another one takes the last one off again. */
 const MOVES = PRESETS.filter(p => ['Moves', 'Shakes', 'Plus'].includes(p.cat)).map(p => ({ p, kind: p.fx.every(f => f.from === 'out') ? 'out' : p.fx.some(f => f.k && f.from !== 'frac') ? 'in' : 'loop' }))
@@ -136,7 +137,7 @@ function FxSheet({ lid, eid }: { lid: string; eid: string }) {
 function FxList() {
   const l = useSel(); if (!l) return null; const list = l.effects.filter(e => !e.tr)
   return <Panel title="Effects on this clip" right={<button className="t" onClick={() => open('effects')}>Add</button>}>{!list.length && <p className="m-note">No effects yet.</p>}{list.map(e => <div key={e.id} className={cx('m-item', !e.on && 'off')}><button className="n" onClick={() => open('fx', { a: l.id, id: e.id })}><b>fx</b>{FX[e.type]?.name}</button><button className={cx('m-sw', e.on && 'on')} role="switch" aria-checked={e.on} aria-label={`${FX[e.type]?.name} on`} onClick={() => editFx(l.id, e.id, 'Toggle effect', x => { x.on = !x.on })}><i /></button><button aria-label="Delete" onClick={() => editLayers('Delete effect', [l.id], x => { x.effects = x.effects.filter(q => q.id !== e.id) })}><Trash2 size={17} /></button></div>)}
-    {list.length > 0 && !['adjust'].includes(l.type) && <div className="m-row2 bool"><span>Motion blur</span><div className="c"><button className={cx('m-sw', l.motionBlur && 'on')} role="switch" aria-checked={l.motionBlur} aria-label="Motion blur" onClick={() => editLayers('Motion blur', [l.id], x => { x.motionBlur = !x.motionBlur })}><i /></button></div><span className="m-dia" /></div>}</Panel>
+    {list.length > 0 && !['adjust'].includes(l.type) && <div className="m-row2 bool"><span>Motion blur</span><div className="c"><button className={cx('m-sw', l.motionBlur && 'on')} role="switch" aria-checked={l.motionBlur} aria-label="Motion blur" onClick={() => editLayers('Motion blur', [l.id], x => { x.motionBlur = !x.motionBlur })}><i /></button></div><span className="m-dia" /></div>}{list.length > 0 && <div className="m-btns lg"><button onClick={() => useAsk.setState({ q: { title: 'Save these effects', value: 'My preset', ok: 'Save', run: n => { void savePresets([...get().userPresets, presetFrom(JSON.parse(JSON.stringify(l)), n)]); toast(`Saved. Find “${n}” under Effects, Yours.`) } } })}>Save as my preset</button></div>}</Panel>
 }
 const cur = (l: Layer | undefined, type: string) => l?.effects.find(e => e.type === type && !e.tr)
 function FilterSheet() {

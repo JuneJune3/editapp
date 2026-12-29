@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { canEncodeVideo } from 'mediabunny'
-import { ArrowRight, Download, Ellipsis, FolderOpen, History, Image as ImageIcon, LifeBuoy, LayoutTemplate, Scissors, Smartphone, Sparkles, Trophy, GraduationCap } from 'lucide-react'
+import { ArrowRight, Download, Ellipsis, FolderOpen, History, Image as ImageIcon, LifeBuoy, AudioLines, SlidersHorizontal, LayoutTemplate, Scissors, Smartphone, Sparkles, Trophy, GraduationCap } from 'lucide-react'
 import { mkProject, mkComp } from '../core/factory'
 import type { Comp } from '../core/types'
 import { four } from '../engine/renderer'
@@ -31,6 +31,10 @@ import { openLook } from '../ideas/Look'
 import { exportStill, type StillKind } from './photo'
 import { FormatPick, useFormat, whereTo } from './formats'
 import { startPhoto } from '../photo/start'
+import { startStudio } from '../studio/start'
+import { arrange, useCustom } from '../account/custom'
+import { BUTTONS } from '../account/buttons'
+import { openCustomize } from '../account/Customize'
 
 export const SIZES: [string, string, number, number][] = [['9:16', 'TikTok, Reels, Shorts', 9, 16], ['4:5', 'Instagram post', 4, 5], ['1:1', 'Square', 1, 1], ['3:4', 'Portrait photo', 3, 4], ['2:3', 'Pinterest', 2, 3], ['16:9', 'YouTube', 16, 9], ['4:3', 'Classic', 4, 3], ['3:2', 'Photo', 3, 2], ['21:9', 'Cinema', 21, 9]]
 /** The shape of the first video or photo in a project, for a "match the clip" format. */
@@ -51,14 +55,20 @@ function CompForm({ v, on, noDur }: { v: Cfg; on: (c: Cfg) => void; noDur?: bool
 }
 const DEF: Cfg = { name: '', w: 1080, h: 1920, fps: 30, dur: 15, bg: [0, 0, 0], shutter: 180 }
 
+const Curve = () => <svg className="hero-curve" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="hc"><stop offset="0" stopColor="#ff6b45" stopOpacity="0" /><stop offset=".5" stopColor="#ff6b45" /><stop offset="1" stopColor="#ffb03a" stopOpacity=".15" /></linearGradient></defs><path vectorEffect="non-scaling-stroke" d="M0 270C210 270 250 262 330 190S470 40 800 36" /></svg>
+const HOME = (on: boolean): { id: string; icon: any; run: () => void; off?: boolean; main?: boolean; tag?: string }[] => [
+  { id: 'Find clips with AI', icon: Scissors, run: startClipping, off: !on, main: true, tag: 'New' }, { id: 'Audio studio', icon: AudioLines, run: startStudio, main: true, tag: 'New' }, { id: 'Templates', icon: LayoutTemplate, run: () => openTemplates(), main: true }, { id: 'Edit a photo', icon: ImageIcon, run: startPhoto, main: true }, { id: 'Challenges', icon: Trophy, run: openChallenge, off: !on, main: true },
+  { id: 'Open or import', icon: FolderOpen, run: () => openBring() }, { id: 'Recover projects', icon: LifeBuoy, run: openRecover }, { id: 'Explore the example', icon: Sparkles, run: () => { void openSample().then(usedFonts) } }, { id: 'Learn from an edit', icon: GraduationCap, run: openLook }, { id: 'Mobile style', icon: Smartphone, run: () => void setMode('mobile') }]
+BUTTONS.home = () => HOME(true)
 export function Home() {
   const [v, setV] = useState<Cfg>(DEF), [recent, setRecent] = useState<Recent[]>([]), [rec, setRec] = useState<Awaited<ReturnType<typeof recovery>>>(null), upd = useUpdate(), on = useNet(s => s.on), tab = useHomeTab(), lib = useProjects() ?? [], [all, setAll] = useState(false), [gone, setGone] = useState<Shown | null>(null), [name, setName] = useState<{ id: string; v: string } | null>(null)
   useEffect(() => { void getData<Recent[]>('recent', []).then(setRecent); void recovery().then(setRec); void getData<Cfg>('lastcomp', DEF).then(c => setV({ ...DEF, ...c, name: '' })) }, [])
   const go = () => { const { name, ...c } = v; void setData('lastcomp', v); const p = mkProject(name.trim() || 'Untitled', { name: 'Main', ...c }); openNew(p) }
+  const cz = useCustom(), own = arrange('home', HOME(on), b => b.id, cz)
   return <main className="home">
-    <div className="hero"><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
-      <div className="ctas"><button className="clipcta" disabled={!on} onClick={startClipping}><Scissors size={18} />Find clips with AI<em>New</em></button><button className="photocta" onClick={() => openTemplates()}><LayoutTemplate size={18} />Templates</button><button className="photocta" onClick={startPhoto}><ImageIcon size={18} />Edit a photo</button><button className="photocta" disabled={!on} onClick={openChallenge}><Trophy size={18} />Challenges</button></div>
-      <div className="hl"><button onClick={() => openBring()}><FolderOpen size={16} />Open or import</button><button onClick={openRecover}><LifeBuoy size={16} />Recover projects</button><button onClick={() => { void openSample().then(usedFonts) }}><Sparkles size={16} />Explore the example</button><button onClick={openLook}><GraduationCap size={16} />Learn from an edit</button><button onClick={() => setMode('mobile')}><Smartphone size={16} />Mobile style</button></div>
+    <div className="hero"><Curve /><Mark s={44} /><h1>EditApp</h1><p>Layers, keyframes, velocity, shakes and 3D, on one timeline.</p>
+      <div className="ctas">{own.filter(b => b.main).map(({ id, icon: I, run, off, tag }, i) => <button key={id} className={i ? 'photocta' : 'clipcta'} disabled={off} onClick={run}><I size={18} />{id}{tag && <em>{tag}</em>}</button>)}</div>
+      <div className="hl">{own.filter(b => !b.main).map(({ id, icon: I, run, off }) => <button key={id} disabled={off} onClick={run}><I size={16} />{id}</button>)}<button title="Change these buttons" aria-label="Change these buttons" onClick={() => openCustomize()}><SlidersHorizontal size={16} /></button></div>
       {lib.length < 4 && <TemplateRow />}
       <SharedHome />
       {desktop && upd.state === 'new' && <div className="rec upd"><Download size={16} /><div><b>Version {upd.version} is out</b><span>You have {VERSION}. Your projects stay as they are.</span></div><button className="b2 pri" onClick={() => void installUpdate()}>Get it</button></div>}
@@ -67,8 +77,8 @@ export function Home() {
       {tab === 'clips' && <div className="hm-page"><ClipsView onFind={startClipping} /></div>}
       {tab !== 'clips' && !lib.length && <p className="c-note">Your projects show up here and save by themselves.</p>}
       {tab !== 'clips' && lib.length > 0 && <div className="recent"><ul className="pj">{(all ? lib : lib.slice(0, 7)).map(i => <li key={i.id}>{name?.id === i.id ? <form className="pj-n" onSubmit={e => { e.preventDefault(); const n = name.v.trim().slice(0, 80); setName(null); if (n) void renameShown(i, n) }}><input autoFocus value={name.v} aria-label="Project name" onFocus={e => e.target.select()} onChange={e => setName({ id: i.id, v: e.target.value })} onBlur={() => setName(null)} onKeyDown={e => { if (e.key === 'Escape') setName(null) }} /></form>
-        : <><button className="o" onClick={() => void openShown(i)}><i><Thumb i={i} size={20} /></i><div><b>{i.name}</b><span>{i.photo && 'Photo · '}{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></div><Where i={i} /></button>
-          <button className="m" aria-label={`Options for ${i.name}`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => setName({ id: i.id, v: i.name }) }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, !i.photo && { label: 'Same style, new clips', run: () => void styleFrom(i) }, !i.photo && i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => setGone(i) }], r.right - 190, r.bottom + 2, 190) }}><Ellipsis size={17} /></button></>}</li>)}</ul>
+        : <><button className="o" onClick={() => void openShown(i)}><i><Thumb i={i} size={20} /></i><div><b>{i.name}</b><span>{i.photo ? 'Photo · ' : i.song && 'Song · '}{new Date(i.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></div><Where i={i} /></button>
+          <button className="m" aria-label={`Options for ${i.name}`} onClick={e => { const r = e.currentTarget.getBoundingClientRect(); popup([{ label: 'Rename', run: () => setName({ id: i.id, v: i.name }) }, i.where !== 'account' && { label: 'Duplicate', run: () => void copyShown(i) }, !i.photo && !i.song && { label: 'Same style, new clips', run: () => void styleFrom(i) }, !i.photo && !i.song && i.where !== 'account' && { label: 'Make a template', run: () => void openShown(i).then(ok => { if (ok) makeTemplate() }) }, '-', { label: 'Delete', run: () => setGone(i) }], r.right - 190, r.bottom + 2, 190) }}><Ellipsis size={17} /></button></>}</li>)}</ul>
         {lib.length > 7 && <button className="more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${lib.length}`}</button>}</div>}
       {tab !== 'clips' && recent.length > 0 && <div className="recent"><h2>Project files</h2>{recent.map(r => <button key={r.path} title={r.path} onClick={() => openProject(r.path)}><b>{r.name}</b><span>{r.path}</span></button>)}</div>}
     </div>
@@ -124,7 +134,7 @@ export function Dialogs() {
   if (d === 'comp' || d === 'newcomp') return <CompDialog key={d} fresh={d === 'newcomp'} />
   if (d === 'export') return comp().photo ? <PhotoExportDialog /> : <ExportDialog />
   if (d === 'savepreset') return <SavePreset />
-  if (d === 'keys') return <Modal wide title="Keyboard shortcuts" close={close}><div className="keys">{KEYS.map(([n, l]) => <section key={n}><h3>{n}</h3>{l.map(([k, t]) => <p key={k}><kbd>{k}</kbd><span>{t}</span></p>)}</section>)}</div></Modal>
+  if (d === 'keys') return <Modal wide title="Keyboard shortcuts" close={close}><div className="keys">{KEYS.map(([n, l]) => <section key={n}><h3>{n}</h3>{l.map(([k, t]) => <p key={k}><kbd>{k}</kbd><span>{t}</span></p>)}</section>)}</div><button className="b2" onClick={() => { close(); openCustomize('keys') }}>Change shortcuts</button></Modal>
   if (d === 'about') return <Modal title="About EditApp" close={close} foot={<><button className="b2" onClick={() => desktop?.link('repo')}>Source code</button><button className="b2 pri" onClick={close}>Close</button></>}><div className="about"><Mark s={48} /><p><b>EditApp {VERSION}{desktop ? '' : ', web'}</b><br />A free video editor. No watermark, and no account needed to edit.{off && <><br /><span id="offstate">{off === 'ready' ? 'Kept on this device, so it opens without a connection.' : 'This browser won’t keep a copy, so it needs a connection to open.'}</span></>}</p></div></Modal>
   return null
 }

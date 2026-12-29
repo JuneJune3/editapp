@@ -1,6 +1,6 @@
 import { LookGot } from './LookGot'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Anchor, Copy as CopyI, Hand, Minus, MousePointer2, PenTool, Redo2, RotateCw, Search, Shapes, Square, SquareDashed, Type, Undo2, Video, X } from 'lucide-react'
+import { Anchor, Copy as CopyI, Hand, Minus, MousePointer2, PenTool, Redo2, RotateCw, Search, Shapes, Square, SquareDashed, Type, Undo2, Video, X, SlidersHorizontal } from 'lucide-react'
 import { SHAPES } from '../engine/raster'
 import { Btn, cx, drag, MenuHost, popup, type Item } from './bits'
 import { Dialogs, Home, Mark } from './Dialogs'
@@ -14,6 +14,10 @@ import { Challenge, openChallenge } from '../community/Challenge'
 import { Inbox } from '../community/Inbox'
 import { openVersions, Versions } from './Versions'
 import { openRecover, Recover } from './Recover'
+import { studioFor } from '../studio/start'
+import { arrange, commands, mapped, useCustom, type Command } from '../account/custom'
+import { BUTTONS } from '../account/buttons'
+import { Customize, openCustomize } from '../account/Customize'
 import { Bring, openBring } from '../bring/Import'
 import { Look, openLook } from '../ideas/Look'
 import { AIClips, openAIClips } from '../ai/AI'
@@ -39,6 +43,7 @@ import { LABELS } from '../core/factory'
 import { animated, sourceTime } from '../core/anim'
 
 const PhotoApp = lazy(() => import('../photo/PhotoApp'))
+const StudioApp = lazy(() => import('../studio/StudioApp'))
 const TOOLS: [Tool, string, any][] = [['select', 'Select (V)', MousePointer2], ['hand', 'Hand (H)', Hand], ['zoom', 'Zoom (Z)', Search], ['rotate', 'Rotate (W)', RotateCw], ['camera', 'Camera (C)', Video], ['anchor', 'Move anchor (Y)', Anchor], ['shape', 'Shape (Q)', Shapes], ['pen', 'Pen (G)', PenTool], ['mask', 'Draw a mask on the selected layer', SquareDashed], ['text', 'Text (Ctrl+T)', Type]]
 const goHome = async () => { if (await confirmLeave()) { preview.pause(); set({ view: 'home' }) } }
 const has = () => get().sel.length > 0
@@ -50,7 +55,7 @@ const layerItems = (on = has()): Item[] => { const l = selected()[0]; return [
   { label: 'Fill the frame', key: 'Ctrl+Alt+F', off: !on, run: () => fit(true) }, { label: 'Fit in the frame', off: !on, run: () => fit(false) }, '-',
   { label: 'Time remap', key: 'Ctrl+Alt+T', off: !l?.p.speed, check: l?.remapOn, run: () => toggleRemap(l.id) }, { label: 'Freeze this frame', off: !l?.p.speed, run: freeze }, { label: 'Sync speed to beats', off: !l?.p.speed, run: beatSync }, { label: 'Cut on beats', off: !on, run: splitAtBeats }, '-',
   { label: 'Line up one after another', off: get().sel.length < 2, run: sequence }, { label: 'Close gaps', off: get().sel.length < 2, run: closeGaps }, { label: 'Bring forward', key: 'Ctrl+]', off: !on, run: () => nudgeOrder(-1) }, { label: 'Send back', key: 'Ctrl+[', off: !on, run: () => nudgeOrder(1) }, { label: 'Label', off: !on, sub: ['Blue', 'Violet', 'Green', 'Yellow', 'Red', 'Pink', 'Purple', 'Gray', 'Brown', 'Leaf'].map((n, i) => ({ label: n, check: l?.color === i, run: () => editLayers('Label', get().sel, x => { x.color = i % LABELS.length }) })) }, '-',
-  { label: 'Delete', key: 'Del', off: !on, run: () => { set({ keys: [], fx: null, mask: null }); deleteSel() } }] }
+  { label: 'Edit sound in the studio…', off: !(l?.asset && get().project.assets[l.asset]?.hasAudio), run: () => void studioFor(l) }, { label: 'Delete', key: 'Del', off: !on, run: () => { set({ keys: [], fx: null, mask: null }); deleteSel() } }] }
 setLayerMenu(on => [...layerItems(on), '-', { label: 'New', sub: newItems() }])
 const newItems = (): Item[] => [{ label: 'Text', key: 'Ctrl+T', run: () => { newLayer('text'); setTimeout(() => (document.getElementById('textbox') as HTMLTextAreaElement)?.select(), 60) } }, { label: 'Solid', key: 'Ctrl+Y', run: () => newLayer('solid') }, { label: 'Adjustment layer', key: 'Ctrl+Alt+Y', run: () => newLayer('adjust') }, { label: 'Null', run: () => newLayer('null') }, { label: 'Camera', run: () => newLayer('camera') }, { label: 'Shape', sub: SHAPES.filter(s => s !== 'Path').map(k => ({ label: k, run: () => newLayer('shape', { shape: { kind: k }, name: k }, k === 'Line' ? { strokeW: { v: 10 } } : {}) })) }]
 const MENUS: [string, () => Item[]][] = [
@@ -59,10 +64,15 @@ const MENUS: [string, () => Item[]][] = [
   ['Comp', () => [{ label: 'New comp…', key: 'Ctrl+N', run: () => set({ dialog: 'newcomp' }) }, { label: 'Comp settings…', key: 'Ctrl+K', run: () => set({ dialog: 'comp' }) }, '-', { label: 'Trim comp to work area', run: () => editComp('Trim comp', c => { const [a, b] = c.work; for (const l of c.layers) { l.start -= a; l.in -= a; l.out -= a } c.markers = c.markers.map(m => ({ ...m, t: m.t - a })).filter(m => m.t >= 0 && m.t < b - a); c.dur = b - a; c.work = [0, c.dur] }) }, { label: 'Fit comp to layers', off: !comp().layers.length, run: () => editComp('Fit comp', c => { const v = c.layers.filter(l => l.type !== 'adjust' && l.type !== 'camera'), e = Math.max(...(v.length ? v : c.layers).map(l => l.out)); c.dur = Math.max(.2, e); c.work = [0, c.dur] }) }]],
   ['Layer', () => [{ label: 'New', sub: newItems() }, '-', ...layerItems()]],
   ['Animate', () => [{ label: 'Easy ease', key: 'F9', off: !get().keys.length, run: () => easeKeys([.33, 0, .67, 1]) }, { label: 'Show animated properties', key: 'U', run: () => twirlTo('anim') }, { label: 'Graph editor', key: 'Shift+F3', check: get().graph, run: () => set(s => ({ graph: !s.graph })) }, '-', { label: 'Find beats in song', run: () => findBeats('beats') }, { label: 'Find hits in song', run: () => findBeats('hits') }, { label: 'Add marker', key: 'M', run: () => addMarker() }]],
+  ['Sound', () => [{ label: 'Edit this layer’s sound…', key: 'Ctrl+Shift+A', off: !(selected()[0]?.asset && get().project.assets[selected()[0].asset!]?.hasAudio), run: () => void studioFor(selected()[0]) }, { label: 'Make music for this project…', run: () => void studioFor() }]],
   ['AI', () => [{ label: 'AI tools…', run: () => openTools() }, { label: 'Edit by typing…', key: 'Ctrl+E', off: !useNet.getState().on, run: () => openTools('type') }, '-', { label: 'Face and object tracking…', run: () => openTools('track') }, { label: 'Edit by words…', run: () => openTools('words') }, { label: 'Search your clips…', run: () => openTools('find') }, { label: 'Beat effects…', run: () => openTools('beatfx') }, { label: 'Sound effects…', run: () => openTools('sfx') }, { label: 'Voice effects…', run: () => openTools('voice') }, '-', { label: 'Learn from an edit…', run: openLook }, '-', { label: 'Find clips…', off: !useNet.getState().on, run: openAIClips }, { label: 'Auto captions…', off: !useNet.getState().on, run: () => openTools('captions') }, { label: 'Cut to the beat…', run: () => openTools('beat') }, { label: 'Auto velocity…', run: () => openTools('velocity') }, { label: 'Remove pauses…', run: () => openTools('silence') }, { label: 'Remove background…', run: () => openTools('cutout') }, { label: 'Text behind subject…', run: () => openTools('cutout') }, '-', { label: 'My clips…', run: () => openClips() }, { label: 'Posting schedule…', run: openSchedule }]],
   ['Together', () => [{ label: 'Share this project…', off: !useNet.getState().on, run: () => openPanel('share') }, { label: 'Join a project…', off: !useNet.getState().on, run: () => openPanel('join') }, { label: 'My lobbies…', off: !useNet.getState().on, run: () => openPanel('rooms') }, '-', { label: 'Chat', run: () => openTeam('chat') }, { label: 'Notes on the timeline', key: 'Shift+N', run: () => openTeam('notes') }, { label: 'Split the edit into parts', run: () => openTeam('parts') }, '-', { label: 'Friends…', run: () => openAccount('friends') }]],
-  ['Help', () => [{ label: 'Keyboard shortcuts', key: 'F1', run: () => set({ dialog: 'keys' }) }, usePlus.getState().tips?.open && { label: 'Support EditApp…', run: openSupport }, { label: 'About EditApp', run: () => set({ dialog: 'about' }) }]],
+  ['Help', () => [{ label: 'Keyboard shortcuts', key: 'F1', run: () => set({ dialog: 'keys' }) }, { label: 'Make it yours…', run: () => openCustomize() }, usePlus.getState().tips?.open && { label: 'Support EditApp…', run: openSupport }, { label: 'About EditApp', run: () => set({ dialog: 'about' }) }]],
 ]
+BUTTONS.tools = () => TOOLS.map(([, n, icon]) => ({ id: n.replace(/ \(.*$/, ''), icon }))
+const plain = (l: string) => l.replace(/^(Undo|Redo) .*/, '$1').trim()
+const flat = (menu: string, l: Item[]): Command[] => l.flatMap(m => !m || m === '-' ? [] : m.sub ? flat(m.label, m.sub) : m.run ? [{ id: plain(m.label), menu, key: m.key, off: m.off, run: m.run }] : [])
+commands.list = () => { const l = MENUS.flatMap(([n, f]) => flat(n, f())); return l.filter((x, i) => l.findIndex(y => y.id === x.id) === i) }
 function MenuBar() {
   const name = useS(s => s.project.name), changed = useS(s => s.project !== s.saved), past = useS(s => s.past.length), fut = useS(s => s.future.length), home = useS(s => s.view === 'home')
   const open = (e: React.MouseEvent, f: () => Item[]) => { const b = e.currentTarget.getBoundingClientRect(); popup(f(), b.left, b.bottom + 2, 220) }
@@ -75,8 +85,8 @@ function MenuBar() {
     {desktop && <span className="wc"><Btn title="Minimize" onClick={() => desktop!.win('min')}><Minus size={14} /></Btn><Btn title="Maximize" onClick={() => desktop!.win('max')}><Square size={11} /></Btn><Btn className="cls" title="Close" onClick={() => desktop!.win('close')}><X size={15} /></Btn></span>}</header>
 }
 function Tools() {
-  const tool = useS(s => s.tool), kind = useS(s => s.shape)
-  return <div className="tools" role="toolbar" aria-label="Tools">{TOOLS.map(([t, n, I]) => <Btn key={t} title={n} on={tool === t} onClick={e => { set({ tool: t }); if (t === 'shape') { const b = e.currentTarget.getBoundingClientRect(); popup(SHAPES.filter(s => s !== 'Path').map(s => ({ label: s, check: s === kind, run: () => set({ shape: s, tool: 'shape' }) })), b.right + 6, b.top) } }}><I size={16} /></Btn>)}</div>
+  const tool = useS(s => s.tool), kind = useS(s => s.shape), own = useCustom()
+  return <div className="tools" role="toolbar" aria-label="Tools">{arrange('tools', TOOLS, x => x[1].replace(/ \(.*$/, ''), own).map(([t, n, I]) => <Btn key={t} title={n} on={tool === t} onClick={e => { set({ tool: t }); if (t === 'shape') { const b = e.currentTarget.getBoundingClientRect(); popup(SHAPES.filter(s => s !== 'Path').map(s => ({ label: s, check: s === kind, run: () => set({ shape: s, tool: 'shape' }) })), b.right + 6, b.top) } }}><I size={16} /></Btn>)}{own.extra.length > 0 && <hr />}{own.extra.map(id => <Btn key={id} title={id} className="xb" onClick={() => { const c = commands.list().find(x => x.id === id); if (c && !c.off) c.run() }}>{id.split(/\s+/).filter(w => /^[A-Za-z0-9]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•'}</Btn>)}<Btn title="Change these buttons" onClick={() => openCustomize()}><SlidersHorizontal size={14} /></Btn></div>
 }
 function keydown(e: KeyboardEvent) {
   const s = get(), el = e.target as HTMLElement, mob = s.mode === 'mobile'
@@ -84,10 +94,11 @@ function keydown(e: KeyboardEvent) {
   if (mob && !/^(Space|KeyZ|KeyS|KeyC|KeyV|KeyD|Delete|Backspace|Home|End|Page.*|Escape|KeyM)$/.test(e.code)) return
   const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey, sh = e.shiftKey, a = e.altKey, code = e.code
   const run = (f: () => unknown) => { e.preventDefault(); f() }
+  if (!mob) { const m = mapped(e); if (m === 'off') return void e.preventDefault(); if (m) return run(() => { if (!m.off) m.run() }) }
   if (code === 'Space') { e.preventDefault(); if (!e.repeat) { document.body.dataset.space = '1'; spaceUsed = false } return }
   if (c && k === 'z') return run(sh ? redo : undo); if (c && k === 'y' && !a) return run(() => newLayer('solid')); if (c && a && k === 'y') return run(() => newLayer('adjust'))
   if (c && k === ',') return run(() => openAccount('settings')); if (c && k === 's') return run(() => saveProject(sh)); if (c && k === 'o') return run(() => openProject()); if (c && k === 'i') return run(() => importMedia()); if (c && k === 'e' && useNet.getState().on) return run(() => openTools('type')); if (c && k === 'm') return run(() => mob ? useM.setState({ sheet: { n: 'export' } }) : set({ dialog: 'export' })); if (c && k === 'n') return run(() => set({ dialog: 'newcomp' })); if (c && k === 'k') return run(() => set({ dialog: 'comp' }))
-  if (c && sh && k === 'd') return run(() => split()); if (c && k === 'd') return run(duplicate); if (c && sh && k === 'c') return run(precompose); if (c && k === 'c') return run(copy); if (c && k === 'x') return run(() => { copy(); deleteSel() }); if (c && k === 'v') return run(paste); if (c && k === 'a') return run(() => set({ sel: comp().layers.map(l => l.id) }))
+  if (c && sh && k === 'a') return run(() => { const l = selected()[0]; if (l?.asset && s.project.assets[l.asset]?.hasAudio) void studioFor(l) }); if (c && sh && k === 'd') return run(() => split()); if (c && k === 'd') return run(duplicate); if (c && sh && k === 'c') return run(precompose); if (c && k === 'c') return run(copy); if (c && k === 'x') return run(() => { copy(); deleteSel() }); if (c && k === 'v') return run(paste); if (c && k === 'a') return run(() => set({ sel: comp().layers.map(l => l.id) }))
   if (c && a && k === 'f') return run(() => fit(true)); if (c && k === 'f') return run(() => (document.getElementById('fxsearch') as HTMLInputElement)?.focus()); if (c && a && k === 't') return run(() => { const l = selected()[0]; if (l?.p.speed) toggleRemap(l.id) }); if (c && k === 't') return run(() => set({ tool: 'text' }))
   if (c && code === 'BracketRight') return run(() => nudgeOrder(-1)); if (c && code === 'BracketLeft') return run(() => nudgeOrder(1))
   if (a && code === 'BracketLeft') return run(() => trim('in')); if (a && code === 'BracketRight') return run(() => trim('out')); if (code === 'BracketLeft') return run(() => slideTo('in')); if (code === 'BracketRight') return run(() => slideTo('out'))
@@ -109,18 +120,19 @@ function keyup(e: KeyboardEvent) { if (e.code === 'Space' && document.body.datas
 function Over() {
   const toasts = useS(s => s.toasts)
   return <><div className="toasts" role="status" aria-live="polite">{toasts.map(t => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.text}{t.act && <button onClick={() => { set(s => ({ toasts: s.toasts.filter(x => x.id !== t.id) })); t.act!.run() }}>{t.act.label}</button>}</div>)}</div>
-    <Dialogs /><MenuHost /><Look /><Team /><AIClips /><Clips onFind={openAIClips} /><AITools /><Challenge /><Inbox /><Versions /><Recover /><Bring /><Account /><Support /><Templates /><FillSlots /><LookGot /><PlusSheet /><CloudUI /><CallUI /></>
+    <Dialogs /><MenuHost /><Look /><Team /><AIClips /><Clips onFind={openAIClips} /><AITools /><Challenge /><Inbox /><Versions /><Recover /><Bring /><Customize /><Account /><Support /><Templates /><FillSlots /><LookGot /><PlusSheet /><CloudUI /><CallUI /></>
 }
 
 export function App() {
   const mode = useS(s => s.mode), ready = useS(s => s.booted), view = useS(s => s.view), tab = useS(s => s.tab), busy = useS(s => s.busy), [lay, setLay] = useState({ l: 330, r: 290, b: 330 }), first = useRef(true), [over, setOver] = useState(false)
   useEffect(() => { addEventListener('keydown', keydown); addEventListener('keyup', keyup); const pd = () => { if (document.body.dataset.space) spaceUsed = true }; addEventListener('pointerdown', pd, true); return () => { removeEventListener('keydown', keydown); removeEventListener('keyup', keyup); removeEventListener('pointerdown', pd, true) } }, [])
-  useEffect(() => { void getData('layout', lay).then(v => setLay({ ...lay, ...v })); desktop?.onClose(async () => { if (get().view === 'photo') await import('../photo/io/keep').then(k => k.flush()).catch(console.warn); if (await confirmLeave()) desktop!.reallyClose() }); desktop?.onOpen(p => void openProject(p)); const bu = (e: BeforeUnloadEvent) => { if (!desktop && dirty()) e.preventDefault() }; addEventListener('beforeunload', bu); return () => removeEventListener('beforeunload', bu) }, [])
+  useEffect(() => { void getData('layout', lay).then(v => setLay({ ...lay, ...v })); desktop?.onClose(async () => { if (get().view === 'photo') await import('../photo/io/keep').then(k => k.flush()).catch(console.warn); if (get().view === 'studio') await import('../studio/keep').then(k => k.flush()).catch(console.warn); if (await confirmLeave()) desktop!.reallyClose() }); desktop?.onOpen(p => void openProject(p)); const bu = (e: BeforeUnloadEvent) => { if (!desktop && dirty()) e.preventDefault() }; addEventListener('beforeunload', bu); return () => removeEventListener('beforeunload', bu) }, [])
   useEffect(() => { if (first.current) { first.current = false; return } void setData('layout', lay) }, [lay])
   // the pro layout needs room, so phones show it zoomed out like a desktop page
   useEffect(() => { const m = document.querySelector('meta[name=viewport]'); m?.setAttribute('content', isPhone && mode === 'pro' ? 'width=1180, viewport-fit=cover' : 'width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1') }, [mode])
   if (!ready) return <div className="app" />
   if (view === 'photo') return <div className={cx('app', mode !== 'pro' && 'mob')}><Suspense fallback={<div className="busy" role="status"><i />Opening</div>}><PhotoApp /></Suspense>{busy && <div className="busy" role="status"><i />{busy}</div>}<Over /></div>
+  if (view === 'studio') return <div className={cx('app', mode !== 'pro' && 'mob')}><Suspense fallback={<div className="busy" role="status"><i />Opening</div>}><StudioApp /></Suspense>{busy && <div className="busy" role="status"><i />{busy}</div>}<Over /></div>
   if (mode !== 'pro') return <div className="app mob" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (view === 'edit' && e.dataTransfer.files.length) void importMedia([...e.dataTransfer.files]).then(ids => ids?.length && addMain(ids)) }}>
     {desktop && <header className="top"><Mark s={18} /><span className="drag">EditApp</span><span className="wc"><Btn title="Minimize" onClick={() => desktop!.win('min')}><Minus size={14} /></Btn><Btn title="Maximize" onClick={() => desktop!.win('max')}><Square size={11} /></Btn><Btn className="cls" title="Close" onClick={() => desktop!.win('close')}><X size={15} /></Btn></span></header>}
     {mode ? <Mobile /> : <Chooser />}

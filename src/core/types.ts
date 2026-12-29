@@ -95,6 +95,8 @@ export interface Part { id: string; from: number; to: number; who: string; name:
 export interface Asset {
   id: string; name: string; kind: 'video' | 'image' | 'audio'
   path?: string; w: number; h: number; dur: number; fps: number; hasAudio: boolean; bytes: number
+  /** made in the audio studio: the song it came from, so it can be opened there again */
+  song?: string
 }
 export interface Project {
   format: 1; id: string; name: string

@@ -1,16 +1,16 @@
 /* What comes with Plus */
 .plus-tag{display:inline-block;font:700 9px/14px "Figtree Variable",system-ui,sans-serif;letter-spacing:.03em;padding:0 5px;border-radius:4px;background:#ffcf8a1f;color:#ffcf8a;flex:none}
 .li .plus-tag{margin-left:auto}
-.m-tile,.tp-tile,.lt{position:relative}.m-tile>.plus-tag,.tp-tile>.plus-tag,.lt>.plus-tag{position:absolute;top:5px;right:5px;background:#101114d9;box-shadow:inset 0 0 0 1px #ffcf8a40;z-index:1}
+.m-tile,.tp-tile,.lt{position:relative}.m-tile>.plus-tag,.tp-tile>.plus-tag,.lt>.plus-tag{position:absolute;top:5px;right:5px;background:#131112d9;box-shadow:inset 0 0 0 1px #ffcf8a40;z-index:1}
 .m-pill .plus-tag,.cap-pills .plus-tag{margin-left:7px;vertical-align:1px}
 .tp-prev img{width:100%;height:100%;object-fit:cover}
 .plus-off{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;color:var(--mut);line-height:1.5;padding:6px 10px}.plus-off svg{flex:none}
 
 .c-sheet.plus-sheet{width:min(460px,100%);max-height:min(860px,94vh);overflow:hidden;outline:0}
-.plus-hero{position:relative;flex:none;aspect-ratio:16/9;max-height:216px;background:#0b0c0f}.plus-hero video{width:100%;height:100%;object-fit:cover;display:block}
+.plus-hero{position:relative;flex:none;aspect-ratio:16/9;max-height:216px;background:#0e0c0d}.plus-hero video{width:100%;height:100%;object-fit:cover;display:block}
 .plus-hero::after{content:"";position:absolute;inset:auto 0 -1px;height:46%;background:linear-gradient(transparent,var(--p2));pointer-events:none}
-.plus-sheet .plus-hero .x{position:absolute;right:10px;top:10px;z-index:1;width:32px;height:32px;padding:0;border-radius:99px;display:grid;place-items:center;background:#0b0c0fb3;color:#fff}.plus-hero .x:hover:not(:disabled){background:#0b0c0f}
-.plus-cap{position:absolute;left:12px;top:12px;z-index:1;font-size:12px;font-weight:620;padding:4px 10px;border-radius:99px;background:#0b0c0fb3;color:#fff}
+.plus-sheet .plus-hero .x{position:absolute;right:10px;top:10px;z-index:1;width:32px;height:32px;padding:0;border-radius:99px;display:grid;place-items:center;background:#0e0c0db3;color:#fff}.plus-hero .x:hover:not(:disabled){background:#0e0c0d}
+.plus-cap{position:absolute;left:12px;top:12px;z-index:1;font-size:12px;font-weight:620;padding:4px 10px;border-radius:99px;background:#0e0c0db3;color:#fff}
 .plus-body{padding:2px 20px 14px;overflow:auto;display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;min-height:0}
 .c-sheet.plus-sheet h2{font-size:22px;font-weight:750;letter-spacing:-.01em;line-height:1.2;margin-top:-6px;position:relative}
 .plus-err{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#ff5a4a1c;color:#ffb0a4;line-height:1.5;font-size:13px}.plus-err svg{flex:none;margin-top:2px}
@@ -19,7 +19,7 @@
 .plus-note{color:var(--mut);line-height:1.5;font-size:13px}
 .plus-plans{display:grid;border:1px solid var(--ln2);border-radius:12px;overflow:hidden}
 .plus-plans button{display:flex;align-items:center;gap:12px;text-align:left;padding:11px 14px;min-height:54px}.plus-plans button+button{border-top:1px solid var(--ln2)}.plus-plans button:hover{background:#ffffff08}.plus-plans button.on{background:var(--sel)}
-.plus-plans i{width:18px;height:18px;border-radius:50%;border:2px solid #5a616d;flex:none;display:grid;place-items:center}.plus-plans .on i{border-color:var(--ac)}.plus-plans .on i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.plus-plans i{width:18px;height:18px;border-radius:50%;border:2px solid #6a5d61;flex:none;display:grid;place-items:center}.plus-plans .on i{border-color:var(--ac)}.plus-plans .on i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--ac)}
 .plus-plans span{display:grid;gap:1px;flex:1;line-height:1.3}.plus-plans span>b{font-size:14px;font-weight:650;display:flex;align-items:center;gap:8px}.plus-plans em{font:700 10.5px/17px "Figtree Variable",system-ui,sans-serif;padding:0 7px;border-radius:99px;background:#7be0a322;color:#8ee6b0}.plus-plans small{color:var(--mut);font-size:12px}
 .plus-plans .pr{flex:none;display:flex;align-items:baseline;gap:5px}.plus-plans .pr b{font-size:16px;font-weight:700}.plus-plans s{color:var(--mut);font-size:12px}
 .plus-foot{flex:none;display:grid;gap:4px;padding:12px 20px 16px;border-top:1px solid var(--ln)}

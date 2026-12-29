@@ -5,8 +5,8 @@ import { change, useSettings, type Fmt, type OutDef } from '../account/settings'
 import type { Comp } from '../core/types'
 import { makeTemplate } from '../templates/shell'
 import { exportStill } from './photo'
-import { desktop, download, isIOS, native, safeName } from './platform'
-import { saveVideo } from './save'
+import { safeName } from './platform'
+import { keepFile } from './save'
 import { fail, get, set, toast } from './store'
 import { cx } from './bits'
 import type { useExport } from './useExport'
@@ -48,8 +48,8 @@ export function useFormat(c: Comp, range: [number, number], x: ReturnType<typeof
 async function saveXml() {
   try {
     const { sceneXml } = await import('../bring/sceneOut'), p = get().project, { xml, notes } = sceneXml(p, get().comp), name = safeName(p.name) + '.xml', b = new Blob([xml], { type: 'text/xml' })
-    if (desktop || native) { const r = await saveVideo(name, b); if (!r.path && !r.uri) return } else if (isIOS && navigator.canShare?.({ files: [new File([b], name, { type: 'text/xml' })] })) { try { await navigator.share({ files: [new File([b], name, { type: 'text/xml' })] }) } catch { return } } else download(name, b)
-    toast(`Saved ${name}${native ? ' in Downloads › EditApp' : ''}.${notes.length ? ` Left out: ${notes.join(', ')}.` : ''}`)
+    const to = await keepFile(name, b); if (!to) return
+    toast(`Saved ${name} to ${to}.${notes.length ? ` Left out: ${notes.join(', ')}.` : ''}`)
   } catch (e) { fail(e) }
 }
 /** Where a finished export went, in words. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, AudioLines, Blend, Box, Captions, ChevronDown, ChevronLeft, ChevronsLeft, Columns2, Contrast, Copy, Diamond, Ellipsis, Expand, Film, Frame, GraduationCap, Heading, Image as ImageIcon, Images, Layers, Layers2, MessageCircle, MicVocal, Move, Music2, Palette, Pause, Pencil, Play, Plus, Redo2, Replace, Rewind, ScanFace, Scissors, Shapes, Shrink, SlidersHorizontal, Smile, Snowflake, Sparkles, SquareDashed, Trash2, Type, Undo2, Video, Volume2, WandSparkles, X, Gauge, Zap } from 'lucide-react'
+import { Activity, AudioLines, Blend, Box, Captions, ChevronDown, ChevronLeft, ChevronsLeft, Columns2, Contrast, Copy, Diamond, Ellipsis, Expand, Film, Frame, GraduationCap, Heading, Image as ImageIcon, Images, Layers, Layers2, MessageCircle, MicVocal, Move, Music2, Palette, Pause, Pencil, Play, Plus, Redo2, Replace, Rewind, ScanFace, Scissors, Shapes, Shrink, SlidersHorizontal, SlidersVertical, Smile, Snowflake, Sparkles, SquareDashed, Trash2, Type, Undo2, Video, Volume2, WandSparkles, X, Gauge, Zap } from 'lucide-react'
 import type { Layer } from '../core/types'
 import { cx, popup } from '../ui/bits'
 import { Mark } from '../ui/Dialogs'
@@ -12,6 +12,10 @@ import { change, setting } from '../account/settings'
 import { comp, deleteSel, editLayers, edit, findBeats, get, redo, set, split, toast, undo, useS } from '../ui/store'
 import { addLayerFor, close, detach, dup, freezeHere, keyHere, mains, open, pick, replaceClip, reverse, toggleKey, toTrack, useM, type Menu } from './ops'
 import { Ask, useAsk } from './ask'
+import { studioFor } from '../studio/start'
+import { arrange, useCustom } from '../account/custom'
+import { BUTTONS } from '../account/buttons'
+import { openCustomize } from '../account/Customize'
 import { Home } from './Home'
 import { HEIGHTS, QUALITY, RATES, useOut } from './out'
 import { Sheets, Steps } from './Sheets'
@@ -47,7 +51,7 @@ interface Tool { n: string; I: any; run: () => void; on?: boolean; del?: boolean
 const tool = (n: string, I: any, run: () => void, o: Partial<Tool> = {}): Tool => ({ n, I, run, ...o }), sheet = (n: string, o?: { a?: string }) => () => open(n, o), into = (menu: Menu) => () => useM.setState({ menu })
 /** What's behind the big four. Each has its own row of tools, with a way back. */
 const MENUS: Record<Exclude<Menu, ''>, () => Tool[]> = {
-  audio: () => [tool('Songs', Music2, sheet('sound')), tool('From a video', Film, () => void pick('sound', 'video/*')), tool('Sound effects', Volume2, () => openTools('sfx')), tool('Voices', MicVocal, () => openTools('voice')), tool('Find beats', AudioLines, () => void findBeats('beats')), tool('Lyric video', Type, () => openTools('lyrics'))],
+  audio: () => [tool('Studio', SlidersVertical, () => void studioFor()), tool('Songs', Music2, sheet('sound')), tool('From a video', Film, () => void pick('sound', 'video/*')), tool('Sound effects', Volume2, () => openTools('sfx')), tool('Voices', MicVocal, () => openTools('voice')), tool('Find beats', AudioLines, () => void findBeats('beats')), tool('Lyric video', Type, () => openTools('lyrics'))],
   text: () => [tool('Add text', Type, sheet('newtext')), tool('Text looks', Sparkles, sheet('newtext', { a: 'looks' })), tool('Captions', Captions, () => openTools('captions')), tool('Lyrics', MicVocal, () => openTools('lyrics')), tool('Opening line', Heading, () => openTools('hook')), tool('Emojis', Smile, () => openTools('moments'))],
   effects: () => [tool('Video effects', Sparkles, sheet('effects')), tool('On the beat', Zap, () => openTools('beatfx')), tool('Follow a face', ScanFace, () => openTools('track')), tool('3D photo', Box, () => openTools('photo3d'))],
   overlay: () => [tool('Add overlay', Images, () => void pick('overlay')), tool('Shapes', Shapes, sheet('shapes')), tool('Split screen', Columns2, () => openTools('duet')), tool('Comment card', MessageCircle, () => openTools('comment')), tool('Follow a face', ScanFace, () => openTools('track'))],
@@ -61,16 +65,18 @@ const ROOT = (): Tool[] => [
 function forClip(l: Layer): Tool[] {
   const clip = l.type === 'video' || l.type === 'comp', pic = clip || l.type === 'image'
   const del = tool('Delete', Trash2, () => { set({ keys: [], fx: null, mask: null }); deleteSel() }, { del: true }), cut = tool('Split', Scissors, () => { if (!split()) toast('Move the playhead inside the clip') }), cp = tool('Copy', Copy, dup), speed = tool('Speed', Gauge, sheet('speed')), vol = tool('Volume', Volume2, sheet('volume'))
-  if (l.type === 'audio') return [cut, vol, speed, tool('Beats', Activity, sheet('speed', { a: 'beat' })), del, cp]
+  const studio = tool('Edit sound', SlidersVertical, () => void studioFor(l)); if (l.type === 'audio') return [cut, studio, vol, speed, tool('Beats', Activity, sheet('speed', { a: 'beat' })), del, cp]
   if (l.type === 'camera') return [tool('Move', Move, sheet('transform')), tool('Curve', Activity, sheet('curve')), del]
   if (l.type === 'adjust') return [tool('Edit effect', SlidersHorizontal, sheet('fxlist')), tool('Add effect', Sparkles, sheet('effects')), cut, tool('Strength', Blend, sheet('blend')), del, cp]
   return [cut, ...(l.type === 'text' ? [tool('Edit text', Pencil, sheet('text')), tool('Looks', Sparkles, sheet('text', { a: 'looks' })), tool('Animation', Play, sheet('text', { a: 'anim' }))] : l.type === 'shape' ? [tool('Edit shape', Pencil, sheet('shape')), tool('Animation', Play, sheet('anim'))] : []), ...(clip ? [speed, vol] : []), ...(pic ? [tool('Animation', Play, sheet('anim'))] : []),
     tool('Effects', WandSparkles, sheet('effects')), del, tool('Move', Move, sheet('transform')), tool('Filters', Palette, sheet('filters')), tool('Adjust', SlidersHorizontal, sheet('adjust')), ...(pic ? [tool('Cut out', WandSparkles, () => openTools('cutout')), tool('Replace', Replace, () => void replaceClip())] : []), tool('Mask', SquareDashed, sheet('mask')),
-    tool('Blend', Blend, sheet('blend')), ...(pic ? [tool('Green screen', Contrast, sheet('chroma'))] : []), ...(clip ? [tool('Reverse', Rewind, reverse), tool('Freeze', Snowflake, () => freezeHere()), tool('Get sound', Music2, detach)] : []), tool('Curve', Activity, sheet('curve')),
+    tool('Blend', Blend, sheet('blend')), ...(pic ? [tool('Green screen', Contrast, sheet('chroma'))] : []), ...(l.type === 'video' ? [studio] : []), ...(clip ? [tool('Reverse', Rewind, reverse), tool('Freeze', Snowflake, () => freezeHere()), tool('Get sound', Music2, detach)] : []), tool('Curve', Activity, sheet('curve')),
     tool('3D', Box, () => { editLayers('3D', [l.id], x => { x.threeD = !x.threeD }); toast(l.threeD ? '3D off' : '3D on. Use Move to tilt it.') }, { on: l.threeD }), ...(l.main ? [tool('To overlay', Layers2, () => toTrack(false))] : [tool('Order', Layers, sheet('order')), ...(pic ? [tool('To main', ImageIcon, () => toTrack(true))] : [])]), cp]
 }
+BUTTONS.phone = () => ROOT().map(t => ({ id: t.n, icon: t.I }))
+BUTTONS.clip = () => forClip({ type: 'video' } as Layer).filter(t => !t.del).map(t => ({ id: t.n, icon: t.I }))
 function Toolbar() {
-  const l = useS(s => s.project.comps[s.comp].layers.find(l => l.id === s.sel[0])), menu = useM(m => m.menu), ref = useRef<HTMLDivElement>(null), list = l ? forClip(l) : menu ? MENUS[menu]() : ROOT(), at = l ? l.id : menu
+  const l = useS(s => s.project.comps[s.comp].layers.find(l => l.id === s.sel[0])), menu = useM(m => m.menu), ref = useRef<HTMLDivElement>(null), cz = useCustom(), list = l ? arrange('clip', forClip(l), t => t.n, cz) : menu ? MENUS[menu]() : [...arrange('phone', ROOT(), t => t.n, cz), tool('Customize', SlidersHorizontal, () => openCustomize())], at = l ? l.id : menu
   useEffect(() => { ref.current?.scrollTo({ left: 0 }) }, [at, l?.type])
   const back = () => l ? set({ sel: [], keys: [] }) : useM.setState({ menu: '' })
   return <nav className={cx('m-tools', at && 'in')} aria-label="Tools" key={l ? 'clip' : menu}>{at && <button className="bk" aria-label="Back" onClick={back}>{l ? <ChevronsLeft size={20} /> : <ChevronLeft size={20} />}</button>}<div ref={ref}>{list.map(({ n, I, run, on, del }) => <button key={n} className={cx(on && 'on', del && 'del')} onClick={run}><I size={21} strokeWidth={1.8} /><span>{n}</span></button>)}</div></nav>
