@@ -30,6 +30,8 @@ const sh = async (n: string) => {
     await page.waitForFunction('!photo.ps().busy', undefined, { timeout: 90000 })
     await rest(80)
   }
+/** Some tools finish in the background without covering the screen: wait for what they should lead to, then check it as usual. */
+const until = (e: string) => page.waitForFunction(e, undefined, { timeout: 15000 }).catch(() => {})
 const D = (e: string) => E(`(() => { const o = photo.ps().docs.find(d => d.id === photo.ps().cur), d = o.doc; return ${e} })()`),
   at = async (x: number, y: number) => {
     const S = (await page.locator('.ph-stage').boundingBox())!,
@@ -217,6 +219,8 @@ async function onComputer() {
   await K('Control+d')
   await E(`A.tools.setTool('wand')`)
   await click(440, 300)
+  await until(`photo.ps().docs.find(d => d.id === photo.ps().cur).doc.sel?.box[2] === 573 || !!photo.ps().docs.find(d => d.id === photo.ps().cur).doc.sel`)
+  await rest()
   ok(
     'the wand picks one color',
     await D('d.sel && Math.abs(d.sel.box[0] - 308) < 4 && Math.abs(d.sel.box[2] - 572) < 4'),
@@ -364,8 +368,22 @@ async function onComputer() {
   await K('j')
   await E(`A.store.setBrush({ size: 44 })`)
   await click(120, 420)
-  await idle()
+  const healed = (n: number) => until(`photo.ps().docs.find(d => d.id === photo.ps().cur).hist.filter(h => h.label === 'Spot Healing Brush Tool').length >= ${n}`)
+  await healed(1)
   ok('Spot Healing removes a speck', near(await px(120, 420), [32, 96, 192, 255], 14), await px(120, 420))
+  // three specks, tapped faster than one is worked out, and painting on right after
+  await K('b')
+  await E(`A.store.setBrush({ size: 26, hard: 100, op: 100 })`)
+  for (const x of [60, 200, 280]) await click(x, 60)
+  await K('j')
+  for (const x of [60, 200, 280]) await page.mouse.click(...(await at(x, 60)))
+  await K('b')
+  await page.mouse.click(...(await at(360, 60)))
+  await healed(4)
+  await rest()
+  const spots = [await px(60, 60), await px(200, 60), await px(280, 60)]
+  ok('several specks tapped quickly are all healed', spots.every(s => near(s, [32, 96, 192, 255], 14)), spots)
+  ok('a stroke made meanwhile stays, and nothing is left behind', near(await px(360, 60), [0, 0, 0, 255]) && (await D('d.layers.length')) === 1, [await px(360, 60), await D('d.layers.map(l => l.name)')])
   await K('m')
   await drag([
     [270, 130],

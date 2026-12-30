@@ -3,8 +3,8 @@ import type { Rect } from './gpu'
 import { cut, uni2 } from './gpu'
 import { Stroke, type Mode } from './brush'
 import { Surface, T } from './surface'
-import { active, patch, mkLayer, put, nextName } from './doc'
-import { act, brushOf, doc, edit, fail, open, opt, ps, pset, revert, say, show, type ToolId } from './store'
+import { active, find, patch, mkLayer, put, nextName } from './doc'
+import { act, brushOf, doc, edit, fail, HEAL, open, opt, ps, pset, revert, say, settled, show, type ToolId } from './store'
 import { flat, gpu, painting, seen } from './engine'
 import { docRect, over as overS, paintable, paintPixels } from './ops'
 import { patternPixels } from './patterns'
@@ -176,7 +176,7 @@ export function paintStart(
 ): Paint | null {
   const s = ps(),
     t = o.tool ?? s.tool,
-    d = doc(),
+    d = settled(doc()),
     b0 = brushOf(t, s)
   if (!b0) return null
   const brush = { ...b0, ...o.brush }
@@ -278,10 +278,11 @@ export function paintStart(
     sym: sym ? { k: sym as any, n: opt('sym', 'n', 6), x: opt('sym', 'x', d.w / 2), y: opt('sym', 'y', d.h / 2) } : undefined,
   })
   painting.on = quick
-  const float = spotLive ? mkLayer({ name: '~heal', id: '~heal', pix: st.out }) : null
+  strokeOn = true
+  const float = spotLive ? mkLayer({ name: HEAL, id: HEAL, pix: st.out }) : null
   const live = (r: Rect | null) => {
     if (!r) return
-    const id = quick ? 'q' : mask ? l!.id + ':m' : spotLive ? '~heal' : l!.id,
+    const id = quick ? 'q' : mask ? l!.id + ':m' : spotLive ? HEAL : l!.id,
       g = gpu(),
       loc: Rect = spotLive ? r : [r[0] - ox, r[1] - oy, r[2] - ox, r[3] - oy]
     g.touched = g.touched?.id === id ? { id, rect: uni2(g.touched.rect, loc)! } : { id, rect: loc }
@@ -307,6 +308,7 @@ export function paintStart(
   const over = () => {
     clearInterval(timer)
     painting.on = false
+    strokeOn = false
   }
   return {
     stroke: st,
@@ -327,6 +329,8 @@ export function paintStart(
     },
   }
 }
+/** A brush is on the picture right now. Healing that finishes meanwhile waits, because the stroke ends with its own copy of the layer. */
+let strokeOn = false
 async function healNow(d: Doc, l: Layer, st: Stroke, t: ToolId, name: string, mode: Mode) {
   const b = st.box && cut(st.box, docRect(d))
   if (!b) return revert()
@@ -378,29 +382,35 @@ async function healNow(d: Doc, l: Layer, st: Stroke, t: ToolId, name: string, mo
         }
       out = await algo('heal', base, src, cov, w, h, { diffuse: opt('heal', 'diffuse', 5) })
     }
-    if (doc().id !== d.id) return
-    // only where the brush went
-    const px = all ? new Uint8ClampedArray(w * h * 4) : base
-    for (let i = 0; i < cov.length; i++) {
-      const k = cov[i] / 255
-      if (k <= 0) continue
-      const j = i * 4
-      if (all) {
-        px[j] = out[j]
-        px[j + 1] = out[j + 1]
-        px[j + 2] = out[j + 2]
-        px[j + 3] = cov[i]
-      } else if (t === 'spot') for (let q = 0; q < 4; q++) px[j + q] = at(base, j + q) + (out[j + q] - at(base, j + q)) * k
-      else for (let q = 0; q < 4; q++) px[j + q] = out[j + q]
-    }
-    edit(name, () =>
-      patch(d, l.id, q => (all ? { ...q, pix: overlay(q, px, r, w, h) } : { ...q, pix: q.pix!.write(r[0] - q.x, r[1] - q.y, w, h, px) })),
+    while (strokeOn) await new Promise(r => setTimeout(r, 30))
+    if (doc().id !== d.id) return leave(d.id)
+    if (!find(doc().layers, l.id)) return revert()
+    // only where the brush went, on the layer as it is by now: another stroke may have finished first
+    edit(name, now =>
+      patch(now, l.id, q => {
+        const px = all ? new Uint8ClampedArray(w * h * 4) : q.pix!.read(r[0] - l.x, r[1] - l.y, w, h)
+        for (let i = 0; i < cov.length; i++) {
+          const k = cov[i] / 255
+          if (k <= 0) continue
+          const j = i * 4
+          if (all) {
+            px[j] = out[j]
+            px[j + 1] = out[j + 1]
+            px[j + 2] = out[j + 2]
+            px[j + 3] = cov[i]
+          } else if (t === 'spot') for (let c = 0; c < 4; c++) px[j + c] += (out[j + c] - px[j + c]) * k
+          else for (let c = 0; c < 4; c++) px[j + c] = out[j + c]
+        }
+        return all ? { ...q, pix: overlay(q, px, r, w, h) } : { ...q, pix: q.pix!.write(r[0] - l.x, r[1] - l.y, w, h, px) }
+      }),
     )
   } catch (e) {
     revert()
     fail(e)
   }
 }
+/** Another picture is open by now: just take the brushed spot off this one. */
+const leave = (id: string) => pset(s => ({ docs: s.docs.map(o => (o.doc.id === id ? { ...o, doc: settled(o.doc) } : o)) }))
 const overlay = (l: Layer, px: Uint8ClampedArray, r: Rect, w: number, h: number) =>
   overS(l.pix ?? new Surface(4), l.x, l.y, Surface.from(px, w, h), r[0], r[1])
 /** Paint along a path, as if drawn by hand. */

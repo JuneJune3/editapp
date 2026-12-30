@@ -250,11 +250,14 @@ export const seal = () => {
 }
 const setOpen = (f: (o: Open) => Open) => pset(s => ({ docs: s.docs.map(o => (o.id === s.cur ? f(o) : o)), tick: s.tick + 1 }))
 const LIMIT = isPhone ? 180e6 : 900e6
+/** While healing is worked out, the brushed spot shows as a layer of its own. It's never part of the picture. */
+export const HEAL = '~heal'
+export const settled = (d: Doc): Doc => (d.layers.some(l => l.id === HEAL) ? { ...d, layers: d.layers.filter(l => l.id !== HEAL) } : d)
 /** Change the document as one step in the history. */
 export function edit(label: string, f: (d: Doc) => Doc, o: { merge?: string; dirty?: Rect | null } = {}) {
   const c = open()
   if (!c) return
-  const d = f(c.doc),
+  const d = f(settled(c.doc)),
     base = c.hist[c.at]?.doc
   if (d === c.doc && d === base) return
   const again = !!o.merge && o.merge === merge && c.at === c.hist.length - 1 && c.at > 0

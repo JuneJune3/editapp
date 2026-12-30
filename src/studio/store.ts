@@ -204,7 +204,7 @@ const freeTrack = (s: Song, at: number, len: number, from = 0) => {
   s.tracks.push(t)
   return t.id
 }
-const soundClip = (s: Song, x: Sound, at: number, track: string): Clip => ({
+export const soundClip = (s: Song, x: Sound, at: number, track: string): Clip => ({
   id: uid('k'),
   track,
   kind: 'sound',
