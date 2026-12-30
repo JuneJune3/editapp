@@ -1,3 +1,4 @@
+import type { Sound } from '../sounds/api'
 import { exportMp4 } from '../engine/exporter'
 import type { Project } from '../core/types'
 import { me, supa } from '../cloud/supa'
@@ -156,7 +157,7 @@ export async function creatorPage(handle: string, template?: string): Promise<Cr
 
 // ---- the app owner's list of things to look at ------------------------------------------------------
 export interface Reported {
-  kind: 'template' | 'entry' | 'person' | 'battle' | 'comment'
+  kind: 'template' | 'entry' | 'person' | 'battle' | 'comment' | 'sound'
   target: string
   n: number
   why: string | null
@@ -181,6 +182,7 @@ export interface InboxT {
   entries: Entry[]
   reports: Reported[]
   templates: Held[]
+  sounds?: (Sound & { why: string | null })[]
 }
 export async function inbox(): Promise<InboxT> {
   const { data, error } = await supa().rpc('owner_inbox')

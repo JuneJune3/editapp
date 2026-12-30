@@ -52,7 +52,9 @@ import {
   X,
   Gauge,
   Zap,
+  Search,
 } from 'lucide-react'
+import { openSounds } from '../sounds/open'
 import type { Layer } from '../core/types'
 import { cx, popup } from '../ui/bits'
 import { Mark } from '../ui/Dialogs'
@@ -177,6 +179,7 @@ const MENUS: Record<Exclude<Menu, ''>, () => Tool[]> = {
   audio: () => [
     tool('Studio', SlidersVertical, () => void studioFor()),
     tool('Songs', Music2, sheet('sound')),
+    tool('Find sounds', Search, () => openSounds('project')),
     tool('From a video', Film, () => void pick('sound', 'video/*')),
     tool('Sound effects', Volume2, () => openTools('sfx')),
     tool('Voices', MicVocal, () => openTools('voice')),

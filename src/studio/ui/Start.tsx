@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { AudioLines, ChevronLeft, Drum, FolderOpen, Ellipsis, Music2, Plus, Scissors, Snail } from 'lucide-react'
+import { AudioLines, ChevronLeft, Drum, FolderOpen, Ellipsis, Music2, Plus, Scissors, Snail, Search } from 'lucide-react'
+import { openSounds } from '../../sounds/open'
 import { cx, popup } from '../../ui/bits'
 import { list, onLibrary, remove, type Item } from '../../ui/library'
 import { isPhone, pickFiles } from '../../ui/platform'
@@ -96,6 +97,10 @@ export function Start() {
         <button onClick={() => void pickFiles(isPhone ? '' : '.editsong,.zip,audio/*,video/*,*').then(l => openFiles(l, 'song'))}>
           <FolderOpen size={15} />
           Open a song file
+        </button>
+        <button onClick={() => openSounds('new')}>
+          <Search size={15} />
+          Find sounds
         </button>
       </div>
       <h2>Start from a rhythm</h2>

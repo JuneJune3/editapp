@@ -374,7 +374,7 @@ function Me() {
   useEffect(() => {
     if (admin)
       void inbox()
-        .then(b => setTodo(b.creators.length + b.entries.length + b.reports.length + b.templates.length))
+        .then(b => setTodo(b.creators.length + b.entries.length + b.reports.length + b.templates.length + (b.sounds?.length ?? 0)))
         .catch(() => {})
   }, [admin])
   if (!who)

@@ -34,7 +34,10 @@ interface Wait {
   key: JsonWebKey | null
   at: number
 }
-export type Answer = { what: 'id'; token: string; nonce: string } | { what: 'link'; token: string; nonce: string } | { what: 'yt'; token: string; secs: number }
+export type Answer =
+  | { what: 'id'; token: string; nonce: string }
+  | { what: 'link'; token: string; nonce: string }
+  | { what: 'yt'; token: string; secs: number }
 
 /** The Google page to open. Remembers what was asked, so only the matching answer is accepted. */
 export async function googleUrl(what: Ask): Promise<string> {

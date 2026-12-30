@@ -18,11 +18,11 @@ export const KINDS: Record<SoundKind, { name: string; about: string; ext: string
   wav24: { name: 'WAV, 24-bit', about: 'For more work in a studio', ext: 'wav', mime: 'audio/wav' },
   ogg: { name: 'OGG', about: 'Smallest, for games and the web', ext: 'ogg', mime: 'audio/ogg' },
 }
-export async function encode(b: AudioBuffer, kind: SoundKind): Promise<Blob> {
+export async function encode(b: AudioBuffer, kind: SoundKind, rate?: number): Promise<Blob> {
   if (kind === 'wav') return wav(b)
   if (kind === 'wav24') return wav(b, 24)
   const codec: AudioCodec = kind === 'mp3' ? 'mp3' : kind === 'm4a' ? 'aac' : 'opus',
-    bitrate = kind === 'mp3' ? 320000 : kind === 'm4a' ? 256000 : 160000
+    bitrate = rate ?? (kind === 'mp3' ? 320000 : kind === 'm4a' ? 256000 : 160000)
   if (!(await canEncodeAudio(codec, { numberOfChannels: 2, sampleRate: b.sampleRate, bitrate }))) {
     if (codec === 'mp3') (await import('@mediabunny/mp3-encoder')).registerMp3Encoder()
     else if (codec === 'aac') (await import('@mediabunny/aac-encoder')).registerAacEncoder()

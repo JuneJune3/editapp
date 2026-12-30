@@ -97,6 +97,11 @@ export async function deleteAccount() {
     )
     if (names.length) await supa().storage.from(b).remove(names)
   }
+  for (const skip of [0, 40]) {
+    const { data } = await supa().rpc('find_sounds', { mine: true, skip })
+    const names = ((data ?? []) as { id: string }[]).map(s => `${who.id}/${s.id}.m4a`)
+    if (names.length) await supa().storage.from('sounds').remove(names)
+  }
   const { data: clips } = await supa().rpc('old_battle_files', { everything: true })
   if (clips?.length)
     await supa()
@@ -118,17 +123,16 @@ doors.invite = async code => {
   }
 }
 /** The privacy page promises this: people who already had an account hear about it when what we keep changes. */
-const POLICY = '2026-12-26'
+const POLICY = '2026-12-30'
 async function tellChanges() {
   const p = useProfile.getState().p
   if (!p || (await getData('policy', '')) === POLICY) return
   await setData('policy', POLICY)
-  if (Date.parse(p.made_at) < Date.parse('2026-12-28T00:00:00Z'))
-    toast(
-      'The privacy page and terms are updated: they now cover tips, clip battles, face tracking, the AI tools and EditApp Plus.',
-      false,
-      { label: 'Read it', run: () => window.open('https://editapp.pages.dev/privacy.html', '_blank') },
-    )
+  if (Date.parse(p.made_at) < Date.parse('2026-12-30T00:00:00Z'))
+    toast('The privacy page and terms are updated: they now cover sounds, comments, several profiles and the Plus free trial.', false, {
+      label: 'Read it',
+      run: () => window.open('https://editapp.pages.dev/privacy.html', '_blank'),
+    })
 }
 /** Right after someone signs up, once: they can have a password as well as Google or Discord. */
 async function offerPassword() {

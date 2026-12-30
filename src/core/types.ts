@@ -198,6 +198,8 @@ export interface Asset {
   bytes: number
   /** made in the audio studio: the song it came from, so it can be opened there again */
   song?: string
+  /** from the sound library, so a template can bring the same sound along */
+  sound?: string
 }
 export interface Project {
   format: 1

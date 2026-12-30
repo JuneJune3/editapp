@@ -18,6 +18,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { openSounds } from '../sounds/open'
 import { cx, Fan } from '../ui/bits'
 import { edit, fail, get, set, toast, useS } from '../ui/store'
 import { pickFiles } from '../ui/platform'
@@ -768,6 +769,12 @@ export function FillSlots() {
                     {!done && a.kind === 'video' && <span className="dur">{secs(a.dur)}</span>}
                     <span className="go">{busy === id ? 'Adding…' : done ? '' : 'Pick'}</span>
                   </button>
+                  {song && !done && (
+                    <button className="tp-hunt" disabled={!!busy} onClick={() => openSounds('slot', { slot: id })}>
+                      <Search size={15} />
+                      Find
+                    </button>
+                  )}
                 </li>
               )
             })}

@@ -1,5 +1,6 @@
 import { plusIn } from '../plus/gate'
 import { create } from 'zustand'
+import { soundId } from '../sounds/id'
 import type { Project } from '../core/types'
 import { bareDoc, refit, safeDoc, toTemplateDoc, type Choices } from './doc'
 
@@ -312,7 +313,23 @@ export async function useTemplate(t: Template, remix = false): Promise<boolean> 
   set({ time: 0 })
   void usedFonts()
   useFill.setState({ open: !remix, slots: Object.keys(p.assets) })
+  void fillSounds()
   return true
+}
+/** Songs from the sound library come along by themselves. One that's gone, or no connection, leaves its spot empty. */
+async function fillSounds() {
+  const own = get().project.id,
+    l = Object.values(get().project.assets).filter(a => a.kind === 'audio' && a.bytes === 0 && soundId(a.sound))
+  if (!l.length) return
+  const { fileOf } = await import('../sounds/api')
+  for (const a of l)
+    try {
+      const { blob, name } = await fileOf(a.sound!, true)
+      if (get().project.id !== own || !get().project.assets[a.id]) return
+      await fillSlot(a.id, new File([blob], name, { type: blob.type }), undefined, a.sound)
+    } catch (e) {
+      console.warn(e)
+    }
 }
 /** Several templates in one edit, one after the other. */
 export const MOST = 8
@@ -331,6 +348,7 @@ export async function useTemplates(l: Template[]): Promise<boolean> {
   set({ time: 0 })
   void usedFonts()
   useFill.setState({ open: true, slots: Object.keys(p.assets) })
+  void fillSounds()
   return true
 }
 /** Start a new edit with the timing, effects, text and transitions of one of your own, and your new clips in it. */
@@ -372,7 +390,7 @@ export async function fillAll(files: File[], on?: (n: number, all: number) => vo
 }
 
 /** Put your file into a slot: the new media takes the slot's place, size and timing. */
-export async function fillSlot(slot: string, f: File, again?: string): Promise<string | undefined> {
+export async function fillSlot(slot: string, f: File, again?: string, sound?: string): Promise<string | undefined> {
   const s0 = get().project.assets[slot]
   if (!s0) return
   const [id] = again && get().project.assets[again] ? [again] : await importMedia([f], false)
@@ -387,6 +405,7 @@ export async function fillSlot(slot: string, f: File, again?: string): Promise<s
   edit('Fill slot', p => {
     for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.asset === slot) refit(l, s0, a)
     delete p.assets[slot]
+    if (sound) Object.assign(p.assets[a.id], { sound, name: a.name.replace(/\.[^.]+$/, '') })
   })
   return id
 }
