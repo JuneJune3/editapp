@@ -58,6 +58,10 @@ Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 
 Twenty ready-made templates come with the app and work right away, offline and without an account. Below them are the ones people share. **Use template** opens a copy with empty spots: pick your clips and photos all at once or one by one, add a song if you like, and change the words. The ready-made ones are written in `src/templates/starters.ts`; `npx tsx scripts/starters.ts` draws their previews and the website's templates page. **Make a template** turns any edit into one: say what goes in each spot, pick which words people can change, and keep it on your device or share it with everyone. Shared ones are up right away. One that's reported, or has certain words or links in it, is hidden until the app owner has looked; all of that is decided in the database (`supabase/migrations/20261224080000_everyone_shares_templates.sql`). People can also **apply to be a creator** and earn 2 AI credits each time someone new uses one of theirs. Earned credits never run out. Templates can be saved for offline use and remixed, and everyone who shares has a page. A **weekly challenge** has a new theme every Monday; the app owner checks each video before anyone sees it. **Clip battles** put two friends' clips side by side for their friends to vote on, and **Top creators** lists whose templates people use most.
 
+## Sounds
+
+The sound library has songs, beats, sound effects and voices that people share, and eight beats made on your device. Search it from **Audio**, the **Sound** menu, the audio studio, or a template's empty song spot. Anyone can use a sound. Sharing needs an account and a tick that it's yours to share. A reported sound is hidden until the owner has listened to it.
+
 ## Photo editor
 
 **Edit a photo** on the home screen opens a layered photo editor. It's free, works offline, and keeps your photos on your device.
