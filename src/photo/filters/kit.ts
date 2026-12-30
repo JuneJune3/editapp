@@ -8,15 +8,37 @@ import type { Param, RGB } from '../types'
  */
 export interface FCtx {
   g: GL
-  /** buffer size, and where its top left corner sits in the document */ w: number; h: number; x: number; y: number
-  /** document size */ dw: number; dh: number
-  fg: RGB; bg: RGB
+  /** buffer size, and where its top left corner sits in the document */ w: number
+  h: number
+  x: number
+  y: number
+  /** document size */ dw: number
+  dh: number
+  fg: RGB
+  bg: RGB
   /** a picture the filter asks for by layer or pattern id (displacement maps) */ map?: Tex
   /** a path from the paths list as flat points in document pixels (flames along a path) */ path?: number[][]
 }
-export type Group = 'Blur' | 'Blur Gallery' | 'Distort' | 'Noise' | 'Pixelate' | 'Render' | 'Sharpen' | 'Stylize' | 'Artistic' | 'Brush Strokes' | 'Sketch' | 'Texture' | 'Other' | 'Light'
+export type Group =
+  | 'Blur'
+  | 'Blur Gallery'
+  | 'Distort'
+  | 'Noise'
+  | 'Pixelate'
+  | 'Render'
+  | 'Sharpen'
+  | 'Stylize'
+  | 'Artistic'
+  | 'Brush Strokes'
+  | 'Sketch'
+  | 'Texture'
+  | 'Other'
+  | 'Light'
 export interface FilterDef {
-  id: string; name: string; group: Group; params: Param[]
+  id: string
+  name: string
+  group: Group
+  params: Param[]
   /** how far the result can reach outside the layer, in pixels */ grow?: (p: Record<string, any>) => number
   /** borrow the result from c.g.rt(); never free or write to `src` */ run: (c: FCtx, src: RT, p: Record<string, any>) => RT
   /** shows in the gallery where several can be stacked */ gallery?: boolean
@@ -31,11 +53,19 @@ export function pass(c: FCtx, i: Tex, frag: string, u: Record<string, Uni> = {},
 }
 /** Let go of buffers that aren't needed any more. */
 export const done = (c: FCtx, ...t: (Tex | null | undefined)[]) => c.g.free(...t)
-export const num = (k: string, name: string, min: number, max: number, d: number, o: { step?: number; unit?: string; curve?: boolean } = {}): Param => ({ k, name, t: 'num', min, max, d, ...o })
+export const num = (
+  k: string,
+  name: string,
+  min: number,
+  max: number,
+  d: number,
+  o: { step?: number; unit?: string; curve?: boolean } = {},
+): Param => ({ k, name, t: 'num', min, max, d, ...o })
 export const pick = (k: string, name: string, d: string, ...opts: [string, string][]): Param => ({ k, name, t: 'pick', d, opts })
 export const yes = (k: string, name: string, d = false): Param => ({ k, name, t: 'bool', d })
 export const angle = (k: string, name: string, d: number): Param => ({ k, name, t: 'angle', d })
-export const point = (k: string, name: string, d: [number, number] = [.5, .5]): Param => ({ k, name, t: 'point', d })
+export const point = (k: string, name: string, d: [number, number] = [0.5, 0.5]): Param => ({ k, name, t: 'point', d })
 export const color = (k: string, name: string, d: RGB): Param => ({ k, name, t: 'color', d })
 export const seed = (d = 1): Param => ({ k: 'seed', name: 'Randomize', t: 'seed', d })
-export const defaults = (ps: Param[]): Record<string, any> => Object.fromEntries(ps.filter(p => p.t !== 'head').map(p => [p.k, structuredClone((p as any).d)]))
+export const defaults = (ps: Param[]): Record<string, any> =>
+  Object.fromEntries(ps.filter(p => p.t !== 'head').map(p => [p.k, structuredClone((p as any).d)]))

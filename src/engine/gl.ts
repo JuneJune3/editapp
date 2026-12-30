@@ -1,6 +1,15 @@
 /** Thin WebGL2 layer: programs, pooled render targets, full-screen passes. Row 0 of every texture is the TOP. */
-export interface Tex { t: WebGLTexture; w: number; h: number }
-export interface RT extends Tex { f: WebGLFramebuffer; hdr: boolean; busy: boolean; used: number }
+export interface Tex {
+  t: WebGLTexture
+  w: number
+  h: number
+}
+export interface RT extends Tex {
+  f: WebGLFramebuffer
+  hdr: boolean
+  busy: boolean
+  used: number
+}
 export type Uni = number | boolean | number[] | Float32Array | Tex
 const VERT = `#version 300 es
 layout(location=0) in vec2 a; out vec2 uv; void main(){ uv=a; gl_Position=vec4(a*2.-1.,0,1); }`
@@ -38,7 +47,13 @@ export class GL {
   tick = 0
   maxTex: number
   constructor(public canvas: OffscreenCanvas | HTMLCanvasElement) {
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' }) as WebGL2RenderingContext
+    const gl = canvas.getContext('webgl2', {
+      alpha: true,
+      premultipliedAlpha: true,
+      antialias: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    }) as WebGL2RenderingContext
     if (!gl) throw new Error('This computer’s graphics driver does not support WebGL 2.')
     this.gl = gl
     this.hdrOk = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float')
@@ -55,11 +70,17 @@ export class GL {
     const key = (quad ? 'q' : 'f') + frag
     let e = this.progs.get(key)
     if (e) return e
-    const gl = this.gl, p = gl.createProgram()!
-    for (const [type, src] of [[gl.VERTEX_SHADER, quad ? QUAD : VERT], [gl.FRAGMENT_SHADER, HEAD + frag]] as [number, string][]) {
+    const gl = this.gl,
+      p = gl.createProgram()!
+    for (const [type, src] of [
+      [gl.VERTEX_SHADER, quad ? QUAD : VERT],
+      [gl.FRAGMENT_SHADER, HEAD + frag],
+    ] as [number, string][]) {
       const sh = gl.createShader(type)!
-      gl.shaderSource(sh, src); gl.compileShader(sh)
-      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('Shader: ' + gl.getShaderInfoLog(sh) + '\n' + frag.slice(0, 200))
+      gl.shaderSource(sh, src)
+      gl.compileShader(sh)
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost())
+        throw new Error('Shader: ' + gl.getShaderInfoLog(sh) + '\n' + frag.slice(0, 200))
       gl.attachShader(p, sh)
     }
     gl.linkProgram(p)
@@ -68,60 +89,86 @@ export class GL {
     return e
   }
   newTex(w: number, h: number, hdr = false): Tex {
-    const gl = this.gl, t = gl.createTexture()!
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t)
+    const gl = this.gl,
+      t = gl.createTexture()!
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, t)
     gl.texStorage2D(gl.TEXTURE_2D, 1, hdr && this.hdrOk ? gl.RGBA16F : gl.RGBA8, w, h)
     this.params()
     return { t, w, h }
   }
   params() {
     const gl = this.gl
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
   }
   /** Borrow a render target. Contents are undefined unless clear is set. */
   rt(w: number, h: number, hdr = false, clear = false): RT {
-    w = Math.max(1, Math.min(this.maxTex, Math.round(w))); h = Math.max(1, Math.min(this.maxTex, Math.round(h)))
+    w = Math.max(1, Math.min(this.maxTex, Math.round(w)))
+    h = Math.max(1, Math.min(this.maxTex, Math.round(h)))
     const gl = this.gl
     let r = this.pool.find(x => !x.busy && x.w === w && x.h === h && x.hdr === hdr)
     if (!r) {
-      const t = this.newTex(w, h, hdr), f = gl.createFramebuffer()!
+      const t = this.newTex(w, h, hdr),
+        f = gl.createFramebuffer()!
       gl.bindFramebuffer(gl.FRAMEBUFFER, f)
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, 0)
       r = { ...t, f, hdr, busy: true, used: this.tick }
       this.pool.push(r)
     }
-    r.busy = true; r.used = this.tick
+    r.busy = true
+    r.used = this.tick
     if (clear) this.clear(r)
     return r
   }
-  free(...ts: (Tex | null | undefined)[]) { for (const t of ts) if (t && 'f' in t) (t as RT).busy = false }
+  free(...ts: (Tex | null | undefined)[]) {
+    for (const t of ts) if (t && 'f' in t) (t as RT).busy = false
+  }
   /** Drop pooled targets nobody used for a while. */
   gc() {
     this.tick++
     if (this.tick % 30) return
     this.pool = this.pool.filter(r => {
       if (r.busy || this.tick - r.used < 90) return true
-      this.gl.deleteFramebuffer(r.f); this.gl.deleteTexture(r.t); return false
+      this.gl.deleteFramebuffer(r.f)
+      this.gl.deleteTexture(r.t)
+      return false
     })
   }
-  clear(r: RT, c = [0, 0, 0, 0]) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, r.f); gl.clearColor(c[0], c[1], c[2], c[3]); gl.clear(gl.COLOR_BUFFER_BIT) }
+  clear(r: RT, c = [0, 0, 0, 0]) {
+    const gl = this.gl
+    gl.bindFramebuffer(gl.FRAMEBUFFER, r.f)
+    gl.clearColor(c[0], c[1], c[2], c[3])
+    gl.clear(gl.COLOR_BUFFER_BIT)
+  }
   private setup(e: { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> }, u: Record<string, Uni>) {
     const gl = this.gl
     gl.useProgram(e.p)
     let unit = 0
     for (const k in u) {
       let loc = e.u.get(k)
-      if (loc === undefined) { loc = gl.getUniformLocation(e.p, k); e.u.set(k, loc) }
+      if (loc === undefined) {
+        loc = gl.getUniformLocation(e.p, k)
+        e.u.set(k, loc)
+      }
       if (!loc) continue
       const v = u[k]
       if (typeof v === 'number') gl.uniform1f(loc, v)
       else if (typeof v === 'boolean') gl.uniform1f(loc, v ? 1 : 0)
       else if (v instanceof Float32Array && v.length === 16) gl.uniformMatrix4fv(loc, false, v)
       else if (Array.isArray(v)) {
-        if (v.length === 2) gl.uniform2fv(loc, v); else if (v.length === 3) gl.uniform3fv(loc, v)
-        else if (v.length === 4) gl.uniform4fv(loc, v); else if (v.length === 9) gl.uniformMatrix3fv(loc, false, v); else gl.uniform1fv(loc, v)
-      } else { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, (v as Tex).t); gl.uniform1i(loc, unit++) }
+        if (v.length === 2) gl.uniform2fv(loc, v)
+        else if (v.length === 3) gl.uniform3fv(loc, v)
+        else if (v.length === 4) gl.uniform4fv(loc, v)
+        else if (v.length === 9) gl.uniformMatrix3fv(loc, false, v)
+        else gl.uniform1fv(loc, v)
+      } else {
+        gl.activeTexture(gl.TEXTURE0 + unit)
+        gl.bindTexture(gl.TEXTURE_2D, (v as Tex).t)
+        gl.uniform1i(loc, unit++)
+      }
     }
   }
   /** Full-screen pass into dst (null = canvas). */
@@ -139,7 +186,8 @@ export class GL {
     this.setup(this.prog(frag, true), u)
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f)
     gl.viewport(0, 0, dst.w, dst.h)
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, mode === 'over' ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, mode === 'over' ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.disable(gl.BLEND)
   }
@@ -148,12 +196,26 @@ export class GL {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
     let t = into
-    if (!t || t.w !== w || t.h !== h) { if (t) gl.deleteTexture(t.t); t = this.newTex(w, h) }
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.t)
+    if (!t || t.w !== w || t.h !== h) {
+      if (t) gl.deleteTexture(t.t)
+      t = this.newTex(w, h)
+    }
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, t.t)
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src as TexImageSource)
     return t
   }
-  del(t?: Tex | null) { if (t) this.gl.deleteTexture(t.t) }
-  read(r: RT): Uint8Array { const gl = this.gl, b = new Uint8Array(r.w * r.h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, r.f); gl.readPixels(0, 0, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, b); return b }
-  dispose() { this.gl.getExtension('WEBGL_lose_context')?.loseContext() }
+  del(t?: Tex | null) {
+    if (t) this.gl.deleteTexture(t.t)
+  }
+  read(r: RT): Uint8Array {
+    const gl = this.gl,
+      b = new Uint8Array(r.w * r.h * 4)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, r.f)
+    gl.readPixels(0, 0, r.w, r.h, gl.RGBA, gl.UNSIGNED_BYTE, b)
+    return b
+  }
+  dispose() {
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
 }

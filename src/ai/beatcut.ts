@@ -1,7 +1,13 @@
 import type { Asset, Comp, Layer } from '../core/types'
 import { layerFromAsset, mkComp } from '../core/factory'
 
-export interface BeatOpts { every: number; w: number; h: number; fps: number; maxDur?: number }
+export interface BeatOpts {
+  every: number
+  w: number
+  h: number
+  fps: number
+  maxDur?: number
+}
 
 /**
  * Cut your clips to a song: a new cut lands on every `every`-th beat, cycling through the clips
@@ -16,22 +22,28 @@ export function buildBeatEdit(song: Asset, clips: Asset[], beats: number[], o: B
   // cut points: the start, every n-th beat, the end
   const cuts = [0]
   for (let i = 0; i < bs.length; i += every) if (bs[i] - cuts[cuts.length - 1] > 0.12) cuts.push(bs[i])
-  if (end - cuts[cuts.length - 1] > 0.12) cuts.push(end); else cuts[cuts.length - 1] = end
+  if (end - cuts[cuts.length - 1] > 0.12) cuts.push(end)
+  else cuts[cuts.length - 1] = end
   const c = mkComp({ name: 'Beat edit', w: o.w, h: o.h, fps: o.fps, dur: end, auto: false })
   c.markers = bs.map(t => ({ t, kind: 'beat' as const }))
-  const at = new Map<string, number>()   // how far into each clip we've used
+  const at = new Map<string, number>() // how far into each clip we've used
   const layers: Layer[] = []
   for (let i = 0; i + 1 < cuts.length; i++) {
-    const a = cuts[i], b = cuts[i + 1], d = b - a, src = clips[i % clips.length]
+    const a = cuts[i],
+      b = cuts[i + 1],
+      d = b - a,
+      src = clips[i % clips.length]
     const l = layerFromAsset(src, c, a)
     if (src.kind === 'video') {
       let from = at.get(src.id) ?? Math.min(src.dur * 0.1, Math.max(0, src.dur - d))
-      if (from + d > src.dur) from = 0   // used it all up: start the clip over
+      if (from + d > src.dur) from = 0 // used it all up: start the clip over
       l.start = a - from
       at.set(src.id, from + d)
-      l.audio = false   // the song is the sound
+      l.audio = false // the song is the sound
     }
-    l.in = a; l.out = b; l.main = true
+    l.in = a
+    l.out = b
+    l.main = true
     layers.push(l)
   }
   const music = layerFromAsset(song, c, 0)

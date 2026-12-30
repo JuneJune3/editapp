@@ -9,6 +9,10 @@ mod http;
 mod win;
 
 #[cfg(windows)]
-fn main() { win::run() }
+fn main() {
+    win::run()
+}
 #[cfg(not(windows))]
-fn main() { eprintln!("On this system EditApp runs in the browser: https://editapp.pages.dev/app/") }
+fn main() {
+    eprintln!("On this system EditApp runs in the browser: https://editapp.pages.dev/app/")
+}

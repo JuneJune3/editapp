@@ -9,7 +9,13 @@ fn main() {
         let n: Vec<u64> = v.split('.').map(|x| x.parse().unwrap_or(0)).collect();
         let num = n[0] << 48 | n[1] << 32 | n[2] << 16;
         let mut r = winresource::WindowsResource::new();
-        r.set_icon("icon.ico").set("ProductName", "EditApp").set("FileDescription", "EditApp").set("CompanyName", "JuneJune3").set("LegalCopyright", "MIT License").set("ProductVersion", &v).set("FileVersion", &v);
+        r.set_icon("icon.ico")
+            .set("ProductName", "EditApp")
+            .set("FileDescription", "EditApp")
+            .set("CompanyName", "JuneJune3")
+            .set("LegalCopyright", "MIT License")
+            .set("ProductVersion", &v)
+            .set("FileVersion", &v);
         r.set_version_info(winresource::VersionInfo::PRODUCTVERSION, num).set_version_info(winresource::VersionInfo::FILEVERSION, num);
         r.set_manifest(r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
 <dependency><dependentAssembly><assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*" publicKeyToken="6595b64144ccf1df" language="*"/></dependentAssembly></dependency>
