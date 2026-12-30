@@ -26,7 +26,7 @@ const hex = async (s: string) =>
 const rnd = () => b64(crypto.getRandomValues(new Uint8Array(18)))
 const EC = { name: 'ECDH', namedCurve: 'P-256' }
 
-export type Ask = 'id' | 'yt'
+export type Ask = 'id' | 'link' | 'yt'
 interface Wait {
   what: Ask
   state: string
@@ -34,7 +34,10 @@ interface Wait {
   key: JsonWebKey | null
   at: number
 }
-export type Answer = { what: 'id'; token: string; nonce: string } | { what: 'yt'; token: string; secs: number }
+export type Answer =
+  | { what: 'id'; token: string; nonce: string }
+  | { what: 'link'; token: string; nonce: string }
+  | { what: 'yt'; token: string; secs: number }
 
 /** The Google page to open. Remembers what was asked, so only the matching answer is accepted. */
 export async function googleUrl(what: Ask): Promise<string> {
@@ -53,7 +56,7 @@ export async function googleUrl(what: Ask): Promise<string> {
     client_id: CLIENT,
     redirect_uri: PAGE,
     state: [own ? 'app' : 'web', state, pub].join('.'),
-    ...(what === 'id'
+    ...(what !== 'yt'
       ? { response_type: 'id_token', scope: 'openid email profile', nonce: await hex(nonce), prompt: 'select_account' }
       : {
           response_type: 'token',
@@ -76,7 +79,7 @@ export async function readAnswer(hash: string): Promise<Answer | null> {
   await setData('google-wait', null)
   let a: { e?: string; t?: string; x?: number } = {
     e: q.get('error') ?? undefined,
-    t: q.get(w.what === 'id' ? 'id_token' : 'access_token') ?? undefined,
+    t: q.get(w.what !== 'yt' ? 'id_token' : 'access_token') ?? undefined,
     x: Number(q.get('expires_in')) || 3600,
   }
   if (sealed) {
@@ -90,7 +93,7 @@ export async function readAnswer(hash: string): Promise<Answer | null> {
   }
   if (a.e) throw new Error(a.e === 'access_denied' ? 'You closed Google’s page before finishing.' : `Google said: ${a.e}`)
   if (!a.t) throw new Error('Google didn’t send an answer. Try again.')
-  return w.what === 'id' ? { what: 'id', token: a.t, nonce: w.nonce } : { what: 'yt', token: a.t, secs: a.x ?? 3600 }
+  return w.what !== 'yt' ? { what: w.what, token: a.t, nonce: w.nonce } : { what: 'yt', token: a.t, secs: a.x ?? 3600 }
 }
 /** The page packs a sign-in answer as raw bytes to keep the link short; this puts it back together. */
 function unpack(b: Uint8Array): { e?: string; t?: string; x?: number } {

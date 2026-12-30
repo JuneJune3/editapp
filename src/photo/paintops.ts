@@ -15,7 +15,6 @@ import type { Tip } from './types'
 /** Tips the person made themselves. */
 export const ownTips = new Map<string, Tip>()
 export const tipOf = (id: string) => ownTips.get(id) ?? builtTip(id)
-const at = (p: Uint8Array | Uint8ClampedArray, i: number) => p[i]
 /** What a brush-like tool does to each tile it touches. */
 function altFor(t: ToolId, s: Surface): ((tx: number, ty: number) => Uint8Array) | null {
   const near = (tx: number, ty: number, m: number) => s.read(tx * T - m, ty * T - m, T + m * 2, T + m * 2),

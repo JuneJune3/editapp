@@ -1,3 +1,4 @@
+import type { Sound } from '../sounds/api'
 import { exportMp4 } from '../engine/exporter'
 import type { Project } from '../core/types'
 import { me, supa } from '../cloud/supa'
@@ -143,7 +144,12 @@ export interface CreatorPage {
   creator?: boolean
   templates: Template[]
 }
-export async function creatorPage(handle: string): Promise<CreatorPage | null> {
+/** `template` finds the profile a template was made with. A server that doesn't know profiles yet answers nothing, and the account is asked for instead. */
+export async function creatorPage(handle: string, template?: string): Promise<CreatorPage | null> {
+  if (template) {
+    const { data, error } = await supa().rpc('creator_page', { handle: 't:' + template })
+    if (!error && data) return data as CreatorPage
+  }
   const { data, error } = await supa().rpc('creator_page', { handle })
   err(error)
   return data as CreatorPage | null
@@ -151,7 +157,7 @@ export async function creatorPage(handle: string): Promise<CreatorPage | null> {
 
 // ---- the app owner's list of things to look at ------------------------------------------------------
 export interface Reported {
-  kind: 'template' | 'entry' | 'person' | 'battle' | 'comment'
+  kind: 'template' | 'entry' | 'person' | 'battle' | 'comment' | 'sound'
   target: string
   n: number
   why: string | null
@@ -176,6 +182,7 @@ export interface InboxT {
   entries: Entry[]
   reports: Reported[]
   templates: Held[]
+  sounds?: (Sound & { why: string | null })[]
 }
 export async function inbox(): Promise<InboxT> {
   const { data, error } = await supa().rpc('owner_inbox')

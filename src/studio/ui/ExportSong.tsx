@@ -4,6 +4,7 @@ import { safeName } from '../../ui/platform'
 import { fail, toast } from '../../ui/store'
 import { keepFile } from '../../ui/save'
 import { Zip } from '../../bring/zip'
+import { openSounds } from '../../sounds/open'
 import { encode, KINDS, type SoundKind } from '../encode'
 import { render } from '../engine'
 import { toFile } from '../keep'
@@ -96,6 +97,21 @@ export function ExportSong() {
       setAt(null)
     }
   }
+  /** Into the sound library: the mix goes to the form, which asks for a name and whether it's theirs to share. */
+  const share = async () => {
+    stop()
+    halt.on = false
+    setAt(0)
+    try {
+      const mix = await render(full, { from: a, to: b, tail: 1, on: setAt, stopped: () => halt.on })
+      put({ out: false })
+      openSounds('studio', { share: true, ready: { name: s.name, sound: mix } })
+    } catch (e) {
+      if ((e as Error).message !== 'cancelled') fail(e)
+    } finally {
+      setAt(null)
+    }
+  }
   return (
     <Modal
       title="Export"
@@ -105,6 +121,9 @@ export function ExportSong() {
           <>
             <button className="b2" onClick={close}>
               Cancel
+            </button>
+            <button className="b2" onClick={() => void share()}>
+              Share so others can use it
             </button>
             <button className="b2 pri" onClick={() => void go()}>
               {what === 'song' ? 'Save song file' : 'Export'}

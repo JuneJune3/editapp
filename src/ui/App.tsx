@@ -40,6 +40,8 @@ import { Bring, openBring } from '../bring/Import'
 import { Look, openLook } from '../ideas/Look'
 import { AIClips, openAIClips } from '../ai/AI'
 import { openTools, Tools as AITools } from '../ai/Tools'
+import { Sounds } from '../sounds/Sounds'
+import { openSounds } from '../sounds/open'
 import { FillSlots, makeTemplate, openTemplates, Templates } from '../templates/Templates'
 import { copyStyle } from '../templates/api'
 import { Clips, openClips, openSchedule } from '../ai/ClipsTab'
@@ -328,6 +330,9 @@ const MENUS: [string, () => Item[]][] = [
         run: () => void studioFor(selected()[0]),
       },
       { label: 'Make music for this project…', run: () => void studioFor() },
+      '-',
+      { label: 'Find a sound…', run: () => openSounds('project') },
+      { label: 'Share a sound…', run: () => openSounds('project', { share: true }) },
     ],
   ],
   [
@@ -688,6 +693,7 @@ function Over() {
       <Support />
       <Templates />
       <FillSlots />
+      <Sounds />
       <LookGot />
       <PlusSheet />
       <CloudUI />

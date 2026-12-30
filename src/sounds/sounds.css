@@ -1,0 +1,170 @@
+.sd-top {
+  display: flex;
+  gap: 8px;
+}
+.sd-find {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--ln2);
+  color: var(--mut);
+}
+.sd-find:focus-within {
+  border-color: var(--ac);
+}
+.sd-find input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--tx);
+  font: inherit;
+}
+.sd-kinds {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sd-kinds button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: var(--p3);
+  font-weight: 600;
+}
+.sd-kinds button[aria-pressed='true'] {
+  background: var(--ac);
+  color: #22110b;
+}
+.sd-kinds .sd-sort {
+  margin-left: auto;
+  background: none;
+  color: var(--ac2);
+}
+.sd-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.sd-list li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px;
+  border-radius: 12px;
+}
+.sd-list li:hover,
+.sd-list li.on {
+  background: var(--p1);
+}
+.sd-list li > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.sd-list b,
+.sd-list small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sd-list small {
+  color: var(--mut);
+}
+.sd-play {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--p3);
+}
+.on > .sd-play {
+  background: var(--ac);
+  color: #22110b;
+}
+.sd-wave {
+  width: 100%;
+  height: 22px;
+}
+.sd-wave rect {
+  fill: var(--mut);
+  opacity: 0.55;
+}
+.sd-wave rect.on {
+  fill: var(--ac);
+  opacity: 1;
+}
+.sd-more {
+  justify-self: center;
+}
+.sd-form {
+  display: grid;
+  gap: 14px;
+}
+.sd-form > label:not(.sd-mine) {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.sd-file {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px;
+  border-radius: 13px;
+  border: 1.5px dashed var(--ln2);
+  text-align: left;
+}
+.sd-file.got {
+  border-style: solid;
+  border-color: var(--ac);
+}
+.sd-file svg {
+  color: var(--ac2);
+  flex: none;
+}
+.sd-file span {
+  display: grid;
+  min-width: 0;
+}
+.sd-file small {
+  color: var(--mut);
+}
+.sd-mine {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.sd-mine input {
+  accent-color: var(--ac);
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+}
+.tp-slots li:has(.tp-hunt) {
+  display: flex;
+  gap: 6px;
+}
+.tp-slots li:has(.tp-hunt) > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.tp-slots .tp-hunt {
+  width: auto;
+  flex: none;
+  gap: 6px;
+}

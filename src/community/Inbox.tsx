@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { BadgeCheck, Check, EyeOff, Flag, LayoutTemplate, Trophy } from 'lucide-react'
+import { BadgeCheck, Check, EyeOff, Flag, LayoutTemplate, Music2, Trophy } from 'lucide-react'
 import { Sheet } from '../cloud/Cloud'
 import { fans, hideFan, money, shop, tipsSeen, type Fan, type Shop } from '../account/plus'
 import { review } from '../templates/api'
+import { wipe } from '../sounds/api'
 import { cx } from '../ui/bits'
 import { fail, toast } from '../ui/store'
 import { inbox, reviewEntry, setTheme, settle, type Held, type InboxT } from './api'
@@ -230,7 +231,7 @@ const held = (t: Held) =>
           ? 'Held back because one of theirs was taken down before'
           : 'Hidden'
 
-type Tab = 'templates' | 'entries' | 'creators' | 'reports' | 'theme' | 'money'
+type Tab = 'templates' | 'sounds' | 'entries' | 'creators' | 'reports' | 'theme' | 'money'
 function Page() {
   const [box, setBox] = useState<InboxT | null>(null),
     [at, setTab] = useState<Tab | null>(null),
@@ -257,19 +258,21 @@ function Page() {
   }
   const n = {
       templates: box?.templates?.length ?? 0,
+      sounds: box?.sounds?.length ?? 0,
       entries: box?.entries.length ?? 0,
       creators: box?.creators.length ?? 0,
       reports: box?.reports.length ?? 0,
       theme: 0,
       money: 0,
     },
-    tab: Tab = at ?? (['templates', 'entries', 'creators', 'reports'] as const).find(k => n[k] > 0) ?? 'templates'
+    tab: Tab = at ?? (['templates', 'sounds', 'entries', 'creators', 'reports'] as const).find(k => n[k] > 0) ?? 'templates'
   return (
     <Sheet title="Things to review" onClose={() => ui.setState({ open: false })} wide>
       <div className="tp-tabs" role="tablist">
         {(
           [
             ['templates', 'Templates'],
+            ['sounds', 'Sounds'],
             ['entries', 'Challenge videos'],
             ['creators', 'Creators'],
             ['reports', 'Reports'],
@@ -329,6 +332,50 @@ function Page() {
           <p className="ch-tip">
             <LayoutTemplate size={20} />
             Nothing to look at. Templates go up on their own. Only ones that get flagged or reported wait here, hidden from everyone.
+          </p>
+        )
+      ) : tab === 'sounds' ? (
+        n.sounds ? (
+          <ul className="tp-apps">
+            {box.sounds!.map(x => (
+              <li key={x.id}>
+                <b>{x.name}</b>
+                <small>
+                  {x.by} · {x.tags.join(', ')}
+                </small>
+                <audio src={x.file} controls preload="none" />
+                <p>
+                  {x.flag === 'reported'
+                    ? `Reported${x.why ? `: ${x.why}` : ''}`
+                    : x.flag === 'before'
+                      ? 'Held back because one of theirs was taken down before'
+                      : x.flag === 'link'
+                        ? 'Held back because its name or tags have a link'
+                        : 'Held back because of a word in its name or tags'}
+                </p>
+                <div>
+                  <button
+                    className="c-b"
+                    onClick={act(async () => {
+                      await settle({ kind: 'sound', target: x.id }, true)
+                      await wipe(x)
+                    }, 'It’s down.')}
+                  >
+                    <EyeOff size={15} />
+                    Take it down
+                  </button>
+                  <button className="c-b pri" onClick={act(() => settle({ kind: 'sound', target: x.id }, false), 'It’s up.')}>
+                    <Check size={15} />
+                    {x.flag === 'reported' ? 'Keep it up' : 'Let it up'}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ch-tip">
+            <Music2 size={20} />
+            Nothing to listen to. Sounds go up on their own. Only ones that get flagged or reported wait here, hidden from everyone.
           </p>
         )
       ) : tab === 'entries' ? (

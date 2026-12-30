@@ -473,7 +473,7 @@ export function TopList({ leave }: { leave: () => void }) {
     <>
       <ol className="tops">
         {l.map((t, i) => (
-          <li key={t.person}>
+          <li key={t.username}>
             <button
               onClick={() => {
                 leave()

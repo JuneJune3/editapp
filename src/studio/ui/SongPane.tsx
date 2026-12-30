@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronsRight, Copy, Eraser, MousePointer2, Pencil, Plus, Repeat, Scissors, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ChevronsRight, Copy, Eraser, MousePointer2, Pencil, Plus, Repeat, Scissors, Trash2, ZoomIn, ZoomOut, Search } from 'lucide-react'
+import { openSounds } from '../../sounds/open'
 import { Btn, cx, drag, Pick, popup } from '../../ui/bits'
 import { isPhone, pickFiles } from '../../ui/platform'
 import { barsAt, mkTrack, secs, songLen, soundLen, type Clip } from '../song'
@@ -342,6 +343,10 @@ export function SongPane({ touch }: { touch?: boolean }) {
         <button className="chip" onClick={() => void pickFiles(isPhone ? '' : 'audio/*,video/*,.zip,*').then(l => addFiles(l))}>
           <Plus size={12} />
           Sound or video
+        </button>
+        <button className="chip" onClick={() => openSounds('studio')}>
+          <Search size={12} />
+          Find sounds
         </button>
         <Btn title="Zoom out" onClick={() => zoomBy(1 / 1.4)}>
           <ZoomOut size={15} />

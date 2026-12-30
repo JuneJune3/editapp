@@ -282,6 +282,51 @@
 .ac-ways .c-link {
   text-align: left;
 }
+/* profiles, and the ways to sign in */
+.ac-pros {
+  list-style: none;
+  padding: 0;
+  display: grid;
+}
+.ac-pros li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 54px;
+  border-top: 1px solid var(--ln);
+}
+.ac-pros li > span {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  line-height: 1.35;
+}
+.ac-pros b,
+.ac-pros small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ac-pros small {
+  color: var(--mut);
+}
+.ac-pros em {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--ac2);
+}
+.ac-mark {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg);
+}
 .ac-link {
   display: flex;
   gap: 8px;

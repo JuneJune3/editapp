@@ -18,6 +18,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { openSounds } from '../sounds/open'
 import { cx, Fan } from '../ui/bits'
 import { edit, fail, get, set, toast, useS } from '../ui/store'
 import { pickFiles } from '../ui/platform'
@@ -469,16 +470,17 @@ export function TemplateRow() {
 
 function Page() {
   const who = ui(s => s.who),
+    by = ui(s => s.by),
     [p, setP] = useState<CreatorPage | null | undefined>(undefined)
   useEffect(() => {
     setP(undefined)
-    void creatorPage(who)
+    void creatorPage(who, by)
       .then(setP)
       .catch(e => {
         fail(e)
         setP(null)
       })
-  }, [who])
+  }, [who, by])
   return (
     <Shell
       title={p?.name ?? 'Creator'}
@@ -767,6 +769,12 @@ export function FillSlots() {
                     {!done && a.kind === 'video' && <span className="dur">{secs(a.dur)}</span>}
                     <span className="go">{busy === id ? 'Adding…' : done ? '' : 'Pick'}</span>
                   </button>
+                  {song && !done && (
+                    <button className="tp-hunt" disabled={!!busy} onClick={() => openSounds('slot', { slot: id })}>
+                      <Search size={15} />
+                      Find
+                    </button>
+                  )}
                 </li>
               )
             })}

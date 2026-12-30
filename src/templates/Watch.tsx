@@ -380,7 +380,7 @@ function Slide({
           <p className="tp-by">{need(t)} · Only on this device</p>
         ) : (
           <p className="tp-by">
-            <button disabled={!net} onClick={() => openCreator(t.creator)}>
+            <button disabled={!net} onClick={() => openCreator(t.creator, t.id)}>
               {t.creator_name}
             </button>{' '}
             · {n(t.uses)} {t.uses === 1 ? 'use' : 'uses'} · {need(t)}

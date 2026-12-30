@@ -74,7 +74,7 @@ export const blockPerson = async (id: string, yes = true) => {
   await refreshPals()
 }
 export const blocked = () => rpc<{ id: string; name: string; username: string }[]>('my_blocks')
-export async function report(kind: 'template' | 'entry' | 'person' | 'battle' | 'comment', target: string, why: string) {
+export async function report(kind: 'template' | 'entry' | 'person' | 'battle' | 'comment' | 'sound', target: string, why: string) {
   const { error } = await supa()
     .from('reports')
     .insert({ kind, target, why: why.trim().slice(0, 500) })

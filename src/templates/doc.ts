@@ -1,4 +1,5 @@
 import { sourceTime } from '../core/anim'
+import { soundId } from '../sounds/id'
 import type { Asset, Comp, Layer, Project } from '../core/types'
 
 /** What whoever makes a template decides: what each spot is called, and which words stay as they are. */
@@ -66,6 +67,7 @@ export function toTemplateDoc(p: Project, compId: string, o: Choices = {}): { do
       fps: a.fps,
       hasAudio: a.hasAudio,
       bytes: 0,
+      ...(a.kind === 'audio' && soundId(a.sound) ? { sound: a.sound } : {}),
     }
   })
   // the names of your files are yours: clips on the timeline are called what their spot is
@@ -128,6 +130,7 @@ export function safeDoc(p: Project): Project {
       fps: +a.fps || 0,
       hasAudio: !!a.hasAudio,
       bytes: 0,
+      ...(a.kind === 'audio' && soundId(a.sound) ? { sound: a.sound } : {}),
     }
   }
   return { format: 1, id: p.id, name: String(p.name ?? '').slice(0, 80), assets: p.assets, comps: p.comps, order: p.order }
