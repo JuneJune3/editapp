@@ -22,22 +22,47 @@ const MIX = `uniform sampler2D b; uniform float u; void main(){ o=mix(textureLod
 
 export function interpolate(g: GL, a: Tex, b: Tex, u: number, flow: boolean): RT {
   const r = g.rt(a.w, a.h)
-  if (!flow || !g.hdrOk) { g.pass(MIX, { tex: a, b, u }, r); return r }
-  const k = Math.min(1, 448 / Math.max(a.w, a.h)), pyr: RT[] = []
-  let base = g.rt(a.w * k, a.h * k, true); g.pass(GRAY, { tex: a, b }, base); pyr.push(base)
-  while (Math.min(base.w, base.h) > 18 && pyr.length < 6) { const n = g.rt(base.w / 2, base.h / 2, true); g.pass(HALF, { tex: base }, n); pyr.push(n); base = n }
+  if (!flow || !g.hdrOk) {
+    g.pass(MIX, { tex: a, b, u }, r)
+    return r
+  }
+  const k = Math.min(1, 448 / Math.max(a.w, a.h)),
+    pyr: RT[] = []
+  let base = g.rt(a.w * k, a.h * k, true)
+  g.pass(GRAY, { tex: a, b }, base)
+  pyr.push(base)
+  while (Math.min(base.w, base.h) > 18 && pyr.length < 6) {
+    const n = g.rt(base.w / 2, base.h / 2, true)
+    g.pass(HALF, { tex: base }, n)
+    pyr.push(n)
+    base = n
+  }
   let f = g.rt(base.w, base.h, true, true)
   for (let i = pyr.length - 1; i >= 0; i--) {
     const im = pyr[i]
-    if (f.w !== im.w || f.h !== im.h) { const n = g.rt(im.w, im.h, true); g.pass(`void main(){ o=textureLod(tex,uv,0.); }`, { tex: f }, n); g.free(f); f = n }
+    if (f.w !== im.w || f.h !== im.h) {
+      const n = g.rt(im.w, im.h, true)
+      g.pass(`void main(){ o=textureLod(tex,uv,0.); }`, { tex: f }, n)
+      g.free(f)
+      f = n
+    }
     for (let it = 0; it < (i === 0 ? 3 : 6); it++) {
-      const gr = g.rt(im.w, im.h, true); g.pass(GRAD, { tex: im, fl: f, u }, gr)
-      const n = g.rt(im.w, im.h, true); g.pass(SOLVE, { tex: gr, fl: f, lam: 0.0004 }, n)
-      g.free(gr, f); f = n
+      const gr = g.rt(im.w, im.h, true)
+      g.pass(GRAD, { tex: im, fl: f, u }, gr)
+      const n = g.rt(im.w, im.h, true)
+      g.pass(SOLVE, { tex: gr, fl: f, lam: 0.0004 }, n)
+      g.free(gr, f)
+      f = n
     }
   }
-  let e = g.rt(pyr[0].w, pyr[0].h, true); g.pass(ERR, { tex: pyr[0], fl: f, u }, e)
-  while (Math.max(e.w, e.h) > 8) { const n = g.rt(Math.max(4, e.w / 2), Math.max(4, e.h / 2), true); g.pass(HALF, { tex: e }, n); g.free(e); e = n }
+  let e = g.rt(pyr[0].w, pyr[0].h, true)
+  g.pass(ERR, { tex: pyr[0], fl: f, u }, e)
+  while (Math.max(e.w, e.h) > 8) {
+    const n = g.rt(Math.max(4, e.w / 2), Math.max(4, e.h / 2), true)
+    g.pass(HALF, { tex: e }, n)
+    g.free(e)
+    e = n
+  }
   g.pass(WARP, { tex: a, b, fl: f, er: e, u }, r)
   g.free(f, e, ...pyr)
   return r

@@ -1,17 +1,36 @@
-import type { Asset, BlendMode, Comp, Effect, Layer, Project } from '../core/types'
+import type { BlendMode, Comp, Effect, Layer, Project } from '../core/types'
 import { animated, evalProp, num, sourceTime, vec } from '../core/anim'
 import { FX } from '../core/effects'
-import { apply, ident, invert, lookAt, mul, ortho, perspective, rotX, rotY, rotZ, scaling, translate, type M4 } from '../core/mat'
+import { apply, ident, lookAt, mul, ortho, perspective, rotX, rotY, rotZ, scaling, translate, type M4 } from '../core/mat'
 import { GL, type RT, type Tex } from './gl'
 import { blur, COPY, type FxCtx, type P } from './fxrun'
 import { MORE as RUN } from './fxmore'
 import { canDraw, draw as drawPlus, plusRev } from '../plus/run'
 import { behind, type Early } from '../plus/behind'
 import { available, isSpot, FrameProvider, type Frame } from './media'
-import { canvas, css, drawMasks, drawShape, drawText, litKey } from './raster'
+import { canvas, drawMasks, drawShape, drawText, litKey } from './raster'
 
 const DRAW = `uniform float op,edge; void main(){ o=se(tex,uv,edge)*op; }`
-const MODES: BlendMode[] = ['normal', 'add', 'screen', 'multiply', 'overlay', 'softLight', 'hardLight', 'lighten', 'darken', 'colorDodge', 'colorBurn', 'difference', 'exclusion', 'subtract', 'hue', 'saturation', 'color', 'luminosity']
+const MODES: BlendMode[] = [
+  'normal',
+  'add',
+  'screen',
+  'multiply',
+  'overlay',
+  'softLight',
+  'hardLight',
+  'lighten',
+  'darken',
+  'colorDodge',
+  'colorBurn',
+  'difference',
+  'exclusion',
+  'subtract',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+]
 const BLEND = `uniform sampler2D top,mt; uniform float md,op,mm; 
 vec3 sl(vec3 c,float l){ float d=l-dot(c,vec3(.3,.59,.11)); c+=d; float L=dot(c,vec3(.3,.59,.11)),n=min(c.r,min(c.g,c.b)),x=max(c.r,max(c.g,c.b)); if(n<0.) c=L+(c-L)*L/(L-n+1e-5); if(x>1.) c=L+(c-L)*(1.-L)/(x-L+1e-5); return c; }
 float st(vec3 c){ return max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)); }
@@ -26,29 +45,69 @@ vec3 bl(vec3 b,vec3 t,int m){
 void main(){ vec4 b=textureLod(tex,uv,0.),t=textureLod(top,uv,0.); if(mm>.5){ vec4 m=textureLod(mt,uv,0.); float k=mm<2.5?m.a:luma(m.rgb); if(mm>1.5&&mm<2.5||mm>3.5) k=1.-k; t*=k; } t*=op;
  vec3 B=un(b).rgb,T=min(un(t).rgb,1.); vec3 c=bl(B,T,int(md+.5)); o=vec4((1.-t.a)*b.rgb+t.a*((1.-b.a)*T+b.a*c), t.a+b.a*(1.-t.a)); }`
 
-export interface FrameOpts { scale: number; samples: number; bg?: boolean; ignoreFx?: boolean; /** turn the frame into NV12 video data and fetch that in the background; see Renderer.take */ nv12?: boolean; /** leave the canvas alone, when nobody is looking at it */ dark?: boolean }
+export interface FrameOpts {
+  scale: number
+  samples: number
+  bg?: boolean
+  ignoreFx?: boolean
+  /** turn the frame into NV12 video data and fetch that in the background; see Renderer.take */ nv12?: boolean
+  /** leave the canvas alone, when nobody is looking at it */ dark?: boolean
+}
 /** Pixels on their way back from the graphics card. */
-export interface Grab { b: WebGLBuffer; sync: WebGLSync | null; n: number }
+export interface Grab {
+  b: WebGLBuffer
+  sync: WebGLSync | null
+  n: number
+}
 /** Lets everything else run for a moment. Unlike a timer it isn't slowed down when the window is behind others. */
-const chan = typeof MessageChannel === 'undefined' ? null : new MessageChannel(), due: (() => void)[] = []; if (chan) chan.port1.onmessage = () => due.shift()?.()
-export const breathe = () => new Promise<void>(r => { if (!chan) return void setTimeout(r); due.push(r); chan.port2.postMessage(0) })
-interface Src { tex: Tex; w: number; h: number; own: RT | null }
-interface Need { key: string; run: () => Promise<Frame | null> }
+const chan = typeof MessageChannel === 'undefined' ? null : new MessageChannel(),
+  due: (() => void)[] = []
+if (chan) chan.port1.onmessage = () => due.shift()?.()
+export const breathe = () =>
+  new Promise<void>(r => {
+    if (!chan) return void setTimeout(r)
+    due.push(r)
+    chan.port2.postMessage(0)
+  })
+interface Src {
+  tex: Tex
+  w: number
+  h: number
+  own: RT | null
+}
+interface Need {
+  key: string
+  run: () => Promise<Frame | null>
+}
 
-export const zoomOf = (w: number) => w * 1.3889
+const zoomOf = (w: number) => w * 1.3889
 /** Camera view-projection for a comp at time t (falls back to a 50 mm-style default camera). */
 export function cameraAt(c: Comp, t: number): { vp: M4; view: M4; zoom: number; ap: number; focus: number } {
   const cam = c.layers.find(l => l.type === 'camera' && l.visible && t >= l.in && t < l.out)
-  if (!cam) { const z = zoomOf(c.w), view = lookAt([c.w / 2, c.h / 2, -z], [c.w / 2, c.h / 2, 0], 0); return { vp: mul(perspective(z, c.w, c.h), view), view, zoom: z, ap: 0, focus: z } }
-  const lt = t - cam.start, z = num(cam.p.zoom, lt, zoomOf(c.w))
-  let pos = vec(cam.p.pos, lt), poi = vec(cam.p.poi, lt)
-  if (cam.parent) { const m = worldMatrix(c, cam.parent, t); pos = apply(m, pos[0], pos[1], pos[2]).slice(0, 3); poi = apply(m, poi[0], poi[1], poi[2]).slice(0, 3) }
+  if (!cam) {
+    const z = zoomOf(c.w),
+      view = lookAt([c.w / 2, c.h / 2, -z], [c.w / 2, c.h / 2, 0], 0)
+    return { vp: mul(perspective(z, c.w, c.h), view), view, zoom: z, ap: 0, focus: z }
+  }
+  const lt = t - cam.start,
+    z = num(cam.p.zoom, lt, zoomOf(c.w))
+  let pos = vec(cam.p.pos, lt),
+    poi = vec(cam.p.poi, lt)
+  if (cam.parent) {
+    const m = worldMatrix(c, cam.parent, t)
+    pos = apply(m, pos[0], pos[1], pos[2]).slice(0, 3)
+    poi = apply(m, poi[0], poi[1], poi[2]).slice(0, 3)
+  }
   const view = lookAt(pos, poi, num(cam.p.roll, lt))
   return { vp: mul(perspective(z, c.w, c.h), view), view, zoom: z, ap: num(cam.p.aperture, lt), focus: num(cam.p.focus, lt, z) }
 }
 export function localMatrix(l: Layer, t: number): M4 {
-  const lt = t - l.start, p = l.p, pos = vec(p.pos, lt), an = vec(p.anchor, lt), sc = vec(p.scale, lt, [100, 100, 100])
-  let m = translate(pos[0], pos[1], l.threeD ? pos[2] ?? 0 : 0)
+  const lt = t - l.start,
+    p = l.p,
+    pos = vec(p.pos, lt),
+    an = vec(p.anchor, lt),
+    sc = vec(p.scale, lt, [100, 100, 100])
+  let m = translate(pos[0], pos[1], l.threeD ? (pos[2] ?? 0) : 0)
   m = mul(m, rotZ(num(p.rot, lt)))
   if (l.threeD) m = mul(mul(m, rotY(num(p.rotY, lt))), rotX(num(p.rotX, lt)))
   m = mul(m, scaling(sc[0] / 100, sc[1] / 100, l.threeD ? (sc[2] ?? 100) / 100 : 1))
@@ -61,8 +120,14 @@ export function worldMatrix(c: Comp, id: string, t: number, depth = 0): M4 {
   return l.parent ? mul(worldMatrix(c, l.parent, t, depth + 1), m) : m
 }
 export function layerSize(p: Project, c: Comp, l: Layer): [number, number] {
-  if (l.asset) { const a = p.assets[l.asset]; if (a) return [a.w || c.w, a.h || c.h] }
-  if (l.comp) { const k = p.comps[l.comp]; if (k) return [k.w, k.h] }
+  if (l.asset) {
+    const a = p.assets[l.asset]
+    if (a) return [a.w || c.w, a.h || c.h]
+  }
+  if (l.comp) {
+    const k = p.comps[l.comp]
+    if (k) return [k.w, k.h]
+  }
   return l.size ?? [c.w, c.h]
 }
 /** Layer pixels -> clip space (y down). */
@@ -73,7 +138,7 @@ export function layerMVP(c: Comp, l: Layer, t: number): M4 {
 /** Layer pixel -> comp pixel. */
 export function project(c: Comp, m: M4, x: number, y: number): [number, number] | null {
   const q = apply(m, x, y)
-  return q[3] <= 0 ? null : [(q[0] / q[3] + 1) / 2 * c.w, (q[1] / q[3] + 1) / 2 * c.h]
+  return q[3] <= 0 ? null : [((q[0] / q[3] + 1) / 2) * c.w, ((q[1] / q[3] + 1) / 2) * c.h]
 }
 
 /** Video sizes are kept to multiples of four pixels. */
@@ -88,7 +153,14 @@ export class Renderer {
   private o!: FrameOpts
   private p!: Project
   missing = new Set<string>()
-  constructor(public canvas: OffscreenCanvas | HTMLCanvasElement, maxDim = 1920, budget?: number) { this.g = new GL(canvas); this.fp = new FrameProvider(this.g, maxDim, budget) }
+  constructor(
+    public canvas: OffscreenCanvas | HTMLCanvasElement,
+    maxDim = 1920,
+    budget?: number,
+  ) {
+    this.g = new GL(canvas)
+    this.fp = new FrameProvider(this.g, maxDim, budget)
+  }
 
   /** Render one frame of a comp to the canvas. Calls queue up; they never overlap. */
   render(p: Project, compId: string, t: number, o: FrameOpts): Promise<void> {
@@ -101,83 +173,160 @@ export class Renderer {
   grabs: Grab[] = []
   /** The oldest of them, once it has arrived. */
   async take(out: Uint8Array): Promise<void> {
-    const q = this.grabs.shift(), gl = this.g.gl; if (!q) return
-    if (q.sync) { for (const end = performance.now() + 20000; performance.now() < end && !gl.isContextLost(); ) { const s = gl.clientWaitSync(q.sync, 0, 0); if (s === gl.ALREADY_SIGNALED || s === gl.CONDITION_SATISFIED || s === gl.WAIT_FAILED) break; await breathe() } gl.deleteSync(q.sync) }
-    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out, 0, q.n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.spare.push(q.b)
+    const q = this.grabs.shift(),
+      gl = this.g.gl
+    if (!q) return
+    if (q.sync) {
+      for (const end = performance.now() + 20000; performance.now() < end && !gl.isContextLost();) {
+        const s = gl.clientWaitSync(q.sync, 0, 0)
+        if (s === gl.ALREADY_SIGNALED || s === gl.CONDITION_SATISFIED || s === gl.WAIT_FAILED) break
+        await breathe()
+      }
+      gl.deleteSync(q.sync)
+    }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, q.b)
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, out, 0, q.n)
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+    this.spare.push(q.b)
   }
   private async go(p: Project, compId: string, t: number, o: FrameOpts) {
     const c = p.comps[compId]
     if (!c) return
-    this.p = p; this.o = o; this.missing.clear()
-    const g = this.g, W = o.nv12 ? four(c.w * o.scale) : Math.round(c.w * o.scale), H = o.nv12 ? four(c.h * o.scale) : Math.round(c.h * o.scale)
-    if (g.canvas.width !== W || g.canvas.height !== H) { g.canvas.width = W; g.canvas.height = H }
+    this.p = p
+    this.o = o
+    this.missing.clear()
+    const g = this.g,
+      W = o.nv12 ? four(c.w * o.scale) : Math.round(c.w * o.scale),
+      H = o.nv12 ? four(c.h * o.scale) : Math.round(c.h * o.scale)
+    if (g.canvas.width !== W || g.canvas.height !== H) {
+      g.canvas.width = W
+      g.canvas.height = H
+    }
     const mark = this.fp.clock
     const needs = new Map<string, Need>()
     this.collect(c, t, '', needs, 0)
-    for (const n of needs.values()) { const f = await n.run().catch(e => { console.warn(e); return null }); if (f) this.frames.set(n.key, f) }
+    for (const n of needs.values()) {
+      const f = await n.run().catch(e => {
+        console.warn(e)
+        return null
+      })
+      if (f) this.frames.set(n.key, f)
+    }
     const r = this.comp(c, t, '', o.bg !== false)
     // textures are top-down, the canvas is bottom-up
     if (!o.dark) g.pass(`void main(){ o=textureLod(tex,vec2(uv.x,1.-uv.y),0.); }`, { tex: r }, null)
     if (o.nv12) {
-      const y = g.rt(W / 4, H * 1.5), gl = g.gl, n = W * H * 1.5; g.pass(NV12, { tex: r, sz: [W, H] }, y)
+      const y = g.rt(W / 4, H * 1.5),
+        gl = g.gl,
+        n = W * H * 1.5
+      g.pass(NV12, { tex: r, sz: [W, H] }, y)
       // reading straight away would make the graphics card and the processor wait for each other on every frame
-      const b = this.spare.pop() ?? gl.createBuffer()!; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ)
-      gl.readPixels(0, 0, W / 4, H * 1.5, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
-      this.grabs.push({ b, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), n }); gl.flush(); g.free(y)
+      const b = this.spare.pop() ?? gl.createBuffer()!
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b)
+      gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ)
+      gl.readPixels(0, 0, W / 4, H * 1.5, gl.RGBA, gl.UNSIGNED_BYTE, 0)
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null)
+      this.grabs.push({ b, sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), n })
+      gl.flush()
+      g.free(y)
     }
     g.free(r)
     for (const f of this.frames.values()) g.free(f.free)
     this.frames.clear()
-    this.fp.trim(mark + 1); g.gc()
-    if (this.rasters.size > 60) for (const [k, v] of this.rasters) if (v.used < g.tick - 200) { g.del(v.tex); this.rasters.delete(k) }
+    this.fp.trim(mark + 1)
+    g.gc()
+    if (this.rasters.size > 60)
+      for (const [k, v] of this.rasters)
+        if (v.used < g.tick - 200) {
+          g.del(v.tex)
+          this.rasters.delete(k)
+        }
   }
 
-  private fxOf(l: Layer) { return l.fx && !this.o.ignoreFx ? l.effects.filter(e => e.on) : [] }
-  private live(c: Comp, l: Layer, t: number) { return t >= l.in - 1e-6 && t < l.out - 1e-6 && l.type !== 'audio' && l.type !== 'null' && l.type !== 'camera' }
+  private fxOf(l: Layer) {
+    return l.fx && !this.o.ignoreFx ? l.effects.filter(e => e.on) : []
+  }
+  private live(c: Comp, l: Layer, t: number) {
+    return t >= l.in - 1e-6 && t < l.out - 1e-6 && l.type !== 'audio' && l.type !== 'null' && l.type !== 'camera'
+  }
   private shown(c: Comp, t: number) {
-    const solo = c.layers.some(l => l.solo), list = c.layers.filter(l => (solo ? l.solo : l.visible) && this.live(c, l, t))
-    return list.flatMap(l => { const n = l.fx && !this.o.ignoreFx && l.effects.some(e => e.tr === 'out') ? behind(c, l, t) : null; return n && !list.includes(n) ? [l, n] : [l] })
+    const solo = c.layers.some(l => l.solo),
+      list = c.layers.filter(l => (solo ? l.solo : l.visible) && this.live(c, l, t))
+    return list.flatMap(l => {
+      const n = l.fx && !this.o.ignoreFx && l.effects.some(e => e.tr === 'out') ? behind(c, l, t) : null
+      return n && !list.includes(n) ? [l, n] : [l]
+    })
   }
   /** Times to draw this layer at: itself, preceded by echoes. */
   private instances(l: Layer, t: number): { t: number; a: number }[] {
     const e = this.fxOf(l).find(x => x.type === 'echo')
     if (!e) return [{ t, a: 1 }]
-    const lt = t - l.start, n = Math.round(num(e.p.count, lt)), d = num(e.p.delay, lt), f = num(e.p.fade, lt), o = []
+    const lt = t - l.start,
+      n = Math.round(num(e.p.count, lt)),
+      d = num(e.p.delay, lt),
+      f = num(e.p.fade, lt),
+      o = []
     for (let i = n; i > 0; i--) if (t - i * d >= l.in) o.push({ t: t - i * d, a: Math.pow(f, i) })
     return [...o, { t, a: 1 }]
   }
   private srcT(l: Layer, t: number, dur: number) {
     t = Math.max(t, (l as Partial<Early>).hold ?? t)
     const e = this.fxOf(l).find(x => x.type === 'poster')
-    if (e) { const f = Math.max(1, num(e.p.fps, t - l.start)); t = Math.max(l.in, Math.floor((t - l.in) * f + 1e-4) / f + l.in) }
+    if (e) {
+      const f = Math.max(1, num(e.p.fps, t - l.start))
+      t = Math.max(l.in, Math.floor((t - l.in) * f + 1e-4) / f + l.in)
+    }
     return sourceTime(l, t, dur)
   }
   private collect(c: Comp, t: number, path: string, out: Map<string, Need>, depth: number) {
     if (depth > 8) return
-    const list = this.shown(c, t), extra = list.map(l => l.matte && c.layers.find(x => x.id === l.matte!.layer)).filter((l): l is Layer => !!l && this.live(c, l, t))
-    for (const l of new Set([...list, ...extra])) for (const i of this.instances(l, t)) {
-      const key = `${path}/${l.id}@${i.t.toFixed(5)}`
-      if (l.asset) {
-        const a = this.p.assets[l.asset]
-        if (!a || !available(a)) { if (a && !isSpot(a)) this.missing.add(a.id); continue }
-        out.set(key, { key, run: a.kind === 'image' ? () => this.fp.image(a) : () => this.fp.video(a, this.srcT(l, i.t, a.dur), l.interp, path + '/' + l.id) })
-      } else if (l.comp) { const k = this.p.comps[l.comp]; if (k) this.collect(k, Math.min(this.srcT(l, i.t, k.dur), k.dur - 1e-4), key, out, depth + 1) }
-    }
+    const list = this.shown(c, t),
+      extra = list.map(l => l.matte && c.layers.find(x => x.id === l.matte!.layer)).filter((l): l is Layer => !!l && this.live(c, l, t))
+    for (const l of new Set([...list, ...extra]))
+      for (const i of this.instances(l, t)) {
+        const key = `${path}/${l.id}@${i.t.toFixed(5)}`
+        if (l.asset) {
+          const a = this.p.assets[l.asset]
+          if (!a || !available(a)) {
+            if (a && !isSpot(a)) this.missing.add(a.id)
+            continue
+          }
+          out.set(key, {
+            key,
+            run:
+              a.kind === 'image' ? () => this.fp.image(a) : () => this.fp.video(a, this.srcT(l, i.t, a.dur), l.interp, path + '/' + l.id),
+          })
+        } else if (l.comp) {
+          const k = this.p.comps[l.comp]
+          if (k) this.collect(k, Math.min(this.srcT(l, i.t, k.dur), k.dur - 1e-4), key, out, depth + 1)
+        }
+      }
   }
 
   private comp(c: Comp, t: number, path: string, bg: boolean, depth = 0): RT {
-    const g = this.g, s = this.o.scale
+    const g = this.g,
+      s = this.o.scale
     let A = g.rt(c.w * s, c.h * s)
     g.clear(A, bg ? [...c.bg, 1] : [0, 0, 0, 0])
     if (depth > 8) return A
-    const list = this.shown(c, t).reverse(), cam = cameraAt(c, t)
+    const list = this.shown(c, t).reverse(),
+      cam = cameraAt(c, t)
     for (let i = 0; i < list.length;) {
       let j = i + 1
       if (list[i].threeD) while (j < list.length && list[j].threeD && list[j].type !== 'adjust') j++
       let run = list.slice(i, j)
       if (run.length > 1) {
-        const z = new Map(run.map(l => { const [w, h] = layerSize(this.p, c, l), m = mul(cam.view, worldMatrix(c, l.id, t)); return [l.id, apply(m, w / 2, h / 2)[2]] }))
-        run = run.map((l, k) => ({ l, k })).sort((a, b) => z.get(b.l.id)! - z.get(a.l.id)! || a.k - b.k).map(x => x.l)
+        const z = new Map(
+          run.map(l => {
+            const [w, h] = layerSize(this.p, c, l),
+              m = mul(cam.view, worldMatrix(c, l.id, t))
+            return [l.id, apply(m, w / 2, h / 2)[2]]
+          }),
+        )
+        run = run
+          .map((l, k) => ({ l, k }))
+          .sort((a, b) => z.get(b.l.id)! - z.get(a.l.id)! || a.k - b.k)
+          .map(x => x.l)
       }
       for (const l of run) A = this.layer(c, l, t, A, path, depth)
       i = j
@@ -186,30 +335,79 @@ export class Renderer {
   }
 
   private source(c: Comp, l: Layer, t: number, path: string, depth: number): Src | null {
-    const g = this.g, s = this.o.scale, [w, h] = layerSize(this.p, c, l), key = `${path}/${l.id}@${t.toFixed(5)}`
+    const g = this.g,
+      s = this.o.scale,
+      [w, h] = layerSize(this.p, c, l),
+      key = `${path}/${l.id}@${t.toFixed(5)}`
     if (l.asset) {
       const f = this.frames.get(key)
       if (f) return { tex: f.tex, w, h, own: null }
-      const spot = this.p.assets[l.asset]; if (spot && isSpot(spot)) { const r = g.rt(32, 32), n = Object.keys(this.p.assets).indexOf(l.asset) % 5; g.pass(`uniform vec3 a,b; void main(){ o=vec4(mix(a,b,uv.x*.4+uv.y*.6),1.); }`, { a: [[.2, .24, .36], [.33, .2, .33], [.16, .3, .32], [.36, .25, .18], [.24, .2, .4]][n], b: [[.09, .1, .16], [.13, .08, .14], [.06, .12, .13], [.15, .1, .07], [.1, .08, .17]][n] }, r); return { tex: r, w, h, own: r } }   // waiting for someone's clip
-      const r = g.rt(16, 16)                                   // offline media placeholder
+      const spot = this.p.assets[l.asset]
+      if (spot && isSpot(spot)) {
+        const r = g.rt(32, 32),
+          n = Object.keys(this.p.assets).indexOf(l.asset) % 5
+        g.pass(
+          `uniform vec3 a,b; void main(){ o=vec4(mix(a,b,uv.x*.4+uv.y*.6),1.); }`,
+          {
+            a: [
+              [0.2, 0.24, 0.36],
+              [0.33, 0.2, 0.33],
+              [0.16, 0.3, 0.32],
+              [0.36, 0.25, 0.18],
+              [0.24, 0.2, 0.4],
+            ][n],
+            b: [
+              [0.09, 0.1, 0.16],
+              [0.13, 0.08, 0.14],
+              [0.06, 0.12, 0.13],
+              [0.15, 0.1, 0.07],
+              [0.1, 0.08, 0.17],
+            ][n],
+          },
+          r,
+        )
+        return { tex: r, w, h, own: r }
+      } // waiting for someone's clip
+      const r = g.rt(16, 16) // offline media placeholder
       g.pass(`void main(){ float k=step(.5,fract((uv.x+uv.y)*4.)); o=vec4(mix(vec3(.16,.05,.08),vec3(.42,.1,.16),k),1.); }`, {}, r)
       return { tex: r, w, h, own: r }
     }
     if (l.comp) {
-      const k = this.p.comps[l.comp]; if (!k) return null
+      const k = this.p.comps[l.comp]
+      if (!k) return null
       const st = Math.min(this.srcT(l, t, k.dur), k.dur - 1e-4)
       if (st < 0) return null
       const r = this.comp(k, st, key, false, depth + 1)
       return { tex: r, w, h, own: r }
     }
-    if (l.type === 'solid') { const r = g.rt(4, 4), q = vec(l.p.fill, t - l.start, [1, 1, 1]); g.clear(r, [q[0], q[1], q[2], 1]); return { tex: r, w, h, own: r } }
+    if (l.type === 'solid') {
+      const r = g.rt(4, 4),
+        q = vec(l.p.fill, t - l.start, [1, 1, 1])
+      g.clear(r, [q[0], q[1], q[2], 1])
+      return { tex: r, w, h, own: r }
+    }
     if (RASTER_TYPES.has(l.type)) {
-      const lt = t - l.start, sc = vec(l.p.scale, lt, [100, 100]), k = Math.min(3, s * Math.max(1, Math.min(3, Math.ceil(Math.max(Math.abs(sc[0]), Math.abs(sc[1])) / 100))), 4096 / Math.max(c.w, c.h))
-      const moving = l.type === 'text' && l.text && ((l.text.animIn !== 'None' && t - l.in < l.text.animInDur) || (l.text.animOut !== 'None' && l.out - t < l.text.animOutDur))
-      const vals = Object.keys(l.p).filter(n => !XFORM.has(n)).map(n => JSON.stringify(evalProp(l.p[n], lt))).join()
+      const lt = t - l.start,
+        sc = vec(l.p.scale, lt, [100, 100]),
+        k = Math.min(
+          3,
+          s * Math.max(1, Math.min(3, Math.ceil(Math.max(Math.abs(sc[0]), Math.abs(sc[1])) / 100))),
+          4096 / Math.max(c.w, c.h),
+        )
+      const moving =
+        l.type === 'text' &&
+        l.text &&
+        ((l.text.animIn !== 'None' && t - l.in < l.text.animInDur) || (l.text.animOut !== 'None' && l.out - t < l.text.animOutDur))
+      const vals = Object.keys(l.p)
+        .filter(n => !XFORM.has(n))
+        .map(n => JSON.stringify(evalProp(l.p[n], lt)))
+        .join()
       const sig = `${k}|${c.w}x${c.h}|${moving ? t : l.text ? litKey(l, lt) : ''}|${vals}|${JSON.stringify(l.text ?? l.shape)}|${fontRev}|${plusRev()}`
       const old = this.rasters.get(path + l.id)
-      if (old && old.sig === sig) { old.used = g.tick; return { tex: old.tex, w, h, own: null } }
+      if (old && old.sig === sig) {
+        old.used = g.tick
+        return { tex: old.tex, w, h, own: null }
+      }
       const { c: cv, x } = canvas(c.w * k, c.h * k)
       l.type === 'text' ? drawText(x, l, c, t, k) : drawShape(x, l, c, t, k)
       const tex = g.upload(cv, cv.width, cv.height, old?.tex)
@@ -220,33 +418,54 @@ export class Renderer {
   }
 
   /** Masks and effects, in the layer's own pixels. */
-  private effects(c: Comp, l: Layer, src: Src, t: number, disp: number, dof = 0, exact = false): { tex: Tex; own: RT | null; ext: [number, number]; edge: number } {
-    const g = this.g, list = this.fxOf(l).filter(e => RUN[e.type] || canDraw(e.type)), masks = l.masks.length > 0
+  private effects(
+    c: Comp,
+    l: Layer,
+    src: Src,
+    t: number,
+    disp: number,
+    dof = 0,
+    exact = false,
+  ): { tex: Tex; own: RT | null; ext: [number, number]; edge: number } {
+    const g = this.g,
+      list = this.fxOf(l).filter(e => RUN[e.type] || canDraw(e.type)),
+      masks = l.masks.length > 0
     if (!list.length && !masks && dof < 0.5) return { tex: src.tex, own: null, ext: [1, 1], edge: 0 }
     const lt = t - l.start
     // text and shapes may be rasterised above 1:1, so let their effects run at that detail too
     const top = Math.max(1, src.tex.w / src.w)
-    let q = exact ? disp : [0.125, 0.25, 0.375, 0.5, 0.75, 1, 1.5, 2, 3].find(x => x >= disp * 0.98) ?? 3
+    let q = exact ? disp : ([0.125, 0.25, 0.375, 0.5, 0.75, 1, 1.5, 2, 3].find(x => x >= disp * 0.98) ?? 3)
     if (!exact) q = Math.min(q, top, 4096 / Math.max(src.w, src.h))
     const ctx: FxCtx = { g, w: src.w, h: src.h, s: q, t: lt, tin: t - l.in, ct: t, ext: [1, 1], edge: 0 }
     let cur = g.rt(src.w * q, src.h * q)
     const mc = masks ? drawMasks(l, src.w, src.h, t, Math.min(q, 1)) : null
-    if (mc) { const mt = g.upload(mc, mc.width, mc.height); g.pass(`uniform sampler2D m; void main(){ o=textureLod(tex,uv,0.)*textureLod(m,uv,0.).a; }`, { tex: src.tex, m: mt }, cur); g.del(mt) }
-    else g.pass(COPY, { tex: src.tex }, cur)
-    const step = (n: Tex) => { if (n !== cur) { g.free(cur); cur = n as RT } }
+    if (mc) {
+      const mt = g.upload(mc, mc.width, mc.height)
+      g.pass(`uniform sampler2D m; void main(){ o=textureLod(tex,uv,0.)*textureLod(m,uv,0.).a; }`, { tex: src.tex, m: mt }, cur)
+      g.del(mt)
+    } else g.pass(COPY, { tex: src.tex }, cur)
+    const step = (n: Tex) => {
+      if (n !== cur) {
+        g.free(cur)
+        cur = n as RT
+      }
+    }
     for (const e of list) step(RUN[e.type] ? RUN[e.type](ctx, cur, params(e, lt)) : drawPlus(e.type, ctx, cur, params(e, lt)))
     if (dof >= 0.5) step(blur(ctx, cur, dof * q, dof * q, 0))
     return { tex: cur, own: cur, ext: ctx.ext, edge: ctx.edge }
   }
 
   private layer(c: Comp, l: Layer, t: number, A: RT, path: string, depth: number): RT {
-    const g = this.g, s = this.o.scale
+    const g = this.g,
+      s = this.o.scale
     if (l.type === 'adjust') return this.adjust(c, l, t, A)
     const inst = this.instances(l, t)
-    let mt: RT | null = null, mode = 0
+    let mt: RT | null = null,
+      mode = 0
     if (l.matte) {
       const m = c.layers.find(x => x.id === l.matte!.layer)
-      mt = g.rt(A.w, A.h, false, true); mode = { alpha: 1, alphaInv: 2, luma: 3, lumaInv: 4 }[l.matte.mode]
+      mt = g.rt(A.w, A.h, false, true)
+      mode = { alpha: 1, alphaInv: 2, luma: 3, lumaInv: 4 }[l.matte.mode]
       if (m && this.live(c, m, t)) mt = this.layer(c, { ...m, matte: undefined, blend: 'normal' }, t, mt, path, depth)
     }
     const sh = c.shutter / 360 / c.fps
@@ -260,7 +479,7 @@ export class Renderer {
       if (op > 0) {
         const far = l.motionBlur && this.o.samples > 1 ? this.moves(c, l, it.t, sh, src) : 0
         // a short move looks the same with fewer in-between pictures
-        const N = !far ? 1 : Math.min(this.o.samples, Math.max(4, Math.ceil(far * .8) + 2))
+        const N = !far ? 1 : Math.min(this.o.samples, Math.max(4, Math.ceil(far * 0.8) + 2))
         const fxMove = N > 1 && this.fxOf(l).some(e => FX[e.type]?.moves || Object.values(e.p).some(animated))
         const dst = T ?? A
         let F: ReturnType<Renderer['effects']> | null = null
@@ -268,66 +487,128 @@ export class Renderer {
         for (let i = 0; i < N; i++) {
           const tt = N > 1 ? it.t + ((i + 0.5) / N - 0.5) * sh : it.t
           const m = layerMVP(c, l, tt)
-          if (!F || fxMove) { if (F) g.free(F.own); F = this.effects(c, l, src, tt, this.disp(c, m, src) , this.dof(c, l, it.t, src)) }
-          const [ex, ey] = F.ext, rect = [0.5 - ex / 2, 0.5 - ey / 2, 0.5 + ex / 2, 0.5 + ey / 2]
-          g.quad(DRAW, { tex: F.tex, mvp: mul(m, scaling(src.w, src.h)), rect, edge: F.edge, op: acc ? 1 / N : op }, acc ?? dst, acc ? 'add' : 'over')
+          if (!F || fxMove) {
+            if (F) g.free(F.own)
+            F = this.effects(c, l, src, tt, this.disp(c, m, src), this.dof(c, l, it.t, src))
+          }
+          const [ex, ey] = F.ext,
+            rect = [0.5 - ex / 2, 0.5 - ey / 2, 0.5 + ex / 2, 0.5 + ey / 2]
+          g.quad(
+            DRAW,
+            { tex: F.tex, mvp: mul(m, scaling(src.w, src.h)), rect, edge: F.edge, op: acc ? 1 / N : op },
+            acc ?? dst,
+            acc ? 'add' : 'over',
+          )
         }
         if (F) g.free(F.own)
-        if (acc) { g.quad(DRAW, { tex: acc, mvp: FULL, rect: [0, 0, 1, 1], edge: 1, op }, dst, 'over'); g.free(acc) }
+        if (acc) {
+          g.quad(DRAW, { tex: acc, mvp: FULL, rect: [0, 0, 1, 1], edge: 1, op }, dst, 'over')
+          g.free(acc)
+        }
       }
       g.free(src.own)
     }
     if (T) {
       const n = g.rt(A.w, A.h)
       g.pass(BLEND, { tex: A, top: T, mt: mt ?? T, mm: mode, md: MODES.indexOf(l.blend), op: 1 }, n)
-      g.free(A, T, mt); A = n
+      g.free(A, T, mt)
+      A = n
     }
     void s
     return A
   }
   private adjust(c: Comp, l: Layer, t: number, A: RT): RT {
-    const g = this.g, lt = t - l.start, op = num(l.p.opacity, lt, 100) / 100, list = this.fxOf(l)
+    const g = this.g,
+      lt = t - l.start,
+      op = num(l.p.opacity, lt, 100) / 100,
+      list = this.fxOf(l)
     if (op <= 0 || !list.length) return A
-    const N = l.motionBlur && this.o.samples > 1 && list.some(e => FX[e.type]?.moves || Object.values(e.p).some(animated)) ? this.o.samples : 1, sh = c.shutter / 360 / c.fps
-    const bare = { ...l, masks: [] }, acc = N > 1 ? g.rt(A.w, A.h, true, true) : null
+    const N =
+        l.motionBlur && this.o.samples > 1 && list.some(e => FX[e.type]?.moves || Object.values(e.p).some(animated)) ? this.o.samples : 1,
+      sh = c.shutter / 360 / c.fps
+    const bare = { ...l, masks: [] },
+      acc = N > 1 ? g.rt(A.w, A.h, true, true) : null
     let res: Tex = A
     for (let i = 0; i < N; i++) {
       const tt = N > 1 ? t + ((i + 0.5) / N - 0.5) * sh : t
       const F = this.effects(c, bare, { tex: A, w: c.w, h: c.h, own: null }, tt, this.o.scale, 0, true)
-      if (acc) { g.quad(DRAW, { tex: F.tex, mvp: FULL, rect: [0, 0, 1, 1], edge: 1, op: 1 / N }, acc, 'add'); g.free(F.own) } else res = F.tex
+      if (acc) {
+        g.quad(DRAW, { tex: F.tex, mvp: FULL, rect: [0, 0, 1, 1], edge: 1, op: 1 / N }, acc, 'add')
+        g.free(F.own)
+      } else res = F.tex
     }
     if (acc) res = acc
-    const mc = l.masks.length ? drawMasks(l, c.w, c.h, t, this.o.scale) : null, mk = mc ? g.upload(mc, mc.width, mc.height) : null
+    const mc = l.masks.length ? drawMasks(l, c.w, c.h, t, this.o.scale) : null,
+      mk = mc ? g.upload(mc, mc.width, mc.height) : null
     const n = g.rt(A.w, A.h)
     if (l.blend !== 'normal') {
-      const q = g.rt(A.w, A.h); g.pass(`uniform sampler2D m; uniform float h; void main(){ o=textureLod(tex,uv,0.)*(h>.5?textureLod(m,uv,0.).a:1.); }`, { tex: res, m: mk ?? A, h: !!mk }, q)
-      g.pass(BLEND, { tex: A, top: q, mt: q, mm: 0, md: MODES.indexOf(l.blend), op }, n); g.free(q)
-    } else g.pass(`uniform sampler2D b,m; uniform float op,h; void main(){ float k=op*(h>.5?textureLod(m,uv,0.).a:1.); o=mix(textureLod(tex,uv,0.),textureLod(b,uv,0.),k); }`, { tex: A, b: res, m: mk ?? A, h: !!mk, op }, n)
-    g.del(mk); if (res !== A) g.free(res); g.free(A)
+      const q = g.rt(A.w, A.h)
+      g.pass(
+        `uniform sampler2D m; uniform float h; void main(){ o=textureLod(tex,uv,0.)*(h>.5?textureLod(m,uv,0.).a:1.); }`,
+        { tex: res, m: mk ?? A, h: !!mk },
+        q,
+      )
+      g.pass(BLEND, { tex: A, top: q, mt: q, mm: 0, md: MODES.indexOf(l.blend), op }, n)
+      g.free(q)
+    } else
+      g.pass(
+        `uniform sampler2D b,m; uniform float op,h; void main(){ float k=op*(h>.5?textureLod(m,uv,0.).a:1.); o=mix(textureLod(tex,uv,0.),textureLod(b,uv,0.),k); }`,
+        { tex: A, b: res, m: mk ?? A, h: !!mk, op },
+        n,
+      )
+    g.del(mk)
+    if (res !== A) g.free(res)
+    g.free(A)
     return n
   }
   /** How far a layer moves while the shutter is open, in pixels of the picture. 0 when it's too little to see. */
   private moves(c: Comp, l: Layer, t: number, sh: number, src: Src): number {
     if (this.fxOf(l).some(e => FX[e.type]?.moves || Object.values(e.p).some(animated))) return Infinity
-    let far = 0, old: ([number, number] | null)[] = []
+    let far = 0,
+      old: ([number, number] | null)[] = []
     // looked at in a few steps, so a shake that comes back to where it started still counts
-    for (let i = 0; i <= 4; i++) { const m = layerMVP(c, l, t + sh * (i / 4 - .5)), now = [[0, 0], [src.w, 0], [0, src.h], [src.w, src.h]].map(([x, y]) => project(c, m, x, y)); if (i) far += Math.max(...now.map((p, k) => { const q = old[k]; return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0 })) * this.o.scale; old = now }
-    return far > .4 ? far : 0
+    for (let i = 0; i <= 4; i++) {
+      const m = layerMVP(c, l, t + sh * (i / 4 - 0.5)),
+        now = [
+          [0, 0],
+          [src.w, 0],
+          [0, src.h],
+          [src.w, src.h],
+        ].map(([x, y]) => project(c, m, x, y))
+      if (i)
+        far +=
+          Math.max(
+            ...now.map((p, k) => {
+              const q = old[k]
+              return p && q ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0
+            }),
+          ) * this.o.scale
+      old = now
+    }
+    return far > 0.4 ? far : 0
   }
   /** On-screen pixels per layer pixel, to pick an effect buffer size. */
   private disp(c: Comp, m: M4, src: Src) {
-    const o = project(c, m, src.w / 2, src.h / 2), x = project(c, m, src.w / 2 + 10, src.h / 2), y = project(c, m, src.w / 2, src.h / 2 + 10)
+    const o = project(c, m, src.w / 2, src.h / 2),
+      x = project(c, m, src.w / 2 + 10, src.h / 2),
+      y = project(c, m, src.w / 2, src.h / 2 + 10)
     if (!o || !x || !y) return this.o.scale
-    return Math.max(Math.hypot(x[0] - o[0], x[1] - o[1]), Math.hypot(y[0] - o[0], y[1] - o[1])) / 10 * this.o.scale
+    return (Math.max(Math.hypot(x[0] - o[0], x[1] - o[1]), Math.hypot(y[0] - o[0], y[1] - o[1])) / 10) * this.o.scale
   }
   private dof(c: Comp, l: Layer, t: number, src: Src) {
     if (!l.threeD) return 0
-    const cam = cameraAt(c, t); if (cam.ap <= 0) return 0
+    const cam = cameraAt(c, t)
+    if (cam.ap <= 0) return 0
     const z = apply(mul(cam.view, worldMatrix(c, l.id, t)), src.w / 2, src.h / 2)[2]
-    return z > 1 ? Math.min(200, cam.ap * Math.abs(z - cam.focus) / z) : 0
+    return z > 1 ? Math.min(200, (cam.ap * Math.abs(z - cam.focus)) / z) : 0
   }
-  forget(asset: string) { this.fp.flush(asset) }
-  dispose() { this.fp.dispose(); this.g.dispose() }
+  forget(asset: string) {
+    this.fp.flush(asset)
+  }
+  dispose() {
+    this.fp.dispose()
+    this.g.dispose()
+  }
 }
 /** BT.709 limited range, which every player and social app reads the same way. Four bytes per output pixel. */
 const NV12 = `uniform vec2 sz; const vec3 K=vec3(.2126,.7152,.0722);
@@ -336,12 +617,12 @@ vec2 C(vec2 p){ vec3 c=textureLod(tex,(p+1.)/sz,0.).rgb; float y=dot(c,K); retur
 void main(){ vec2 q=floor(gl_FragCoord.xy); float x=q.x*4.; if(q.y<sz.y) o=vec4(Y(vec2(x,q.y)),Y(vec2(x+1.,q.y)),Y(vec2(x+2.,q.y)),Y(vec2(x+3.,q.y))); else { float y=(q.y-sz.y)*2.; o=vec4(C(vec2(x,y)),C(vec2(x+2.,y))); } }`
 const FULL = ortho(1, 1)
 const XFORM = new Set(['pos', 'anchor', 'scale', 'rot', 'rotX', 'rotY', 'opacity'])
-export let fontRev = 0
-export const bumpFonts = () => { fontRev++ }
+let fontRev = 0
+export const bumpFonts = () => {
+  fontRev++
+}
 function params(e: Effect, lt: number): P {
   const o: P = {}
   for (const d of FX[e.type].params) o[d.id] = e.p[d.id] ? evalProp(e.p[d.id], lt) : d.def
   return o
 }
-export { css, invert }
-export type { Asset }

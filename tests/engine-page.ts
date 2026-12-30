@@ -8,4 +8,20 @@ import { GL } from '../src/engine/gl'
 import { interpolate } from '../src/engine/flow'
 import { PRESETS, TRANSITIONS, buildFx } from '../src/core/presets'
 import { mkLayer, mkComp, mkEffect } from '../src/core/factory'
-Object.assign(window, { PRESETS, TRANSITIONS, buildFx, mkLayer, mkComp, mkEffect, media, audio, Renderer, exportMp4, EFFECTS, anim, GL, interpolate, ready: true })
+Object.assign(window, {
+  PRESETS,
+  TRANSITIONS,
+  buildFx,
+  mkLayer,
+  mkComp,
+  mkEffect,
+  media,
+  audio,
+  Renderer,
+  exportMp4,
+  EFFECTS,
+  anim,
+  GL,
+  interpolate,
+  ready: true,
+})

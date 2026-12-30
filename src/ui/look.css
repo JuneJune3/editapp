@@ -1,24 +1,376 @@
 /* EditApp's own look: warm charcoal, ember orange, and the eased keyframe as the shape everything takes: two round corners, two sharp ones. */
-:root{--disp:"Bricolage Grotesque Variable","Figtree Variable",system-ui,sans-serif;--k1:7px 2px 7px 2px;--k2:12px 3px 12px 3px;--k3:20px 4px 20px 4px}
-h1,.modal h2,.hero h1,.new h2,.m-home h1,.m-choose h1,.c-sheet h2,.m-ask h2,.m-sheet h2,.recent h2{font-family:var(--disp)}
-.hero h1{font-size:56px;font-weight:760;letter-spacing:-.035em}.hero{position:relative}
-.b2.pri,.big,.home .clipcta,.home .photocta,.hl button,.c-b.pri,.m-btns .pri{border-radius:var(--k2)}.big{border-radius:16px 4px 16px 4px}.b2,.c-b{border-radius:var(--k1)}
-.modal,.c-sheet{border-radius:22px 5px 22px 5px}.menu,.toast,.busy,.rec{border-radius:var(--k2)}
-.home .clipcta{border-radius:18px 4px 18px 4px;height:50px}.home .photocta{border-radius:18px 4px 18px 4px;height:50px;background:var(--p2)}.home .photocta svg{color:var(--ac2)}
-.pj .o>i{border-radius:14px 3px 14px 3px}.m-new{border-radius:30px 6px 30px 6px}.m-quickies i{border-radius:20px 4px 20px 4px!important}.m-proj .t{border-radius:16px 3px 16px 3px!important}
-.ratios button,.vg button,.fmts button,.drop{border-radius:var(--k2)}
-.bar{border-radius:var(--k1)}
+:root {
+  --disp: 'Bricolage Grotesque Variable', 'Figtree Variable', system-ui, sans-serif;
+  --k1: 7px 2px 7px 2px;
+  --k2: 12px 3px 12px 3px;
+  --k3: 20px 4px 20px 4px;
+}
+h1,
+.modal h2,
+.hero h1,
+.new h2,
+.m-home h1,
+.m-choose h1,
+.c-sheet h2,
+.m-ask h2,
+.m-sheet h2,
+.recent h2 {
+  font-family: var(--disp);
+}
+.hero h1 {
+  font-size: 56px;
+  font-weight: 760;
+  letter-spacing: -0.035em;
+}
+.hero {
+  position: relative;
+}
+.b2.pri,
+.big,
+.home .clipcta,
+.home .photocta,
+.hl button,
+.c-b.pri,
+.m-btns .pri {
+  border-radius: var(--k2);
+}
+.big {
+  border-radius: 16px 4px 16px 4px;
+}
+.b2,
+.c-b {
+  border-radius: var(--k1);
+}
+.modal,
+.c-sheet {
+  border-radius: 22px 5px 22px 5px;
+}
+.menu,
+.toast,
+.busy,
+.rec {
+  border-radius: var(--k2);
+}
+.home .clipcta {
+  border-radius: 18px 4px 18px 4px;
+  height: 50px;
+}
+.home .photocta {
+  border-radius: 18px 4px 18px 4px;
+  height: 50px;
+  background: var(--p2);
+}
+.home .photocta svg {
+  color: var(--ac2);
+}
+.pj .o > i {
+  border-radius: 14px 3px 14px 3px;
+}
+.m-new {
+  border-radius: 30px 6px 30px 6px;
+}
+.m-quickies i {
+  border-radius: 20px 4px 20px 4px !important;
+}
+.m-proj .t {
+  border-radius: 16px 3px 16px 3px !important;
+}
+.ratios button,
+.vg button,
+.fmts button,
+.drop {
+  border-radius: var(--k2);
+}
+.bar {
+  border-radius: var(--k1);
+}
 /* tabs point at what they open with a keyframe */
-.tabs button{position:relative}.tabs button[aria-selected=true]{border-color:transparent}.tabs button[aria-selected=true]:after{content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;margin-left:-4px;background:var(--ac);transform:rotate(45deg);border-radius:3px 1px 3px 1px;z-index:1}
+.tabs button {
+  position: relative;
+}
+.tabs button[aria-selected='true'] {
+  border-color: transparent;
+}
+.tabs button[aria-selected='true']:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--ac);
+  transform: rotate(45deg);
+  border-radius: 3px 1px 3px 1px;
+  z-index: 1;
+}
 /* slider handles are keyframes */
-input[type=range]::-webkit-slider-thumb{border-radius:4px 1px 4px 1px!important;transform:rotate(45deg) scale(.86);box-shadow:0 1px 4px #0008}input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{background:var(--ac2)}
-.tools .on{border-radius:9px 2px 9px 2px}.ph b{clip-path:none;border-radius:4px 1px 4px 1px;transform:rotate(45deg);width:10px;height:10px;left:-5.75px;top:9px}
+input[type='range']::-webkit-slider-thumb {
+  border-radius: 4px 1px 4px 1px !important;
+  transform: rotate(45deg) scale(0.86);
+  box-shadow: 0 1px 4px #0008;
+}
+input[type='range']:hover::-webkit-slider-thumb,
+input[type='range']:active::-webkit-slider-thumb {
+  background: var(--ac2);
+}
+.tools .on {
+  border-radius: 9px 2px 9px 2px;
+}
+.ph b {
+  clip-path: none;
+  border-radius: 4px 1px 4px 1px;
+  transform: rotate(45deg);
+  width: 10px;
+  height: 10px;
+  left: -5.75px;
+  top: 9px;
+}
 /* the ease curve behind the front page */
-.hero-curve{position:absolute;right:0;top:0;height:300px;width:min(62%,760px);pointer-events:none;opacity:.75;z-index:-1}.home .photocta em{font-style:normal;font-size:11px;font-weight:800;background:var(--ac3);color:var(--ac2);border-radius:6px;padding:2px 6px}.hero-curve path{fill:none;stroke:url(#hc);stroke-width:2.5}.hero-curve rect{fill:var(--ac)}.home{isolation:isolate}
+.hero-curve {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 300px;
+  width: min(62%, 760px);
+  pointer-events: none;
+  opacity: 0.75;
+  z-index: -1;
+}
+.home .photocta em {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--ac3);
+  color: var(--ac2);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.hero-curve path {
+  fill: none;
+  stroke: url(#hc);
+  stroke-width: 2.5;
+}
+.hero-curve rect {
+  fill: var(--ac);
+}
+.home {
+  isolation: isolate;
+}
 /* make it yours */
-.cz-tabs{display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--ln2)}.cz-tabs button{position:relative;display:flex;align-items:center;gap:6px;padding:9px 13px;color:var(--mut);font-weight:620}.cz-tabs [aria-selected=true]{color:var(--tx)}.cz-tabs [aria-selected=true]:after{content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;margin-left:-4px;background:var(--ac);transform:rotate(45deg);border-radius:3px 1px 3px 1px}
-.cz{display:grid;gap:11px;justify-items:start}.cz>*{width:100%}.cz>.c-b,.cz>.c-link{width:auto}.cz>.c-link{display:inline-flex;gap:6px;align-items:center;color:var(--ac2)}.cz h3{font-size:13.5px;margin-top:6px}.cz-seg{display:flex;gap:3px;padding:3px;background:var(--bg);border-radius:var(--k2)}.cz-seg button{flex:1;min-height:32px;padding:0 8px;border-radius:9px 2px 9px 2px;color:var(--mut);font-weight:600}.cz-seg [aria-selected=true]{background:var(--p3);color:var(--ac2)}
-.cz-l{list-style:none;padding:0;display:grid;gap:4px}.cz-l li{display:flex;align-items:center;gap:4px;padding:4px 6px 4px 10px;min-height:42px;background:var(--p2);border-radius:var(--k2)}.cz-l li.off b,.cz-l li.off i{opacity:.4}.cz-l i{width:28px;color:var(--ac2);display:grid;place-items:center start}.cz-l b{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cz-l em{font-style:normal;color:var(--mut);font-size:12px}.cz-l button{min-width:34px;height:34px;display:grid;place-items:center;color:var(--mut)}.cz-l button:hover:not(:disabled){color:var(--tx)}.cz-l .kb{min-width:96px;padding:0 10px;margin-left:8px;background:var(--bg);border-radius:var(--k1);font-weight:600;color:var(--tx)}.cz-l .kb.own{color:var(--ac2)}.cz-l .kb.on{background:var(--ac);color:#22110b}.cz .find{margin:0;min-height:36px}.cz-k{max-height:46vh;overflow:auto}.cz-chk{display:flex;align-items:center;gap:9px}.cz-add>div{max-height:230px;overflow:auto;margin-top:6px}.cz-add button{display:flex;width:100%;padding:8px 10px;border-radius:var(--k1);text-align:left}.cz-add button:hover{background:var(--p3)}.cz-add span{flex:1}.cz-add em{font-style:normal;color:var(--mut)}
-.tools .xb{font:700 10px/1 var(--disp);letter-spacing:.01em}.tools hr{width:20px;border:0;border-top:1px solid var(--ln2);margin:3px 0}
-:root[data-btn=s] .m-tools button span{font-size:10px}:root[data-btn=s] .m-tools>div button{min-width:52px;transform:scale(.92)}:root[data-btn=l] .m-tools>div button{min-width:84px}:root[data-btn=l] .m-tools>div button svg{width:28px;height:28px}:root[data-btn=l] .m-tools button span{font-size:13px}:root[data-words=no] .m-tools>div button span{display:none}
-.m-own{display:grid;justify-items:center;align-content:center;gap:7px;min-height:84px;padding:8px;border-radius:var(--k2);background:var(--p2);color:var(--ac2)}.m-own span{color:var(--tx);font-size:12px;text-align:center}
+.cz-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 14px;
+  border-bottom: 1px solid var(--ln2);
+}
+.cz-tabs button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px;
+  color: var(--mut);
+  font-weight: 620;
+}
+.cz-tabs [aria-selected='true'] {
+  color: var(--tx);
+}
+.cz-tabs [aria-selected='true']:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--ac);
+  transform: rotate(45deg);
+  border-radius: 3px 1px 3px 1px;
+}
+.cz {
+  display: grid;
+  gap: 11px;
+  justify-items: start;
+}
+.cz > * {
+  width: 100%;
+}
+.cz > .c-b,
+.cz > .c-link {
+  width: auto;
+}
+.cz > .c-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--ac2);
+}
+.cz h3 {
+  font-size: 13.5px;
+  margin-top: 6px;
+}
+.cz-seg {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--bg);
+  border-radius: var(--k2);
+}
+.cz-seg button {
+  flex: 1;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 9px 2px 9px 2px;
+  color: var(--mut);
+  font-weight: 600;
+}
+.cz-seg [aria-selected='true'] {
+  background: var(--p3);
+  color: var(--ac2);
+}
+.cz-l {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.cz-l li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  min-height: 42px;
+  background: var(--p2);
+  border-radius: var(--k2);
+}
+.cz-l li.off b,
+.cz-l li.off i {
+  opacity: 0.4;
+}
+.cz-l i {
+  width: 28px;
+  color: var(--ac2);
+  display: grid;
+  place-items: center start;
+}
+.cz-l b {
+  flex: 1;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cz-l em {
+  font-style: normal;
+  color: var(--mut);
+  font-size: 12px;
+}
+.cz-l button {
+  min-width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--mut);
+}
+.cz-l button:hover:not(:disabled) {
+  color: var(--tx);
+}
+.cz-l .kb {
+  min-width: 96px;
+  padding: 0 10px;
+  margin-left: 8px;
+  background: var(--bg);
+  border-radius: var(--k1);
+  font-weight: 600;
+  color: var(--tx);
+}
+.cz-l .kb.own {
+  color: var(--ac2);
+}
+.cz-l .kb.on {
+  background: var(--ac);
+  color: #22110b;
+}
+.cz .find {
+  margin: 0;
+  min-height: 36px;
+}
+.cz-k {
+  max-height: 46vh;
+  overflow: auto;
+}
+.cz-chk {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cz-add > div {
+  max-height: 230px;
+  overflow: auto;
+  margin-top: 6px;
+}
+.cz-add button {
+  display: flex;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--k1);
+  text-align: left;
+}
+.cz-add button:hover {
+  background: var(--p3);
+}
+.cz-add span {
+  flex: 1;
+}
+.cz-add em {
+  font-style: normal;
+  color: var(--mut);
+}
+.tools .xb {
+  font: 700 10px/1 var(--disp);
+  letter-spacing: 0.01em;
+}
+.tools hr {
+  width: 20px;
+  border: 0;
+  border-top: 1px solid var(--ln2);
+  margin: 3px 0;
+}
+:root[data-btn='s'] .m-tools button span {
+  font-size: 10px;
+}
+:root[data-btn='s'] .m-tools > div button {
+  min-width: 52px;
+  transform: scale(0.92);
+}
+:root[data-btn='l'] .m-tools > div button {
+  min-width: 84px;
+}
+:root[data-btn='l'] .m-tools > div button svg {
+  width: 28px;
+  height: 28px;
+}
+:root[data-btn='l'] .m-tools button span {
+  font-size: 13px;
+}
+:root[data-words='no'] .m-tools > div button span {
+  display: none;
+}
+.m-own {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  min-height: 84px;
+  padding: 8px;
+  border-radius: var(--k2);
+  background: var(--p2);
+  color: var(--ac2);
+}
+.m-own span {
+  color: var(--tx);
+  font-size: 12px;
+  text-align: center;
+}

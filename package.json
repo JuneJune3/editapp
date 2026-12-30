@@ -14,6 +14,7 @@
     "build": "tsc -p . && vite build",
     "start": "npm run build && node scripts/windows.mjs --run",
     "test": "vitest run",
+    "format": "npx prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.{ts,js,mjs}\" \"worker/*.js\" \"scripts/**/*.mjs\" vite.config.ts",
     "test:engine": "tsx tests/engine.run.ts",
     "test:ui": "tsx tests/ui.run.ts",
     "dist": "npm run build && node scripts/windows.mjs",

@@ -7,11 +7,14 @@ import { fitScale, layerFromAsset, mkComp, mkLayer, pr } from '../core/factory'
 import type { Highlight } from './providers'
 
 export interface ClipOpts {
-  vertical: boolean; captions: boolean; fps: number
+  vertical: boolean
+  captions: boolean
+  fps: number
   /** where the speaker's face is through each clip, to keep them in the frame; times count from the clip's start */
   follow?: (Spot[] | null)[]
   /** how captions light up */
-  lit?: Lit | null; look?: TextPreset
+  lit?: Lit | null
+  look?: TextPreset
   /** things to add to every clip, like a logo */
   extra?: (c: Comp) => Layer[]
 }
@@ -33,23 +36,42 @@ export function buildClips(p: Project, assetId: string, highlights: Highlight[],
 
     // the source video, windowed so comp time 0 shows source time h.start
     const v = layerFromAsset(a, clip, 0)
-    v.start = -h.start; v.in = 0; v.out = dur
+    v.start = -h.start
+    v.in = 0
+    v.out = dur
     const s = fitScale(clip, a.w || clip.w, a.h || clip.h, true)
     if (a.kind !== 'audio') v.p.scale = pr([s, s, 100])
     clip.layers.push(v)
 
-    const spots = o.follow?.[ids.length]; if (o.vertical && spots?.length && a.w / a.h > clip.w / clip.h * 1.05) keepIn(clip, v, spots.map(x => ({ ...x, t: Math.min(dur, x.t) })), { w: a.w, h: a.h })
+    const spots = o.follow?.[ids.length]
+    if (o.vertical && spots?.length && a.w / a.h > (clip.w / clip.h) * 1.05)
+      keepIn(
+        clip,
+        v,
+        spots.map(x => ({ ...x, t: Math.min(dur, x.t) })),
+        { w: a.w, h: a.h },
+      )
 
     if (o.captions && h.captions?.length) {
       const caps = h.captions.filter(c => c.t < dur).slice(0, 160)
       caps.forEach((c, i) => {
-        const inT = Math.max(0, Math.min(dur - 0.2, c.t)), next = caps[i + 1]?.t ?? dur
+        const inT = Math.max(0, Math.min(dur - 0.2, c.t)),
+          next = caps[i + 1]?.t ?? dur
         const outT = Math.min(dur, next, c.end ?? inT + 2.5)
         if (outT - inT < 0.15) return
         const t = mkLayer('text', clip, { name: c.text.slice(0, 24), in: inT, start: inT, out: outT })
         t.text!.text = c.text
-        if (o.look) stylize(t, o.look); else { t.text!.weight = 800; t.text!.caps = true; t.p.fill = pr([1, 1, 1]); t.p.stroke = pr([0, 0, 0]); t.p.strokeW = pr(Math.max(2, Math.round(clip.w / 220))) }
-        t.text!.animIn = 'Rise'; t.text!.animInDur = Math.min(.25, (outT - inT) * .4); t.text!.animOut = 'None'
+        if (o.look) stylize(t, o.look)
+        else {
+          t.text!.weight = 800
+          t.text!.caps = true
+          t.p.fill = pr([1, 1, 1])
+          t.p.stroke = pr([0, 0, 0])
+          t.p.strokeW = pr(Math.max(2, Math.round(clip.w / 220)))
+        }
+        t.text!.animIn = 'Rise'
+        t.text!.animInDur = Math.min(0.25, (outT - inT) * 0.4)
+        t.text!.animOut = 'None'
         t.p.pos = pr([clip.w / 2, Math.round(clip.h * 0.78), 0])
         t.p.size = pr(Math.round(Math.min(clip.w, clip.h) / 13))
         lightUp(t, { t0: c.t, t1: outT, text: c.text, words: c.words }, o.lit, x => x)

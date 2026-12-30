@@ -98,10 +98,12 @@ final class Updater {
             Exception bad = null;
             try {
                 if (!ready(c) || byHand) { if (byHand || System.currentTimeMillis() - prefs(c).getLong("looked", 0) > LOOK_AGAIN) check(c, byHand); }
-            } catch (Exception e) { bad = e; Log.w(TAG, "look", e); prefs(c).edit().putLong("looked", System.currentTimeMillis() - LOOK_AGAIN + 15 * 60_000L).apply(); tell(c, "idle", 0); }
+            } catch (Exception e) { bad = e; Log.w(TAG, "look", e); soon(c); tell(c, "idle", 0); }
             if (then != null) then.run(bad);
         });
     }
+    /** The next look may come after a quarter of an hour instead of six hours. */
+    private static void soon(Context c) { prefs(c).edit().putLong("looked", System.currentTimeMillis() - LOOK_AGAIN + 15 * 60_000L).apply(); }
     private static void check(Context c, boolean byHand) throws Exception {
         tell(c, "look", 0);
         String feed = beta(c) ? ALL : FEED; boolean test = false;
@@ -123,7 +125,7 @@ final class Updater {
             if (n.equals("EditApp.apk.sha256")) sum = u;
         }
         if (url == null || sum == null) { tell(c, "ok", 0); return; }
-        if (!byHand && c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered()) { tell(c, "new", 0); return; }
+        if (!byHand && c.getSystemService(ConnectivityManager.class).isActiveNetworkMetered()) { soon(c); tell(c, "new", 0); return; }   // it's on mobile data: look again once Wi-Fi may be back
         String want = text(sum).trim().split("\\s+")[0].toLowerCase();
         if (!want.matches("[0-9a-f]{64}") || (digest.length() == 64 && !digest.equalsIgnoreCase(want))) throw new IOException("the release has no usable checksum");
         if (size > 0 && dir(c).getParentFile().getUsableSpace() < size * 3) throw new IOException("There isn\u2019t enough free space for the update.");

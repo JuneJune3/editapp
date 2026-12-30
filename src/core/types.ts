@@ -1,29 +1,86 @@
+/** Project model. Plain JSON with stable ids so it can be saved, diffed and synced live. */
 import type { Mark } from './textmarks'
-/** Project model. Plain JSON with stable ids so it can be saved, diffed and (later) synced live. */
-export type Vec = number[]
 export type Val = number | number[] | string | boolean
 /** Ease from this key to the next one as a CSS-style cubic bezier. */
 export type Ease = [number, number, number, number]
-export interface Key { id: string; t: number; v: Val; e: Ease; hold?: boolean }
+export interface Key {
+  id: string
+  t: number
+  v: Val
+  e: Ease
+  hold?: boolean
+}
 /** v is the static value; k (when present and non-empty) animates it. Key times are in layer time. */
-export interface Prop { v: Val; k?: Key[] }
+export interface Prop {
+  v: Val
+  k?: Key[]
+}
 export type Props = Record<string, Prop>
 
 export type LayerType = 'video' | 'image' | 'audio' | 'text' | 'shape' | 'solid' | 'adjust' | 'null' | 'camera' | 'comp'
-export type BlendMode = 'normal' | 'add' | 'screen' | 'multiply' | 'overlay' | 'softLight' | 'hardLight' | 'lighten' | 'darken' | 'colorDodge' | 'colorBurn' | 'difference' | 'exclusion' | 'subtract' | 'hue' | 'saturation' | 'color' | 'luminosity'
+export type BlendMode =
+  | 'normal'
+  | 'add'
+  | 'screen'
+  | 'multiply'
+  | 'overlay'
+  | 'softLight'
+  | 'hardLight'
+  | 'lighten'
+  | 'darken'
+  | 'colorDodge'
+  | 'colorBurn'
+  | 'difference'
+  | 'exclusion'
+  | 'subtract'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity'
 export type MatteMode = 'alpha' | 'alphaInv' | 'luma' | 'lumaInv'
-export type Interp = 'none' | 'blend' | 'flow'
+type Interp = 'none' | 'blend' | 'flow'
 
-export interface Effect { id: string; type: string; on: boolean; p: Props; open?: boolean; /** set on effects that belong to a transition: which end, and which one */ tr?: 'in' | 'out'; trId?: string }
-export interface MaskPoint { x: number; y: number; ix: number; iy: number; ox: number; oy: number }
-export interface Mask { id: string; name: string; mode: 'add' | 'subtract' | 'intersect'; inverted: boolean; closed: boolean; pts: MaskPoint[]; p: Props }
+export interface Effect {
+  id: string
+  type: string
+  on: boolean
+  p: Props
+  open?: boolean
+  /** set on effects that belong to a transition: which end, and which one */ tr?: 'in' | 'out'
+  trId?: string
+}
+export interface MaskPoint {
+  x: number
+  y: number
+  ix: number
+  iy: number
+  ox: number
+  oy: number
+}
+export interface Mask {
+  id: string
+  name: string
+  mode: 'add' | 'subtract' | 'intersect'
+  inverted: boolean
+  closed: boolean
+  pts: MaskPoint[]
+  p: Props
+}
 
 export interface TextDoc {
   /** letters with a color of their own; see core/textmarks.ts */
   marks?: Mark[]
-  text: string; font: string; weight: number; italic: boolean; caps: boolean
+  text: string
+  font: string
+  weight: number
+  italic: boolean
+  caps: boolean
   align: 'left' | 'center' | 'right'
-  animIn: string; animInDur: number; animOut: string; animOutDur: number; animBy: 'char' | 'word' | 'line'
+  animIn: string
+  animInDur: number
+  animOut: string
+  animOutDur: number
+  animBy: 'char' | 'word' | 'line'
   /** optional vertical gradient fill: the layer's fill colour on top, fillB at the bottom */
   fillB?: number[] | null
   /** add a bright specular band across the gradient, for chrome / gloss looks */
@@ -37,22 +94,38 @@ export interface TextDoc {
   lit?: Lit | null
 }
 /** color: the word changes color. box: a colored box sits behind it. pop: it also jumps up a little. fill: words stay lit once said, like karaoke. */
-export interface Lit { mode: 'color' | 'box' | 'pop' | 'fill'; color: number[] }
-export interface ShapeDoc { kind: string; pts?: MaskPoint[]; closed?: boolean }
+export interface Lit {
+  mode: 'color' | 'box' | 'pop' | 'fill'
+  color: number[]
+}
+interface ShapeDoc {
+  kind: string
+  pts?: MaskPoint[]
+  closed?: boolean
+}
 
 export interface Layer {
-  id: string; type: LayerType; name: string
+  id: string
+  type: LayerType
+  name: string
   /** comp time where layer time = 0 */
   start: number
   /** visible range, comp time */
-  in: number; out: number
-  visible: boolean; solo: boolean; locked: boolean; audio: boolean
+  in: number
+  out: number
+  visible: boolean
+  solo: boolean
+  locked: boolean
+  audio: boolean
   color: number
   blend: BlendMode
-  threeD: boolean; motionBlur: boolean; fx: boolean
+  threeD: boolean
+  motionBlur: boolean
+  fx: boolean
   parent?: string
   matte?: { layer: string; mode: MatteMode }
-  asset?: string; comp?: string
+  asset?: string
+  comp?: string
   interp: Interp
   remapOn: boolean
   p: Props
@@ -72,7 +145,12 @@ export interface Layer {
 }
 
 export interface Comp {
-  id: string; name: string; w: number; h: number; fps: number; dur: number
+  id: string
+  name: string
+  w: number
+  h: number
+  fps: number
+  dur: number
   bg: [number, number, number]
   layers: Layer[]
   /** beat / user markers, comp time */
@@ -90,16 +168,41 @@ export interface Comp {
   /** stretches of the timeline someone has taken on */
   parts?: Part[]
 }
-export interface Talk { id: string; t: number; who: string; name: string; text: string; at: number; done?: boolean }
-export interface Part { id: string; from: number; to: number; who: string; name: string; what: string }
+export interface Talk {
+  id: string
+  t: number
+  who: string
+  name: string
+  text: string
+  at: number
+  done?: boolean
+}
+export interface Part {
+  id: string
+  from: number
+  to: number
+  who: string
+  name: string
+  what: string
+}
 export interface Asset {
-  id: string; name: string; kind: 'video' | 'image' | 'audio'
-  path?: string; w: number; h: number; dur: number; fps: number; hasAudio: boolean; bytes: number
+  id: string
+  name: string
+  kind: 'video' | 'image' | 'audio'
+  path?: string
+  w: number
+  h: number
+  dur: number
+  fps: number
+  hasAudio: boolean
+  bytes: number
   /** made in the audio studio: the song it came from, so it can be opened there again */
   song?: string
 }
 export interface Project {
-  format: 1; id: string; name: string
+  format: 1
+  id: string
+  name: string
   assets: Record<string, Asset>
   comps: Record<string, Comp>
   order: string[]
