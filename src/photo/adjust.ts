@@ -1,7 +1,7 @@
 import type { Uni } from '../engine/gl'
 import type { Adjust, AdjustKind, Curve, Gradient, Param, RGB } from './types'
 import { curveLut, gradLut } from './paint'
-import { num, pick, yes, color } from './filters/kit'
+import { num, yes, color } from './filters/kit'
 import { LOOKS } from './presets/looks'
 
 /** Color adjustments: `A` in the shader changes one color. The same code runs for adjustment layers and for Image > Adjustments. */
@@ -13,8 +13,8 @@ const per = (f: ((x: number) => number)[]) => { const o = new Uint8Array(1024); 
 /** One channel of Levels: black in, gamma, white in, black out, white out. */
 export type Lv = [number, number, number, number, number]
 const lev = (l: Lv) => (x: number) => { const t = Math.max(0, Math.min(1, (x * 255 - l[0]) / Math.max(1, l[2] - l[0]))); return (l[3] + (l[4] - l[3]) * Math.pow(t, 1 / l[1])) / 255 }
-export const LV0 = (): Lv => [0, 1, 255, 0, 255]
-export const CV0 = (): Curve => [[0, 0], [255, 255]]
+const LV0 = (): Lv => [0, 1, 255, 0, 255]
+const CV0 = (): Curve => [[0, 0], [255, 255]]
 export const RANGES = ['reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas'] as const
 export const SELRANGES = [...RANGES, 'whites', 'neutrals', 'blacks'] as const
 const flat = (o: any, ks: readonly string[], n: number) => ks.flatMap(k => o[k] ?? Array(n).fill(0)) as number[]

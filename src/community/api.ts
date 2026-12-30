@@ -27,7 +27,7 @@ export async function vote(id: string): Promise<{ votes: number; mine: boolean }
 export const ends = (t: Theme) => +new Date(t.week + 'T00:00:00Z') + 7 * 864e5
 
 /** A copy of an edit that's small enough to send: longer ones get a lower bitrate. */
-export async function smallCopy(p: Project, compId: string, longest: number, mb: number, on: (s: string) => void): Promise<{ video: Blob; cover: Blob; len: number }> {
+async function smallCopy(p: Project, compId: string, longest: number, mb: number, on: (s: string) => void): Promise<{ video: Blob; cover: Blob; len: number }> {
   const c = p.comps[compId], len = Math.min(c.dur, longest); await fontsOf(p)
   const mbps = Math.min(4, mb * .87 * 8 / len - .27), short = mbps < 1.2 ? 480 : 720
   on('Making your video…')

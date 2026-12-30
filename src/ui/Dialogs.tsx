@@ -2,15 +2,14 @@ import { useEffect, useState } from 'react'
 import { canEncodeVideo } from 'mediabunny'
 import { ArrowRight, Download, Ellipsis, FolderOpen, History, Image as ImageIcon, LifeBuoy, AudioLines, SlidersHorizontal, LayoutTemplate, Scissors, Smartphone, Sparkles, Trophy, GraduationCap } from 'lucide-react'
 import { mkProject, mkComp } from '../core/factory'
-import type { Comp } from '../core/types'
 import { four } from '../engine/renderer'
 import { END, isTall } from './render'
 import { QUICK, quick, useExport } from './useExport'
 import { change, setting, useSettings } from '../account/settings'
 import { useAcc } from '../cloud/supa'
 import { presetFrom } from '../core/presets'
-import { Color, cx, Modal, Num, Pick, popup } from './bits'
-import { confirmLeave, leave, openProject, recover, recovery, savePresets, usedFonts, type Recent } from './persist'
+import { Color, Modal, Num, Pick, popup } from './bits'
+import { leave, openProject, recover, recovery, savePresets, usedFonts, type Recent } from './persist'
 import { desktop, download, getData, setData } from './platform'
 import { openNew } from './library'
 import { copyShown, openShown, removeShown, renameShown, styleFrom, Thumb, useProjects, Where } from './Projects'
@@ -120,7 +119,7 @@ function ExportDialog() {
     <label className="f"><span>Ending</span><span className="chk"><input type="checkbox" checked={end} onChange={e => change({ ending: e.target.checked })} />Add “Made with EditApp”</span><em>{who ? '+3 AI credits a day' : '1.5 s'}</em></label>
     {!enc && <p className="note">This computer can’t make standard H.264 at this size, so a newer video format will be used inside the MP4. Some apps may not play it.</p>}</div>}</Modal>
 }
-export const KEYS: [string, [string, string][]][] = [
+const KEYS: [string, [string, string][]][] = [
   ['Playback', [['Space', 'Play or pause'], ['Page Up / Down', 'One frame back or forward'], ['Shift+Page Up / Down', 'Ten frames'], ['Home / End', 'Start or end'], ['J / K', 'Previous or next keyframe'], ['B / N', 'Work area start or end'], ['M', 'Add marker']]],
   ['Tools', [['V', 'Select'], ['H, or hold Space', 'Hand'], ['Z', 'Zoom'], ['W', 'Rotate'], ['Y', 'Move anchor'], ['C', 'Camera'], ['Q', 'Shape'], ['G', 'Pen'], ['Ctrl+T', 'Text']]],
   ['Layers', [['[ / ]', 'Move start or end to playhead'], ['Alt+[ / Alt+]', 'Trim to playhead'], ['Ctrl+Shift+D', 'Split'], ['Ctrl+D', 'Duplicate'], ['Ctrl+Shift+C', 'Precompose'], ['Ctrl+Y', 'New solid'], ['Ctrl+Alt+Y', 'New adjustment layer'], ['Ctrl+Alt+F', 'Fill the frame'], ['Ctrl+[ / Ctrl+]', 'Move down or up'], ['Del', 'Delete']]],
@@ -143,5 +142,5 @@ function SavePreset() {
   const ok = () => { void savePresets([...get().userPresets, presetFrom(JSON.parse(JSON.stringify(l)), n.trim() || 'My preset')]); toast(`Saved “${n.trim()}” to My presets`); close() }
   return <Modal title="Save as preset" close={close} foot={<><button className="b2" onClick={close}>Cancel</button><button className="b2 pri" onClick={ok}>Save</button></>}><div className="form"><label className="f"><span>Name</span><input value={n} maxLength={60} onFocus={e => e.target.select()} onChange={e => setN(e.target.value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') ok(); if (e.key === 'Escape') close() }} /></label></div><p className="note">Saves {l.effects.length} {l.effects.length === 1 ? 'effect' : 'effects'} from “{l.name}”, with keyframes. Right-click a preset later to save it as a file for friends.</p></Modal>
 }
-export { confirmLeave, cx }
-export type { Comp }
+
+

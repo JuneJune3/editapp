@@ -2,8 +2,7 @@ import { Moving, PlusTag } from '../plus/PlusSheet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Clapperboard, FileAudio, FileVideo, FolderPlus, Image as ImageIcon, Link, Music2, Scissors, Search, Activity, Trash2, TriangleAlert, Upload, Zap } from 'lucide-react'
 import { CATS, EFFECTS } from '../core/effects'
-import { PRESETS, presetFrom, TRANSITIONS, VELOCITY, type Preset } from '../core/presets'
-import { animated, sourceTime } from '../core/anim'
+import { PRESETS, TRANSITIONS, VELOCITY, type Preset } from '../core/presets'
 import type { Asset } from '../core/types'
 import { apply } from '../core/mat'
 import { contentBox } from '../engine/raster'
@@ -12,7 +11,7 @@ import { available } from '../engine/media'
 import { Btn, cx, popup } from './bits'
 import { isHint, showIt, useHint } from './hint'
 import { exportPreset, importPreset, savePresets } from './persist'
-import { addEffect, applyPreset, applyTransition, applyVelocity, beatSync, comp, edit, editLayers, findBeats, get, importMedia, openComp, placeAssets, placeComp, relink, removeAsset, removeComp, selected, set, setKeyAt, splitAtBeats, toast, useS } from './store'
+import { addEffect, applyPreset, applyTransition, applyVelocity, beatSync, comp, editLayers, findBeats, get, importMedia, openComp, placeAssets, placeComp, relink, removeAsset, removeComp, selected, set, splitAtBeats, toast, useS } from './store'
 import { pr } from '../core/factory'
 
 const dur = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -90,4 +89,4 @@ export function Library() {
     <Align />
   </div>
 }
-export { presetFrom, animated, sourceTime, edit, setKeyAt }
+

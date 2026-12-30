@@ -39,7 +39,7 @@ const SLANT = `${STROKES} vec4 slant(vec2 p, vec2 v, float L, float w){ float n=
 const R45 = `const vec2 V1=vec2(.7071,-.7071),V2=vec2(.7071,.7071);
 `
 /** Cartoon outlines: dark where it's darker than its surroundings, in red. */
-export const lines = (t: Work, src: Tex, w: number, k: number) => { const a = t.blur(src, w * .6 + .3, true), b = t.blur(src, w * 1.7 + .8, true), r = t.p(a, `${LIB} uniform sampler2D b; uniform float k; void main(){ float x=lum(textureLod(tex,uv,0.).rgb),y=lum(textureLod(b,uv,0.).rgb); o=vec4(1.-smoothstep(0.,.10/k,y-x-.012)); }`, { b, k }, { hdr: true }); t.drop(a, b); return r }
+const lines = (t: Work, src: Tex, w: number, k: number) => { const a = t.blur(src, w * .6 + .3, true), b = t.blur(src, w * 1.7 + .8, true), r = t.p(a, `${LIB} uniform sampler2D b; uniform float k; void main(){ float x=lum(textureLod(tex,uv,0.).rgb),y=lum(textureLod(b,uv,0.).rgb); o=vec4(1.-smoothstep(0.,.10/k,y-x-.012)); }`, { b, k }, { hdr: true }); t.drop(a, b); return r }
 
 /** Crisps up a painted picture and gives it back its outline. */
 const SHARP = `uniform sampler2D og; uniform float k,ct,free; void main(){ vec4 q=textureLod(tex,uv,0.); vec3 m=q.rgb*4.; for(int i=0;i<4;i++) m-=textureLod(tex,uv+vec2(i<2?float(i)*2.-1.:0.,i<2?0.:float(i)*2.-5.)/res,0.).rgb; vec4 c=un(vec4(clamp(q.rgb+m*k*.5,0.,q.a),q.a)); float a=free>.5?q.a:textureLod(og,uv,0.).a; if(q.a<.004) c=un(textureLod(og,uv,0.)); o=vec4(clamp((c.rgb-.5)*ct+.5,0.,1.)*a,a); }`

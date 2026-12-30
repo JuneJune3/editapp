@@ -1,5 +1,5 @@
 import type { RT, Tex } from '../engine/gl'
-import type { Gpu, Live, Rect } from './gpu'
+import type { Gpu, Rect } from './gpu'
 import { Surface } from './surface'
 
 /** Moving, turning and bending pictures. Matrices are 3x3, row by row. Points are document pixels. */
@@ -55,7 +55,7 @@ export const WARP_NAMES: Record<string, string> = { none: 'None', arc: 'Arc', ar
 export function warpMesh(style: string, bend: number, hd: number, vd: number, r: Rect, n = 40): number[] {
   const w = r[2] - r[0], h = r[3] - r[1], b = bend / 100, o: number[] = []
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
-    let u = i / n * 2 - 1, v = j / n * 2 - 1; const S = Math.sin, P = Math.PI; let x = u, y = v
+    const u = i / n * 2 - 1, v = j / n * 2 - 1; const S = Math.sin, P = Math.PI; let x = u, y = v
     switch (style) {
       case 'arc': { if (Math.abs(b) > .001) { const th = b * P / 2 * 1.0, R = w / 2 / Math.sin(Math.min(P / 2, Math.abs(th))) * Math.sign(b), a = u * Math.abs(th) * Math.sign(1), rr = R - v * h / 2; x = S(a) * rr / (w / 2) * Math.sign(b); y = (R - Math.cos(a) * rr) / (h / 2) - 0; if (b < 0) { x = S(a) * Math.abs(rr) / (w / 2) } } break }
       case 'arch': y = v - b * (1 - u * u) * (w / h > 1 ? 1 : 1); break
@@ -84,4 +84,3 @@ export function upload(gp: Gpu, px: Uint8Array | Uint8ClampedArray, w: number, h
 export function download(gp: Gpu, t: RT): Uint8ClampedArray<ArrayBuffer> { const r = gp.g.rt(t.w, t.h); gp.g.pass(`void main(){ o=un(clamp(texelFetch(tex,ivec2(gl_FragCoord.xy),0),0.,1.)); }`, { tex: t }, r); const b = gp.readRT(r); gp.g.free(r); return b }
 export const surfUp = (gp: Gpu, s: Surface, r: Rect) => upload(gp, s.ch === 4 ? s.read(r[0], r[1], r[2] - r[0], r[3] - r[1]) : gray4(s.read(r[0], r[1], r[2] - r[0], r[3] - r[1])), r[2] - r[0], r[3] - r[1])
 const gray4 = (a: Uint8ClampedArray) => { const o = new Uint8Array(a.length * 4); for (let i = 0; i < a.length; i++) { o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = a[i]; o[i * 4 + 3] = 255 } return o }
-export const asLive = (t: Tex, r: Rect): Live => ({ t, x: r[0], y: r[1], pm: true })

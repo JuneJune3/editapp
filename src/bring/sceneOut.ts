@@ -1,4 +1,4 @@
-import type { Comp, Ease, Layer, Project, Prop, Val } from '../core/types'
+import type { Comp, Ease, Project, Prop, Val } from '../core/types'
 import { evalProp } from '../core/anim'
 import { layerSize } from '../engine/renderer'
 

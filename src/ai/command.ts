@@ -20,7 +20,7 @@ const pics = (c: Comp) => c.layers.filter(l => l.type === 'video' || l.type === 
 export const songOf = (c = comp()): Layer | undefined => { const a = get().project.assets, has = (l: Layer) => !!l.asset && !!a[l.asset]?.hasAudio && l.audio; return c.layers.find(l => l.type === 'audio' && has(l) && l.out - l.in > 4) ?? c.layers.find(l => l.type === 'audio' && has(l)) ?? c.layers.find(has) }
 const marks = () => comp().markers.filter(m => m.kind === 'beat').map(m => m.t)
 /** The song's drop, on the timeline. */
-export async function dropTime(): Promise<number | null> {
+async function dropTime(): Promise<number | null> {
   const l = songOf(), a = l?.asset ? get().project.assets[l.asset] : undefined; if (!l || !a) return null
   const k = Math.abs(l.p.speed && typeof l.p.speed.v === 'number' ? l.p.speed.v : 100) / 100 || 1, from = Math.max(0, sourceTime(l, l.in, a.dur)), x = await monoOf(a, from, Math.min(a.dur, from + Math.min(300, (l.out - l.in) * k))), d = findDrop(x, RATE, detectBeats(x).beats); return d == null ? null : l.in + d / k
 }

@@ -32,7 +32,7 @@ function Chat() {
 }
 
 // ---- notes pinned to a moment -------------------------------------------------------------------
-export function addTalk(text: string, t = get().time) { const v = text.trim().slice(0, 500); if (v) editComp('Note', c => { (c.talk ??= []).push({ id: uid('n'), t, ...self(), text: v, at: Date.now() }) }) }
+function addTalk(text: string, t = get().time) { const v = text.trim().slice(0, 500); if (v) editComp('Note', c => { (c.talk ??= []).push({ id: uid('n'), t, ...self(), text: v, at: Date.now() }) }) }
 function Notes() {
   const c = useS(s => s.project.comps[s.comp]), pick = useTeam(s => s.pick), t = useTime(), [text, setText] = useState(''), [all, setAll] = useState(false)
   const list = [...c.talk ?? []].sort((a, b) => a.t - b.t), shown = all ? list : list.filter(n => !n.done), done = list.length - list.filter(n => !n.done).length

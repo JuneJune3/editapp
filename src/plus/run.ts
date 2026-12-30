@@ -7,7 +7,7 @@ import { blur } from '../engine/fxrun'
  * Draws effects from a recipe: a list of steps, each a picture made from the ones before it. The recipes come from the
  * server and are plain data, so nothing here runs code that was sent to the app beyond what the graphics card draws.
  */
-export interface Step {
+interface Step {
   /** the drawing, or a blur: [how wide, how high] in layer px, where a number is as is and 'id*2' uses a setting */
   f?: string; blur?: [number | string, number | string]; edge?: number
   /** which picture it starts from; the one before by default, 'src' is the clip itself */
@@ -17,7 +17,7 @@ export interface Step {
   /** leave it out unless this setting is above zero */
   if?: string
 }
-export interface Recipe { s: Step[] }
+interface Recipe { s: Step[] }
 /** One value a letter starts from: how much (in letter heights, degrees or times), how random, and how it settles. */
 export type Move = [amount: number, random?: number, ease?: 'out' | 'back' | 'bounce' | 'in']
 export interface Letters { dx?: Move; dy?: Move; sc?: Move; sx?: Move; sy?: Move; rot?: Move; blur?: Move; a?: number; order?: 'random' | 'middle' | 'ends'; scramble?: string }

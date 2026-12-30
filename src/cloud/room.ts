@@ -5,16 +5,16 @@ import type { Project } from '../core/types'
 import { uid } from '../core/anim'
 import { desktop, getData, isIOS, isNative, setData } from '../ui/platform'
 import { get, loadProject, set as setS, takeEdit, takeOps, toast, useS, watchEdits, fail } from '../ui/store'
-import { getMedia, linkLib, saveLib, type Item } from '../ui/library'
+import { getMedia, linkLib, saveLib } from '../ui/library'
 import { bare, bareOps, dress } from './bare'
 import { keepVersion } from '../ui/history'
 import { applyOps, Clock, diff, pathKey, pieces, print, squash, type Op } from './ops'
 import { plain, useNet, whenBack } from './net'
-import { hangUp, leaving, me, MAX_PEOPLE, supa, useAcc } from './supa'
+import { hangUp, leaving, me, supa, useAcc } from './supa'
 
 /** Someone else in the project. The same person on a phone and a computer counts as two. */
-export interface Mate { id: string; person: string; name: string; device: string; color: string; v: number; voice?: boolean; t?: number; comp?: string; x?: number; y?: number; at: number }
-export interface Note { id: number; person: string; body: string; at: string }
+interface Mate { id: string; person: string; name: string; device: string; color: string; v: number; voice?: boolean; t?: number; comp?: string; x?: number; y?: number; at: number }
+interface Note { id: number; person: string; body: string; at: string }
 export interface Shared { id: string; name: string; code: string; owner: string; saved_at: string; people: number }
 export interface Link { id: string; name: string; code: string; owner: string }
 
@@ -33,8 +33,7 @@ export function colorOf(id: string) {
   let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
   return `hsl(${h % 360} 80% 62%)`
 }
-export const inRoom = () => useRoom.getState().state === 'on'
-export const hasRoom = () => useRoom.getState().state !== 'off'
+const inRoom = () => useRoom.getState().state === 'on'
 /** This window. Being signed in on two devices at once is normal, so people aren't told apart by account. */
 export const here = uid('d')
 export const DEVICE = desktop ? 'Windows' : isNative ? 'Android' : isIOS ? 'iPhone' : /Android/i.test(navigator.userAgent) ? 'Android' : /Mac/i.test(navigator.userAgent) ? 'Mac' : /Windows/i.test(navigator.userAgent) ? 'Windows' : 'Linux'
@@ -344,7 +343,6 @@ export async function listRooms(): Promise<Shared[]> {
   if (error) throw plain(error)
   return (data ?? []).map((r: any) => ({ id: r.id, name: r.name, code: r.code, owner: r.owner, saved_at: r.saved_at, people: r.members?.[0]?.count ?? 1 }))
 }
-export const roomFull = (n: number) => n >= MAX_PEOPLE
 
 async function loadNames(id: string) {
   const { data } = await supa().from('members').select('person').eq('room', id), ids = (data ?? []).map(m => m.person)
@@ -398,4 +396,4 @@ export const nameOf = (id: string) => {
   const r = useRoom.getState()
   return id === me()?.id ? 'You' : r.mates.find(m => m.person === id)?.name ?? r.names[id]?.name ?? 'Editor'
 }
-export type { Item }
+

@@ -8,7 +8,7 @@ const QUAD = `#version 300 es
 layout(location=0) in vec2 a; uniform mat4 mvp; uniform vec4 rect; out vec2 uv;
 void main(){ vec2 p=mix(rect.xy,rect.zw,a); uv=p; gl_Position=mvp*vec4(p,0,1); }`
 
-export const HEAD = `#version 300 es
+const HEAD = `#version 300 es
 precision highp float; precision highp int;
 in vec2 uv; out vec4 o;
 uniform sampler2D tex; uniform vec2 res; uniform float s; uniform float time;

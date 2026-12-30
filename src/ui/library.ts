@@ -18,7 +18,7 @@ export interface Item {
   /** the copy in the person's account this one matches: which version, and what it looked like */
   sync?: { who: string; rev: number; mark: string }
 }
-let changed = new Set<() => void>()
+const changed = new Set<() => void>()
 export const onLibrary = (f: () => void) => { changed.add(f); return () => { changed.delete(f) } }
 const ping = () => changed.forEach(f => f())
 export const list = async () => (await getData<Item[]>('library', [])).sort((a, b) => b.at - a.at)
@@ -26,7 +26,6 @@ let chain: Promise<unknown> = Promise.resolve()
 /** Index changes run one after another so two saves can't overwrite each other. */
 const index = (f: (l: Item[]) => Item[]) => { const r = chain.then(async () => { await setData('library', f(await getData<Item[]>('library', []))); ping() }); chain = r.catch(() => {}); return r }
 
-export async function putMedia(id: string, b: Blob) { if (!desktop) await idb('media', 'readwrite', s => s.put(b, id)) }
 /** Load the clips this device keeps for a project. The desktop reads files where they are, and only keeps the ones the app made itself, like cut-outs and sounds. */
 export async function getMedia(p: Project) { for (const [id, a] of Object.entries(p.assets)) if (!io.blobs.has(id) && !(desktop && a.path)) { const b = await idb<Blob | undefined>('media', 'readonly', s => s.get(id)).catch(() => undefined); if (b) io.blobs.set(id, b) } }
 

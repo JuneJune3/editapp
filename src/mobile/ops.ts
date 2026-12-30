@@ -4,7 +4,7 @@ import { animated, evalProp, keyBefore, mkKey, num, setKey, sourceTime } from '.
 import { FX } from '../core/effects'
 import { fitScale, layerFromAsset, mkEffect, mkLayer, pr } from '../core/factory'
 import type { Comp, Ease, Layer, Prop, Props, Val } from '../core/types'
-import { allProps, cloneLayer, comp, editComp, editLayers, get, importMedia, seek, selected, set, snapT, toast } from '../ui/store'
+import { allProps, cloneLayer, comp, editComp, editLayers, get, importMedia, seek, selected, set, toast } from '../ui/store'
 
 export type Kind = 'main' | 'overlay' | 'text' | 'fx' | 'audio'
 export interface Sheet { n: string; id?: string; a?: string; b?: string }
@@ -34,7 +34,7 @@ export function addMain(ids: string[]) {
   set({ sel: [made[0].id] }); seek(layerNow(made[0].id)!.in)
 }
 const layerNow = (id: string) => comp().layers.find(l => l.id === id)
-export function addOverlay(ids: string[]) {
+function addOverlay(ids: string[]) {
   const p = get().project, c = comp(), t = get().time, made = ids.map(i => p.assets[i]).filter(a => a && a.kind !== 'audio').map(a => { const l = layerFromAsset(a, c, t), s = Math.round(fitScale(c, a.w, a.h, false) * 7) / 10; l.p.scale = pr([s, s, 100]); if (a.kind === 'image') l.out = t + 3; return l })
   ids.filter(i => p.assets[i]?.kind === 'audio').forEach(i => addSound(i)); if (!made.length) return
   editComp('Add overlay', c => { c.layers.unshift(...made) }); set({ sel: [made[0].id] })
@@ -89,4 +89,4 @@ export function orderMain(ids: string[]) { editComp('Reorder clips', c => { ids.
 export function dup() { const l = selected()[0]; if (!l) return; const n = cloneLayer(JSON.parse(JSON.stringify(l))); editComp('Duplicate', c => { const i = c.layers.findIndex(x => x.id === l.id); if (l.main) { const d = l.out - l.in - .001; n.start += d; n.in += d; n.out += d; n.effects = n.effects.filter(e => !e.tr) } c.layers.splice(i, 0, n) }); set({ sel: [n.id] }) }
 export async function replaceClip() { const l = selected()[0]; if (!l) return; const [id] = await importMedia(undefined, false, 'video/*,image/*') ?? []; if (!id) return; const a = get().project.assets[id]; if (a.kind === 'audio') return toast('Pick a video or a picture'); const c = comp(), n = layerFromAsset(a, c, l.in); editLayers('Replace', [l.id], x => { x.type = a.kind; x.asset = id; x.name = n.name; x.audio = a.hasAudio; x.p.anchor = n.p.anchor; if (!x.p.scale.k) x.p.scale = l.main ? n.p.scale : pr([fitScale(c, a.w, a.h, false) * .7, fitScale(c, a.w, a.h, false) * .7, 100]); for (const k of ['speed', 'volume', 'fadeIn', 'fadeOut']) if (n.p[k]) x.p[k] ??= n.p[k]; x.start = x.in; x.remapOn = false; x.p.speed = pr(100); if (a.kind === 'video') x.out = Math.min(x.out, x.in + a.dur) }) }
 export const label = (l: Layer, names: Record<string, { name: string }>) => l.type === 'adjust' ? l.effects.map(e => names[e.type]?.name).join(', ') || 'Effect' : l.type === 'text' ? l.text!.text.replace(/\n/g, ' ') : l.name
-export { snapT }
+

@@ -7,7 +7,7 @@ import { done, type FCtx, type FilterDef } from './filters/kit'
 import { filter } from './filters'
 import { ps } from './store'
 import { Surface } from './surface'
-import { download, surfUp, upload } from './transform'
+import { download, surfUp } from './transform'
 import { flat as flatPath } from './path'
 
 /** Run something over a layer's pixels (or its mask): adjustments, filters, bending. The result can be shown first and kept later. */
@@ -66,4 +66,4 @@ export function through(s: Surface, ox: number, oy: number, sel: Sel, out = fals
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x + b[0] + ox, Y = y + b[1] + oy, v = X < 0 || Y < 0 || X >= sel.w || Y >= sel.h ? 0 : sel.a[Y * sel.w + X], k = out ? 255 - v : v; if (k < 255) { const i = (y * w + x) * c + c - 1; px[i] = Math.round(px[i] * k / 255) } }
   return s.write(b[0], b[1], w, h, px)
 }
-export { upload }
+

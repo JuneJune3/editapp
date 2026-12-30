@@ -57,7 +57,7 @@ export function Pick<T extends string | number>({ v, on, opts, label, className 
 }
 
 export type Item = { label: string; key?: string; run?: () => void; off?: boolean; check?: boolean; sub?: Item[] } | '-' | null | false | undefined
-export function Menu({ items, x, y, close, min, left }: { items: Item[]; x: number; y: number; close: () => void; min?: number; /** where the menu this one opens from begins, to open on its other side when there's no room */ left?: number }) {
+function Menu({ items, x, y, close, min, left }: { items: Item[]; x: number; y: number; close: () => void; min?: number; /** where the menu this one opens from begins, to open on its other side when there's no room */ left?: number }) {
   const ref = useRef<HTMLDivElement>(null), [pos, setPos] = useState({ x, y }), [sub, setSub] = useState<{ i: number; x: number; y: number; left: number } | null>(null)
   useLayoutEffect(() => { const b = ref.current!.getBoundingClientRect(); setPos({ x: left !== undefined && x + b.width > innerWidth - 4 && left - b.width > 0 ? left - b.width + 3 : Math.max(4, Math.min(x, innerWidth - b.width - 4)), y: Math.max(4, Math.min(y, innerHeight - b.height - 4)) }) }, [x, y, items.length])
   return createPortal(<div className="menu" role="menu" ref={ref} style={{ left: pos.x, top: pos.y, minWidth: min }} onContextMenu={e => e.preventDefault()}>

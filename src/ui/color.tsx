@@ -35,7 +35,7 @@ function Key({ c, l, t }: { c: Ctl; l?: Layer; t: number }) {
   return <button className={cx('cl-key', on && 'on', an && 'an')} disabled={!c.r} aria-label={`${on ? 'Remove' : 'Add'} keyframe for ${c.q.name.toLowerCase()}`} title={on ? 'Remove keyframe' : 'Add keyframe'} onClick={() => c.r && toggleKey(c.r)}><i /></button>
 }
 /** A long slider with its number and a keyframe mark. Double-click the name to put it back. */
-export function Line({ c, l, t, name, tint }: { c: Ctl; l?: Layer; t: number; name?: string; tint?: string }) {
+function Line({ c, l, t, name, tint }: { c: Ctl; l?: Layer; t: number; name?: string; tint?: string }) {
   const v = c.v as number, rest = REST.grade[c.q.id] ?? c.q.def as Val
   return <div className={cx('cl-line', !!tint && 'tint')} style={tint ? { '--tint': tint } as React.CSSProperties : undefined}><button className="nm" title="Double-click to put it back" onDoubleClick={() => { c.put(rest); endMerge() }}>{name ?? c.q.name}</button><Slider v={v} min={c.q.min!} max={Math.min(c.q.max!, 100)} step={1} on={c.put} label={c.q.name} /><Num v={v} min={c.q.min} max={c.q.max} step={1} on={c.put} label={`${c.q.name} amount`} /><Key c={c} l={l} t={t} /></div>
 }
@@ -78,7 +78,7 @@ function Wheel({ c, l, t, name }: { c: Ctl; l?: Layer; t: number; name: string }
 function Wheels({ l, t, one }: P) { const at = use(l, 'wheels', t, one); return <div className="cl-wheels"><Wheel c={at('lift')} l={l} t={t} name="Shadows" /><Wheel c={at('gamma')} l={l} t={t} name="Middle" /><Wheel c={at('gain')} l={l} t={t} name="Highlights" /></div> }
 export function ColorTool({ kind, ...o }: P & { kind: ColorKind }) { return <div className={cx('cl', o.phone && 'cl-t')}>{kind === 'grade' ? <Adjust {...o} /> : kind === 'hslx' ? <Hsl {...o} /> : kind === 'curves' ? <Curves {...o} /> : kind === 'wheels' ? <Wheels {...o} /> : <Filters {...o} />}</div> }
 
-export function Filters({ l, t, one, phone }: P) {
+function Filters({ l, t, one, phone }: P) {
   const e = fxOf(l, 'look'), v = e ? evalProp(e.p.look, 0) as number : -1, at = use(l, 'look', t, one), [cat, setCat] = useState(() => FILTERS[v]?.cat ?? 'All')
   const off = () => l && editLayers('Remove filter', [l.id], x => { x.effects = x.effects.filter(e => e.type !== 'look' || e.tr) })
   return <div className={cx('cl', phone && 'cl-t')}><div className="cl-cats" role="tablist" aria-label="Kind of filter">{['All', ...FILTER_CATS].map(c => <button key={c} role="tab" aria-selected={c === cat} onClick={() => setCat(c)}>{c}</button>)}</div>

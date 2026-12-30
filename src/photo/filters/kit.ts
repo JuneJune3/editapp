@@ -1,5 +1,4 @@
 import type { GL, RT, Tex, Uni } from '../../engine/gl'
-import { blur as gauss } from '../../engine/fxrun'
 import type { Param, RGB } from '../types'
 
 /**
@@ -30,8 +29,6 @@ export function pass(c: FCtx, i: Tex, frag: string, u: Record<string, Uni> = {},
   c.g.pass(frag, { tex: i, s: 1, time: 0, org: [c.x, c.y], ...u }, r)
   return r
 }
-/** Gaussian blur, radius in pixels. */
-export const blur = (c: FCtx, i: Tex, r: number, edge = 0) => gauss({ g: c.g, w: i.w, h: i.h, s: 1, t: 0, tin: 0, ct: 0, ext: [1, 1], edge }, i, r * 2, r * 2, edge, (i as RT).hdr ?? false)
 /** Let go of buffers that aren't needed any more. */
 export const done = (c: FCtx, ...t: (Tex | null | undefined)[]) => c.g.free(...t)
 export const num = (k: string, name: string, min: number, max: number, d: number, o: { step?: number; unit?: string; curve?: boolean } = {}): Param => ({ k, name, t: 'num', min, max, d, ...o })

@@ -28,7 +28,6 @@ export const each = (l: Layer, f: (l: Layer) => Layer): Layer => f(l.kids ? { ..
 export const shiftMask = (m: Mask, dx: number, dy: number): Mask => ({ ...m, x: m.x + dx, y: m.y + dy })
 export const nextName = (d: Doc, base: string) => { let n = 1; for (const { l } of walk(d.layers)) { const m = l.name.match(new RegExp('^' + base.replace(/[^\w ]/g, '\\$&') + ' (\\d+)')); if (m) n = Math.max(n, +m[1] + 1) } return `${base} ${n}` }
 export const lockedPix = (l: Layer) => l.lock?.all || l.lock?.paint, lockedPos = (l: Layer) => l.lock?.all || l.lock?.pos
-export const count = (d: Doc) => [...walk(d.layers)].length
 /** What the layers look like right now, for a frame of an animation. */
 export const snap = (d: Doc): Frame['st'] => Object.fromEntries([...walk(d.layers)].map(({ l }) => [l.id, { vis: l.vis, op: l.op, x: l.x, y: l.y }]))
 export const applyFrame = (d: Doc, f: Frame): Doc => ({ ...d, layers: mapL(d.layers, null, l => { const s = f.st[l.id]; return s && (s.vis !== l.vis || s.op !== l.op || s.x !== l.x || s.y !== l.y) ? { ...l, ...s } : l }) })

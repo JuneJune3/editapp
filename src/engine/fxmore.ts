@@ -15,7 +15,7 @@ function lut(g: GL, key: string, w: number, h: number, px: () => Uint8ClampedArr
 const FILTER = COLOR(`float b=c.b*float(${TABLE.n - 1}),b0=min(floor(b),float(${TABLE.n - 2})); vec2 k=vec2((c.r*float(${TABLE.n - 1})+.5)/float(${TABLE.w}),(c.g*float(${TABLE.n - 1})+.5)/float(${TABLE.h}));
   vec3 z=mix(textureLod(lut,k+vec2(b0/float(${TABLE.n}),0.),0.).rgb,textureLod(lut,k+vec2((b0+1.)/float(${TABLE.n}),0.),0.).rgb,b-b0); c=mix(c,z,amt);`, 'uniform sampler2D lut; uniform float amt;')
 /** A filter that's a color table. */
-export const filter = (c: FxCtx, i: Tex, n: number, amt: number) => out(c, i, FILTER, { lut: lut(c.g, 'f' + n, TABLE.w, TABLE.h, () => table(n)), amt })
+const filter = (c: FxCtx, i: Tex, n: number, amt: number) => out(c, i, FILTER, { lut: lut(c.g, 'f' + n, TABLE.w, TABLE.h, () => table(n)), amt })
 
 const ADJUST = COLOR(`
   if(ex!=0.) c=pow(pow(c,vec3(2.2))*exp2(ex*1.6),vec3(1./2.2)); c+=br*.35*(1.-abs(c-.5)*.8);

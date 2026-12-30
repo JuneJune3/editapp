@@ -16,7 +16,7 @@ import { useBrand } from './brand'
 import { AIGate, CreditsLine, useAIReady } from './ready'
 import { transcribeAsset } from './transcribe'
 import { buildCaptions, CAP_STYLE, chunkCaptions, dressCaption, fitCaption, isCaption, keyWord, styled, type CapStyle } from './captions'
-import { go, HUES, Sheet, shut, talkers } from './Tools'
+import { HUES, Sheet, shut, talkers } from './Tools'
 import './captions.css'
 
 const SLOT = 'caption-style', SAY = ['This', 'is', 'how', 'captions', 'look']
@@ -50,7 +50,7 @@ export function Captions() {
   const [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState('')
   useEffect(() => { void getData<Partial<CapStyle> | null>(SLOT, null).then(o => { if (o) put(o) }) }, [])
   const look = [...mine, ...TEXT_PRESETS].find(p => p.id === s.look) ?? TEXT_PRESETS.find(p => p.id === 'caption')!, p = useMemo(() => styled(look, s), [look, s])
-  useEffect(() => { void loadFont(p.font, p.weight, p.italic) }, [p.font, p.weight])
+  useEffect(() => { void loadFont(p.font, p.weight, p.italic) }, [p.font, p.weight, p.italic])
   const keep = () => void setData(SLOT, s), wide = (c: { w: number; h: number }) => (l: Layer) => layoutText(l, c, .5).w
   const change = async () => {
     await loadFont(p.font, p.weight, p.italic); let n = 0

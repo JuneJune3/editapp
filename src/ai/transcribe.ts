@@ -4,12 +4,12 @@ import { callAI, refreshCredits } from './builtin'
 import { getData, setData } from '../ui/platform'
 import { hearHere } from './local/speech'
 import { onDevice } from './local/use'
-import { cutOut, holes, type Seg, type Word } from './words'
+import { cutOut, holes, type Seg } from './words'
 
-export type { Seg, Word }
+export type { Seg,  }
 export type OnStage = (text: string) => void
 
-export function toBase64(b: Blob): Promise<string> {
+function toBase64(b: Blob): Promise<string> {
   return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(r.error); r.readAsDataURL(b) })
 }
 

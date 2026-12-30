@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, AudioLines, Blend, Box, Captions, ChevronDown, ChevronLeft, ChevronsLeft, Columns2, Contrast, Copy, Diamond, Ellipsis, Expand, Film, Frame, GraduationCap, Heading, Image as ImageIcon, Images, Layers, Layers2, MessageCircle, MicVocal, Move, Music2, Palette, Pause, Pencil, Play, Plus, Redo2, Replace, Rewind, ScanFace, Scissors, Shapes, Shrink, SlidersHorizontal, SlidersVertical, Smile, Snowflake, Sparkles, SquareDashed, Trash2, Type, Undo2, Video, Volume2, WandSparkles, X, Gauge, Zap } from 'lucide-react'
+import { Activity, AudioLines, Blend, Box, Captions, ChevronDown, ChevronLeft, ChevronsLeft, Columns2, Contrast, Copy, Diamond, Ellipsis, Expand, Film, Frame, GraduationCap, Heading, Image as ImageIcon, Images, Layers, Layers2, MessageCircle, MicVocal, Move, Music2, Palette, Pause, Pencil, Play, Redo2, Replace, Rewind, ScanFace, Scissors, Shapes, Shrink, SlidersHorizontal, SlidersVertical, Smile, Snowflake, Sparkles, SquareDashed, Trash2, Type, Undo2, Video, Volume2, WandSparkles, X, Gauge, Zap } from 'lucide-react'
 import type { Layer } from '../core/types'
 import { cx, popup } from '../ui/bits'
 import { Mark } from '../ui/Dialogs'

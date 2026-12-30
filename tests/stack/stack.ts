@@ -6,7 +6,7 @@
 import { execFileSync, spawn, type ChildProcess } from 'child_process'
 import { createHmac, randomUUID } from 'crypto'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'fs'
-import { createServer, request, type IncomingMessage, type ServerResponse } from 'http'
+import { createServer, request, type IncomingMessage } from 'http'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import pg from 'pg'

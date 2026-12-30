@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Check as CheckI, ChevronDown, ChevronUp, Eye, EyeOff, Lock, LockOpen, Plus, Trash2, X } from 'lucide-react'
-import type { Blend, Doc, FilterUse, Layer, RGB, SubPath } from '../types'
-import { act, brushOf, doc, edit, fail, open, opt, ps, pset, say, setOpt, usePhoto, type Dlg } from '../store'
+import { Check as CheckI, Eye, EyeOff, Lock, LockOpen, Plus, Trash2, X } from 'lucide-react'
+import type { Blend, Doc, FilterUse, RGB, SubPath } from '../types'
+import { act, brushOf, doc, edit, fail, open, ps, pset, say, setOpt, usePhoto, type Dlg } from '../store'
 import { adjDef, mkAdjust } from '../adjust'
 import { filter, FILTERS } from '../filters'
 import { defaults } from '../filters/kit'
-import { adjustJob, chain, clearPreview, filterJob, preview, run, through } from '../proc'
+import { adjustJob, chain, clearPreview, filterJob, preview, run } from '../proc'
 import * as O from '../ops'
 import { cmd } from '../actions'
-import { active, chosen, find, mapL, mkLayer, nextName, patch, put, walk } from '../doc'
+import { find, mkLayer, nextName, patch, put, walk } from '../doc'
 import { exportAs, newDoc, render, roomFor, type Kind } from '../io/files'
 import { saveOwn } from '../io/keep'
 import { AdjustPanel } from './adjusts'
@@ -19,11 +19,10 @@ import { BlendSel, Check, cx, drag, NumBox, Params, Row, Seg, Sel, Sw, usePhone 
 import { GALLERY, menus, togglePanel } from './menus'
 import { TOOLS } from './defs'
 import { setTool } from '../tools'
-import { gpu, seen, flat, invalidate } from '../engine'
+import { gpu, seen, flat } from '../engine'
 import { mkSel, combine } from '../select'
 import { run as algo } from '../algo/client'
 import { WARPS, WARP_NAMES } from '../transform'
-import { typing } from '../typing'
 import { ownTips, strokePath } from '../paintops'
 import { flat as flatPath } from '../path'
 import { mkBrush } from '../presets/brushes'
@@ -35,7 +34,7 @@ import { mixChannels } from '../calc'
 import { GUIDES } from './guides'
 import { FilterGrid } from './pics'
 
-export const shut = () => pset({ dlg: null })
+const shut = () => pset({ dlg: null })
 /** A window that can be dragged around so the picture stays in view. On phones it's a sheet at the bottom. */
 export function Win({ title, children, close = shut, ok, okText = 'OK', foot, w = 340, low }: { title: string; children: ReactNode; close?: () => void; ok?: () => void; okText?: string; foot?: ReactNode; w?: number; low?: boolean }) {
   const phone = usePhone(), [p, setP] = useState<[number, number] | null>(null), el = useRef<HTMLDivElement>(null)
@@ -46,7 +45,7 @@ export function Win({ title, children, close = shut, ok, okText = 'OK', foot, w 
     <div className="pdb">{children}</div>{!phone && (ok || foot) && <footer>{foot}<span className="sp" />{ok && <><button className="b2" onClick={close}>Cancel</button><button className="b2 pri" onClick={ok}>{okText}</button></>}</footer>}{phone && foot && <footer>{foot}</footer>}</div>
 }
 /** Try something on the layer while its settings change. */
-export function useTry(make: () => ReturnType<typeof run> | null, deps: unknown[], on = true) { const t = useRef(0); useEffect(() => { cancelAnimationFrame(t.current); t.current = requestAnimationFrame(() => { const l = act(); if (!l) return; if (!on) return clearPreview(); try { const o = make(); if (o) preview(doc(), l, o); else clearPreview() } catch (e) { fail(e) } }) }, [...deps, on]); useEffect(() => () => { cancelAnimationFrame(t.current); clearPreview() }, []) }
+function useTry(make: () => ReturnType<typeof run> | null, deps: unknown[], on = true) { const t = useRef(0); useEffect(() => { cancelAnimationFrame(t.current); t.current = requestAnimationFrame(() => { const l = act(); if (!l) return; if (!on) return clearPreview(); try { const o = make(); if (o) preview(doc(), l, o); else clearPreview() } catch (e) { fail(e) } }) }, [...deps, on]); useEffect(() => () => { cancelAnimationFrame(t.current); clearPreview() }, []) }
 const Foot = ({ on, set, reset }: { on: boolean; set: (v: boolean) => void; reset?: () => void }) => <><Check name="Preview" v={on} on={set} />{reset && <button className="b2 lite" onClick={reset}>Reset</button>}</>
 const where = () => doc().on === 'mask' && act()?.mask ? 'mask' as const : 'pix' as const
 /** Smart objects are tried on what they show now, before other filters on top. */
@@ -149,5 +148,5 @@ export function Dialogs() {
   if (d && (has || d.k === 'new' || d.k === 'keys' || d.k === 'find' || d.k === 'guidesteps')) body = d.k === 'filter' ? <FilterDlg key={d.id + (d.use ?? '')} d={d} /> : d.k === 'adjust' ? <AdjustDlg key={d.a} d={d} /> : d.k === 'style' ? <StyleDialog d={d} /> : SMALL[d.k]?.(d)
   return <>{body}{pc && <ColorDialog key={pc.title} {...pc} />}</>
 }
-export { active, BlendSel, chosen, ChevronDown, ChevronUp, invalidate, mapL, opt, through, typing }
-export type { Layer }
+
+

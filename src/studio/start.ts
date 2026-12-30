@@ -2,13 +2,13 @@ import { uid } from '../core/anim'
 import { mkLayer, pr } from '../core/factory'
 import type { Layer } from '../core/types'
 import { assetBlob, io, probe } from '../engine/media'
-import { desktop, idb, safeName } from '../ui/platform'
+import { idb, safeName } from '../ui/platform'
 import { comp, edit as editProject, fail, get, set, toast } from '../ui/store'
 import { preview } from '../ui/playback'
 import { render } from './engine'
 import { takeSound, wav } from './extract'
-import { flush, loadSong, openKept } from './keep'
-import { beats, type Song } from './song'
+import { flush, loadSong } from './keep'
+import { beats } from './song'
 import { deck } from './deck'
 import { keepSound, newBeat, openSong, songOf, ss, put } from './store'
 
@@ -40,4 +40,4 @@ export async function toProject() {
 }
 /** Leave the studio: back to the project it was opened from, or home. */
 export async function leaveStudio() { deck.close(); put({ playing: false }); const s = ss().song; await flush(); set({ view: s?.from && get().project.id === s.from.project && get().project.comps[s.from.comp] ? 'edit' : 'home' }) }
-export { desktop, openKept, type Song }
+

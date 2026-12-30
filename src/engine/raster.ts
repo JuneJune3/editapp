@@ -1,8 +1,8 @@
-import type { Comp, Layer, MaskPoint } from '../core/types'
-import { num, vec, bezier, evalProp } from '../core/anim'
+import type { Layer, MaskPoint } from '../core/types'
+import { num, vec, bezier } from '../core/anim'
 import { capsSame, pieces } from '../core/textmarks'
 
-export const css = (c: number[], a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`
+const css = (c: number[], a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`
 type Ctx = OffscreenCanvasRenderingContext2D
 export function canvas(w: number, h: number) { const c = new OffscreenCanvas(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); return { c, x: c.getContext('2d', { willReadFrequently: false })! as Ctx } }
 
@@ -70,7 +70,7 @@ export function layoutText(l: Layer, comp: { w: number; h: number }, lt: number)
   return { lines: raw.map((s, i) => ({ s, w: ws[i], x: x0 + (d.align === 'center' ? (W - ws[i]) / 2 : d.align === 'right' ? W - ws[i] : 0), y: y0 + i * lead, at: (from += s.length + 1) - s.length - 1 })), w: W, h: H, size, font, lead, track }
 }
 /** Which word is being said, and how long ago it started. Times that don't match the words any more (someone edited them) are spread out evenly. */
-export function litAt(l: Layer, lt: number, n: number): { i: number; since: number } {
+function litAt(l: Layer, lt: number, n: number): { i: number; since: number } {
   let w = l.text!.words ?? []; if (!w.length || !n) return { i: -1, since: 0 }
   if (w.length !== n) { const a = w[0][0], b = w.at(-1)![1], d = (b - a) / n; w = Array.from({ length: n }, (_, i) => [a + i * d, a + (i + 1) * d]) }
   let i = -1; for (let k = 0; k < n; k++) if (lt >= w[k][0] - 1e-3) i = k
@@ -179,7 +179,7 @@ export function flatten(pts: MaskPoint[], closed: boolean, steps = 24): number[]
   return o
 }
 /** Outline(s) centred on 0,0. */
-export function shapePaths(l: Layer, lt: number): { pts: number[][]; closed: boolean }[] {
+function shapePaths(l: Layer, lt: number): { pts: number[][]; closed: boolean }[] {
   const s = l.shape!, w = num(l.p.w, lt, 300) / 2, h = num(l.p.h, lt, 300) / 2, k = s.kind
   const poly = (n: number, inner = 0) => { const o: number[][] = [], m = inner ? n * 2 : n; for (let i = 0; i < m; i++) { const a = i / m * Math.PI * 2 - Math.PI / 2, r = inner && i % 2 ? inner : 1; o.push([Math.cos(a) * w * r, Math.sin(a) * h * r]) } return o }
   const unit = (p: number[][]) => p.map(([x, y]) => [x * w, y * h])
@@ -256,5 +256,5 @@ export function drawMasks(l: Layer, w: number, h: number, t: number, s: number) 
   })
   return c
 }
-export { evalProp }
-export type { Comp }
+
+

@@ -32,7 +32,7 @@ export function bareDoc(doc: Project): Project {
   for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.asset) l.asset = to.get(l.asset) ?? l.asset
   return p
 }
-export const spotName = (a: Asset, i: number) => `${a.kind === 'audio' ? 'Song' : a.kind === 'image' ? 'Photo' : 'Clip'} ${i + 1}`
+const spotName = (a: Asset, i: number) => `${a.kind === 'audio' ? 'Song' : a.kind === 'image' ? 'Photo' : 'Clip'} ${i + 1}`
 /** The spots an edit would have, in order. */
 export const spotsOf = (p: Project, compId: string) => Object.values(toTemplateDoc(p, compId).doc.assets).map(a => ({ ...a, at: first(p, compId, a.id) }))
 

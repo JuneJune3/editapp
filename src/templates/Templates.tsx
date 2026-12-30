@@ -1,13 +1,11 @@
-import { UsesPlus } from '../plus/PlusSheet'
 import { create } from 'zustand'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BadgeCheck, Bookmark, BookmarkCheck, Check, ChevronLeft, CloudOff, Ellipsis, Film, Image as ImageIcon, Images, LayoutTemplate, Link2, Music2, Plus, Search, Shuffle, Sparkles, Users, X } from 'lucide-react'
-import { cx, Fan, popup } from '../ui/bits'
+import { BadgeCheck, Check, ChevronLeft, CloudOff, Film, Image as ImageIcon, Images, LayoutTemplate, Link2, Music2, Plus, Search, Shuffle, Sparkles, Users, X } from 'lucide-react'
+import { cx, Fan } from '../ui/bits'
 import { edit, fail, get, set, toast, useS } from '../ui/store'
 import { pickFiles } from '../ui/platform'
 import { useAcc } from '../cloud/supa'
 import { Face, openPanel, shareLink } from '../cloud/Cloud'
-import { report } from '../cloud/friends'
 import { linkTo } from '../cloud/linkparse'
 import { doors } from '../cloud/links'
 import { useNet } from '../cloud/net'
@@ -16,15 +14,15 @@ import { CreditsLine } from '../ai/ready'
 import { moveMarks } from '../core/textmarks'
 import { season } from '../core/season'
 import { preview } from '../ui/playback'
-import { applyCreator, emptySlots, feed, fillAll, fillSlot, isReady, myCreator, oneTemplate, readyMade, removeTemplate, saveForLater, useFill, useTemplates, MOST, type Creator, type Sort, type Template } from './api'
-import { forgetTemplate, isOwn, savedTemplates } from './saved'
+import { applyCreator, emptySlots, feed, fillAll, fillSlot, isReady, myCreator, oneTemplate, readyMade, useFill, useTemplates, MOST, type Creator, type Sort, type Template } from './api'
+import { isOwn, savedTemplates } from './saved'
 import { Make } from './Make'
 import { Watch } from './Watch'
-import { again, go, leave, makeTemplate, n, need, openCreator, openTemplate, openTemplates, secs, Shell, ui } from './shell'
+import { go, leave, makeTemplate, n, need, openCreator, openTemplate, openTemplates, secs, Shell, ui } from './shell'
 import { allWords } from './doc'
 import './templates.css'
 
-export { makeTemplate, openCreator, openTemplate, openTemplates }
+export { makeTemplate,   openTemplates }
 doors.template = id => void oneTemplate(id).then(t => t ? (openTemplate(t), ui.setState({ page: true })) : toast('That template isn’t there any more.', true)).catch(fail)
 doors.creator = openCreator
 

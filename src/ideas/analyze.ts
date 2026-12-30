@@ -9,16 +9,16 @@ import { detectBeats, monoOf } from '../engine/audio'
 export type Kind = 'cut' | 'flash' | 'dark' | 'negative' | 'zoom' | 'push' | 'shake' | 'whip' | 'spin' | 'blur' | 'split' | 'slow' | 'fast' | 'freeze' | 'bw'
 export interface Use { group: 'preset' | 'transition' | 'effect' | 'velocity'; id: string; name: string }
 export interface Moment { t: number; end: number; kind: Kind; say: string; how: string; use?: Use }
-export interface Look { say: string[]; colors: string[]; use: Use[] }
+interface Look { say: string[]; colors: string[]; use: Use[] }
 export interface Study { dur: number; fps: number; w: number; h: number; cuts: number[]; beats: number[]; bpm: number; onBeat: number; moments: Moment[]; look: Look; bars: boolean }
 
 // ---- one small picture per frame --------------------------------------------------------------
-export const N = 96
+const N = 96
 const B = 16, R = 7   // blocks of 16 pixels, looked for up to 7 pixels away
-export interface Shot { t: number; g: Uint8Array; luma: number; sat: number; sharp: number; con: number; hist: Float32Array; rb: number; dup: number; dx: number; dy: number; zoom: number; rot: number; move: number; lost: number }
+interface Shot { t: number; g: Uint8Array; luma: number; sat: number; sharp: number; con: number; hist: Float32Array; rb: number; dup: number; dx: number; dy: number; zoom: number; rot: number; move: number; lost: number }
 
 /** Boil a small RGBA picture down to numbers, and work out how it moved since the last one. */
-export function look(px: Uint8ClampedArray, t: number, prev: Shot | null): Shot {
+function look(px: Uint8ClampedArray, t: number, prev: Shot | null): Shot {
   const n = N * N, g = new Uint8Array(n), hist = new Float32Array(64); let L = 0, S = 0, L2 = 0
   for (let i = 0, j = 0; i < n; i++, j += 4) {
     const r = px[j], q = px[j + 1], b = px[j + 2], y = (r * 77 + q * 150 + b * 29) >> 8, mx = r > q ? (r > b ? r : b) : q > b ? q : b, mn = r < q ? (r < b ? r : b) : q < b ? q : b
@@ -81,15 +81,15 @@ function motion(a: Uint8Array, b: Uint8Array, out: Shot) {
 
 // ---- reading the story ------------------------------------------------------------------------
 const P = (id: string, name: string): Use => ({ group: 'preset', id, name }), T = (id: string, name: string): Use => ({ group: 'transition', id, name }), E = (id: string, name: string): Use => ({ group: 'effect', id, name }), V = (id: string, name: string): Use => ({ group: 'velocity', id, name })
-export const med = (a: number[]) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
+const med = (a: number[]) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] }
 const apart = (a: Shot, b: Shot) => { let d = 0; for (let i = 0; i < 64; i++) d += Math.abs(a.hist[i] - b.hist[i]); return d / 2 }
 /** Alike when compared by shape, not brightness: 1 the same, 0 unrelated, -1 a negative. */
-export function alike(a: Shot, b: Shot): number { const n = a.g.length, ma = a.luma * 255, mb = b.luma * 255; let p = 0, q = 0, r = 0; for (let i = 0; i < n; i += 2) { const x = a.g[i] - ma, y = b.g[i] - mb; p += x * y; q += x * x; r += y * y } return q && r ? p / Math.sqrt(q * r) : 0 }
+function alike(a: Shot, b: Shot): number { const n = a.g.length, ma = a.luma * 255, mb = b.luma * 255; let p = 0, q = 0, r = 0; for (let i = 0; i < n; i += 2) { const x = a.g[i] - ma, y = b.g[i] - mb; p += x * y; q += x * x; r += y * y } return q && r ? p / Math.sqrt(q * r) : 0 }
 const hex = (r: number, g: number, b: number) => '#' + [r, g, b].map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('')
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`
 const secs = (x: number) => x < .095 ? 'a few frames' : `${x < 1 ? Math.round(x * 10) / 10 || .1 : Math.round(x * 10) / 10} s`
 
-export function tell(f: Shot[], fps: number): { cuts: number[]; moments: Moment[] } {
+function tell(f: Shot[], fps: number): { cuts: number[]; moments: Moment[] } {
   const n = f.length, dt = 1 / fps, out: Moment[] = []; if (n < 3) return { cuts: [], moments: [] }
   const lum = f.map(s => s.luma), base = (i: number, w = Math.round(fps * .5)) => med(lum.slice(Math.max(0, i - w), Math.min(n, i + w + 1)))
   // bright and dark hits first, because a cut can hide inside one
@@ -121,7 +121,6 @@ export function tell(f: Shot[], fps: number): { cuts: number[]; moments: Moment[
   const run = (get: (s: Shot) => number, floor: number, total: number, longest: number, f2: (a: number, b: number, sum: number) => void) => {
     for (let i = 1; i < n; i++) { const s = Math.sign(get(f[i])); if (!s || Math.abs(get(f[i])) < floor || isCut.has(i) || covered[i] || f[i].lost > .7) continue; let e = i, sum = get(f[i]); while (e + 1 < n && !isCut.has(e + 1) && !covered[e + 1] && Math.sign(get(f[e + 1])) === s && Math.abs(get(f[e + 1])) >= floor * .55) { e++; sum += get(f[e]) } if (Math.abs(sum) >= total && (e - i + 1) * dt <= longest) f2(i, e, sum); i = e }
   }
-  const smooth = (i: number, k: (s: Shot) => number) => { let s = 0, m = 0; for (let j = Math.max(1, i - 1); j <= Math.min(n - 1, i + 1); j++) { s += k(f[j]); m++ } return s / m }
   const osc = (a: number, b: number) => { let turns = 0, amp = 0, px = 0, py = 0; for (let i = Math.max(1, a); i <= Math.min(n - 1, b); i++) { const { dx, dy } = f[i]; if (Math.abs(dx) > .006) { if (px && Math.sign(dx) !== px) turns++; px = Math.sign(dx) } if (Math.abs(dy) > .006) { if (py && Math.sign(dy) !== py) turns++; py = Math.sign(dy) } amp = Math.max(amp, Math.hypot(dx, dy)) } return { turns, amp } }
   const win = Math.max(4, Math.round(fps * .4))
   for (let i = 1; i + win < n; i++) { const o = osc(i, i + win); if (o.turns >= 4 && o.amp > .012) { let e = i + win; while (e + 1 < n && osc(e - win + 1, e + 1).turns >= 3) e++; const strong = (j: number) => Math.hypot(f[j].dx, f[j].dy) > o.amp * .28; let s = i; while (s < e && !strong(s)) s++; const last = e; while (e > s && !strong(e)) e--; const big = o.amp > .045; add({ t: f[s].t, end: f[e].t, kind: 'shake', say: big ? 'Hard shake' : 'Shake', how: `The picture jolts back and forth for ${secs((e - s) * dt)}`, use: big ? P('impact', 'Impact shake') : o.amp > .022 ? P('twitch', 'Twitch') : P('handheld', 'Handheld') }); i = last } }
@@ -163,7 +162,7 @@ export function tell(f: Shot[], fps: number): { cuts: number[]; moments: Moment[
 }
 
 /** Put the overall color into words, with the closest tools. Pixels come from a handful of frames. */
-export function readLook(px: Uint8ClampedArray[]): { look: Look; bars: boolean } {
+function readLook(px: Uint8ClampedArray[]): { look: Look; bars: boolean } {
   let n = 0, L = 0, L2 = 0, S = 0; const sh = [0, 0, 0, 0], hi = [0, 0, 0, 0], bins = new Map<number, number[]>()
   for (const p of px) for (let j = 0; j < p.length; j += 8) {
     const r = p[j], g = p[j + 1], b = p[j + 2], y = (r * 77 + g * 150 + b * 29) / 256, mx = Math.max(r, g, b), mn = Math.min(r, g, b); n++; L += y; L2 += y * y; S += mx > 20 ? (mx - mn) / mx : 0

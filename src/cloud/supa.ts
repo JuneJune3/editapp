@@ -5,11 +5,10 @@ import { fail } from '../ui/store'
 import { googleDirect, googleUrl, readAnswer } from './google'
 
 /** The EditApp project on Supabase. The key below is the public one: it is meant to ship in the app, and on its own it opens nothing. */
-export const SUPA_URL: string = import.meta.env.VITE_SUPA_URL ?? 'https://dkvcuzqrjramglugridj.supabase.co'
+const SUPA_URL: string = import.meta.env.VITE_SUPA_URL ?? 'https://dkvcuzqrjramglugridj.supabase.co'
 const SUPA_KEY = 'sb_publishable_7ZzMmbkmlpEc9bes5-CpvA_6w9Zyl6d'
 /** Desktop and Android come back through this, which the system hands to the app. */
-export const BACK = 'editapp://auth'
-export const MAX_PEOPLE = 5
+const BACK = 'editapp://auth'
 
 export type Provider = 'google' | 'discord'
 export interface Person { id: string; name: string; avatar?: string | null }
@@ -156,4 +155,4 @@ export async function signOut() {
 }
 
 /** Drop the sign-in bits from the address bar once the web app has read them. */
-export const clean = () => history.replaceState(null, '', location.origin + location.pathname)
+const clean = () => history.replaceState(null, '', location.origin + location.pathname)

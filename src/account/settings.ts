@@ -28,7 +28,7 @@ export interface Settings {
 }
 export interface OutDef { fmt: Fmt; h: number; fps: number; q: number; gw: number; gf: number; pic: 'png' | 'jpeg'; clear: boolean }
 export type Fmt = 'video' | 'gif' | 'frames' | 'frame' | 'bundle' | 'xml' | 'template'
-export const DEFAULTS: Settings = { sync: true, ending: false, ease: true, sounds: true, mic: '', res: 1080, updates: true, beta: false, here: 'offline', accent: '', out: null }
+const DEFAULTS: Settings = { sync: true, ending: false, ease: true, sounds: true, mic: '', res: 1080, updates: true, beta: false, here: 'offline', accent: '', out: null }
 export const useSettings = create<Settings & { ready: boolean }>(() => ({ ...DEFAULTS, ready: false }))
 export const setting = <K extends keyof Settings>(k: K) => useSettings.getState()[k]
 export async function loadSettings() { useSettings.setState({ ...DEFAULTS, ...(await getData<Partial<Settings>>('settings', {})), ready: true }) }

@@ -5,7 +5,7 @@ import { lookAt } from './frames'
 /** Finds the lively, sharp, well-lit parts of your clips and puts them in a row. Looks at tiny pictures only, so it's quick on a phone. */
 export interface Rated { every: number; s: number[] }
 /** Judge small black-and-white pictures: moving is good, a shaky blur or a dark one isn't. */
-export function judge(g: Float32Array, was: Float32Array | null, w: number, h: number): { move: number; sharp: number; light: number } {
+function judge(g: Float32Array, was: Float32Array | null, w: number, h: number): { move: number; sharp: number; light: number } {
   let move = 0, sharp = 0, sum = 0; const n = w * h
   for (let i = 0; i < n; i++) { sum += g[i]; if (was) move += Math.abs(g[i] - was[i]) }
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; sharp += Math.abs(4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]) }

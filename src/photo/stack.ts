@@ -1,6 +1,6 @@
 import type { Layer, SubPath } from './types'
-import { act, doc, edit, fail, pset, say } from './store'
-import { chosen, find, mkDoc, mkLayer, nextName, patch, put } from './doc'
+import { act, doc, edit, fail, pset } from './store'
+import { chosen, mkDoc, mkLayer, patch, put } from './doc'
 import { flat } from './engine'
 import * as O from './ops'
 import { run as algo } from './algo/client'
@@ -32,4 +32,4 @@ export const replaceInner = async () => { const l = act(), [f] = await pickFiles
 const pixDo = (label: string, f: (px: Uint8ClampedArray, w: number, h: number) => Uint8ClampedArray | Promise<Uint8ClampedArray>) => busy('Working', async () => { const l = act(); if (!O.paintable(l, 'pix') || !l.pix?.box) return; const b = l.pix.box, w = b[2] - b[0], h = b[3] - b[1], o = await f(l.pix.read(b[0], b[1], w, h), w, h); edit(label, d => patch(d, l.id, q => ({ ...q, pix: q.pix!.write(b[0], b[1], w, h, o) }))) })
 export const defringe = () => pixDo('Clean Up Edge Colors', (px, w, h) => { const a = new Uint8Array(w * h); for (let i = 0; i < a.length; i++) a[i] = px[i * 4 + 3]; return algo('decontaminate', px, w, h, a, 1) })
 export const unmatte = (m: 0 | 1) => pixDo(m ? 'Remove White Matte' : 'Remove Black Matte', px => { for (let i = 0; i < px.length; i += 4) { const a = px[i + 3] / 255; if (a > 0 && a < 1) for (let k = 0; k < 3; k++) px[i + k] = (px[i + k] - m * 255 * (1 - a)) / a } return px })
-export { find, nextName, say }
+

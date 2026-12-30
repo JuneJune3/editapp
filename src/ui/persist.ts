@@ -58,7 +58,7 @@ export async function confirmLeave(): Promise<boolean> {
 
 /** Crash safety: a rolling copy of unsaved work, offered on the next start. */
 let timer: ReturnType<typeof setTimeout> | undefined
-export function startAutosave() {
+function startAutosave() {
   useS.subscribe((s, p) => {
     if (s.project === p.project || s.view !== 'edit') return
     clearTimeout(timer)

@@ -13,7 +13,7 @@ import { leaveStudio } from '../start'
 import { ask } from './parts'
 
 const mins = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
-export async function openFiles(l: File[], pane: 'remix' | 'song' = 'remix') {
+async function openFiles(l: File[], pane: 'remix' | 'song' = 'remix') {
   if (!l.length) return; try { if (l.length === 1 && /\.(editsong|zip)$/i.test(l[0].name)) { const s = await fromFile(l[0]); if (s) return openSong(s, 'song') } const { got, bad } = await takeAll(l, busy => set({ busy })); if (bad.length) toast(bad[0], true); if (got.length) openSong(songOf(got.map(keepSound)), got.length > 1 ? 'song' : pane) } catch (e) { fail(e) } finally { set({ busy: null }) }
 }
 /** The studio's own front page. */

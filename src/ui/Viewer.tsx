@@ -11,7 +11,7 @@ import { Btn, cx, drag, Pick, popup, type Item } from './bits'
 import { desktop, download, safeName } from './platform'
 import { preview, usePreviewTick, useTime } from './playback'
 import { add } from './Props'
-import { addLayer, comp, edit, editLayers, editMask, fail, get, importMedia, newLayer, placeAssets, placeComp, seek, set, setProp, step, toast, useS } from './store'
+import { addLayer, editMask, fail, get, importMedia, newLayer, placeAssets, placeComp, seek, set, setProp, step, toast, useS } from './store'
 import { mkLayer, pr } from '../core/factory'
 import { Cursors } from '../cloud/Cloud'
 import { point, useRoom } from '../cloud/room'
@@ -149,7 +149,7 @@ export function Viewer() {
   const save = async () => { try { const b = await preview.still(), n = `${safeName(c.name)} ${tc(get().time, c.fps).replace(/:/g, '-')}.png`; if (desktop) { if (await desktop.saveFile(n, 'png', new Uint8Array(await b.arrayBuffer()))) toast('Frame saved') } else download(n, b) } catch (e) { fail(e) } }
   const cursor = { select: 'default', hand: 'grab', zoom: 'zoom-in', rotate: 'default', anchor: 'default', shape: 'crosshair', pen: 'crosshair', mask: 'crosshair', text: 'text', camera: 'move' }[tool]
   return <div className="viewer">
-    <div className="stage" ref={box} style={{ cursor }} onPointerDown={down} onPointerMove={e => { const [x, y] = at(e); point(x >= 0 && y >= 0 && x <= c.w && y <= c.h ? x : undefined, y) }} onPointerLeave={() => point()} onContextMenu={ctx} onDragOver={e => e.preventDefault()} onDrop={drop} onDoubleClick={e => { const l = hit(c, ...at(e), get().time); if (l?.type === 'text') { set({ sel: [l.id], tab: 'fx' }); setTimeout(() => { const b = document.getElementById('textbox') as HTMLTextAreaElement | null; b?.focus(); b?.select() }, 30) } else if (l?.type === 'comp') { set({ time: Math.max(0, get().time - l.start) }); import('./store').then(s => s.openComp(l.comp!)) } }}>
+    <div className="stage" ref={box} style={{ cursor }} onPointerDown={down} onPointerMove={e => { const [x, y] = at(e); point(x >= 0 && y >= 0 && x <= c.w && y <= c.h ? x : undefined, y) }} onPointerLeave={() => point()} onContextMenu={ctx} onDragOver={e => e.preventDefault()} onDrop={drop} onDoubleClick={e => { const l = hit(c, ...at(e), get().time); if (l?.type === 'text') { set({ sel: [l.id], tab: 'fx' }); setTimeout(() => { const b = document.getElementById('textbox') as HTMLTextAreaElement | null; b?.focus(); b?.select() }, 30) } else if (l?.type === 'comp') { set({ time: Math.max(0, get().time - l.start) }); void import('./store').then(s => s.openComp(l.comp!)) } }}>
       <canvas ref={cv} className="screen" style={{ left: ox, top: oy, width: c.w * z, height: c.h * z, imageRendering: z > 3 ? 'pixelated' : 'auto' }} />
       <svg className="over">
         {guides && <g className="guide"><path d={[1, 2].map(i => `M${ox + c.w * z * i / 3} ${oy}v${c.h * z}M${ox} ${oy + c.h * z * i / 3}h${c.w * z}`).join('')} /><rect x={ox + c.w * z * .05} y={oy + c.h * z * .05} width={c.w * z * .9} height={c.h * z * .9} /></g>}
@@ -184,4 +184,4 @@ export function Viewer() {
 let menuFn: (has: boolean) => Item[] = () => []
 export const setLayerMenu = (f: typeof menuFn) => { menuFn = f }
 export const layerMenu = (has: boolean) => menuFn(has)
-export { edit, editLayers, comp }
+

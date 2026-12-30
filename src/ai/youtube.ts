@@ -14,7 +14,7 @@ import { getData, setData } from '../ui/platform'
  * Until YouTube has audited the API project, it locks every upload as private, for good.
  * So connecting stays closed to everyone but the app owner until then (see useYouTube).
  */
-export const YT_SCOPE = 'https://www.googleapis.com/auth/youtube.upload'
+const YT_SCOPE = 'https://www.googleapis.com/auth/youtube.upload'
 
 /** 'ready': can upload now; 'expired': connected before, needs a quick reconnect; 'no': never connected. */
 export async function youtubeState(): Promise<'ready' | 'expired' | 'no'> {
@@ -22,7 +22,6 @@ export async function youtubeState(): Promise<'ready' | 'expired' | 'no'> {
   if (await providerToken()) return 'ready'
   return (await getData<boolean>('yt-connected', false)) ? 'expired' : 'no'
 }
-export const youtubeReady = async () => (await youtubeState()) === 'ready'
 
 export async function connectYouTube() {
   if (!me()) throw new Error('Sign in first.')

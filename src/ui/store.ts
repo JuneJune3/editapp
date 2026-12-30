@@ -17,7 +17,7 @@ setAutoFreeze(true)
 enablePatches()   // needed to send changes to the other people in a shared project
 
 export type Tool = 'select' | 'hand' | 'zoom' | 'rotate' | 'anchor' | 'shape' | 'pen' | 'mask' | 'text' | 'camera'
-export type Dialog = null | 'comp' | 'newcomp' | 'export' | 'keys' | 'about' | 'savepreset'
+type Dialog = null | 'comp' | 'newcomp' | 'export' | 'keys' | 'about' | 'savepreset'
 export interface Toast { id: number; text: string; bad?: boolean; act?: { label: string; run: () => void }; /** what it's about, so it can go once that's been seen */ tag?: string }
 interface S {
   view: 'home' | 'edit' | 'photo' | 'studio'; mode: 'mobile' | 'pro' | null; booted: boolean
@@ -133,7 +133,7 @@ function putProp(l: Layer, r: PropRef, p: Prop) {
   if (r.group === 'p') l.p[r.name] = p
   else { const o = r.group === 'fx' ? l.effects.find(e => e.id === r.item) : l.masks.find(m => m.id === r.item); if (o) o.p[r.name] = p }
 }
-export const refKey = (r: PropRef) => `${r.layer}/${r.group}/${r.item ?? ''}/${r.name}`
+const refKey = (r: PropRef) => `${r.layer}/${r.group}/${r.item ?? ''}/${r.name}`
 /** Set a value; animated properties get a keyframe at the playhead. */
 export function setProp(r: PropRef, v: Val, label = 'Change value') {
   const t = get().time
@@ -204,7 +204,6 @@ export function addLayer(l: Layer, label = `Add ${l.type}`) {
   set({ sel: [l.id], tab: 'fx', keys: [] })
 }
 const nextName = (c: Comp, n: string) => { let i = 1; while (c.layers.some(l => l.name === `${n} ${i}`)) i++; return `${n} ${i}` }
-export const cutoff = 3
 export function newLayer(kind: 'text' | 'solid' | 'adjust' | 'null' | 'camera' | 'shape', o: Partial<Layer> = {}, p = {}) {
   const c = comp(), t = get().time, names = { text: 'Text', solid: 'Solid', adjust: 'Adjustment', null: 'Null', camera: 'Camera', shape: 'Shape' }
   const l = mkLayer(kind, c, { name: nextName(c, names[kind]), in: kind === 'camera' ? 0 : t, start: kind === 'camera' ? 0 : t, out: kind === 'text' || kind === 'shape' ? Math.min(c.dur, t + 5) : c.dur, ...o }, kind === 'null' ? [100, 100] : undefined, p)
@@ -282,7 +281,7 @@ export function split(times = [get().time], ids = get().sel) {
 export function trim(side: 'in' | 'out') { const t = get().time, f = 1 / comp().fps; editLayers('Trim', get().sel, l => { if (side === 'in') { if (t < l.out - f / 2) l.in = clampIn(l, t) } else if (t + f > l.in + f / 2) l.out = clampOut(l, t + f) }) }
 export function slideTo(side: 'in' | 'out') { const t = get().time; editLayers('Move layer', get().sel, l => { const d = side === 'in' ? t - l.in : t + 1 / comp().fps - l.out; l.start += d; l.in += d; l.out += d }) }
 /** Media layers can't reveal frames that don't exist (unless speed is keyframed or remapped). */
-export function mediaSpan(l: Layer, p = get().project): [number, number] | null {
+function mediaSpan(l: Layer, p = get().project): [number, number] | null {
   const d = l.asset ? p.assets[l.asset]?.dur : l.comp ? p.comps[l.comp]?.dur : 0
   if (!d || l.type === 'image' || l.remapOn || animated(l.p.speed)) return null
   const s = Math.abs(num(l.p.speed, 0, 100)) / 100
@@ -309,7 +308,7 @@ export function precompose() {
 export function openComp(id: string) { set(s => ({ comp: id, open: s.open.includes(id) ? s.open : [...s.open, id], sel: [], keys: [], fx: null, mask: null, active: null, time: Math.min(s.time, s.project.comps[id].dur - 0.01), playing: false })) }
 export function closeTab(id: string) { const s = get(), open = s.open.filter(x => x !== id); if (!open.length) return; set({ open }); if (s.comp === id) openComp(open[open.length - 1]) }
 /** Would putting comp `inner` inside `outer` loop forever? */
-export function nests(p: Project, inner: string, outer: string): boolean { return inner === outer || p.comps[inner].layers.some(l => l.comp && nests(p, l.comp, outer)) }
+function nests(p: Project, inner: string, outer: string): boolean { return inner === outer || p.comps[inner].layers.some(l => l.comp && nests(p, l.comp, outer)) }
 export function placeComp(id: string, t = get().time) { const s = get(), k = s.project.comps[id]; if (nests(s.project, id, s.comp)) return toast('A comp can’t be placed inside itself', true); addLayer(mkLayer('comp', comp(), { name: k.name, comp: id, start: t, in: t, out: t + k.dur, audio: true }, [k.w, k.h])) }
 export function removeAsset(id: string) { edit('Remove from project', p => { delete p.assets[id]; for (const c of Object.values(p.comps)) c.layers = c.layers.filter(l => l.asset !== id) }); set({ sel: [] }) }
 export function removeComp(id: string) { const s = get(); if (s.project.order.length < 2) return toast('A project needs at least one comp'); edit('Delete comp', p => { delete p.comps[id]; p.order = p.order.filter(x => x !== id); for (const c of Object.values(p.comps)) c.layers = c.layers.filter(l => l.comp !== id) }); if (s.comp === id) restore(get().project) }

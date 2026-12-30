@@ -12,7 +12,7 @@ const list = (pid: string) => 'hist-' + pid, item = (pid: string, id: string) =>
 export const versions = async (pid = get().project.id) => (await getData<Version[]>(list(pid), [])).sort((a, b) => b.at - a.at)
 
 /** Which copies to keep: everything from the last hour, then one an hour for a day, then one a day for a month. */
-export function thin(all: Version[], now: number): Version[] {
+function thin(all: Version[], now: number): Version[] {
   const out: Version[] = [], used = new Set<string>()
   for (const v of [...all].sort((a, b) => b.at - a.at)) {
     const age = (now - v.at) / 36e5, slot = age < 1 ? v.id : age < 24 ? 'h' + Math.floor(v.at / 36e5) : age < 24 * 31 ? 'd' + Math.floor(v.at / 864e5) : null

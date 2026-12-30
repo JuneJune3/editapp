@@ -10,12 +10,12 @@ import { ask, Dial, Meter, Seg, useFrame } from './parts'
 
 const PAN = { id: 'pan', name: 'Left and right', min: -1, max: 1, d: 0 }
 /** Drag anywhere on it. Zero sits at three quarters, like on a real desk. */
-export function Fader({ i, on }: { i: Insert; on: (v: number) => void }) {
+function Fader({ i, on }: { i: Insert; on: (v: number) => void }) {
   const pos = (v: number) => v <= -60 ? 0 : v < -12 ? (v + 60) / 48 * .4 : .4 + (v + 12) / 18 * .6, val = (u: number) => u <= .004 ? -60 : u < .4 ? u / .4 * 48 - 60 : (u - .4) / .6 * 18 - 12, u = pos(i.vol)
   return <div className="au-fader" role="slider" tabIndex={0} aria-label={`${i.name} volume`} aria-valuemin={-60} aria-valuemax={6} aria-valuenow={i.vol} aria-valuetext={i.vol <= -60 ? 'Silent' : `${i.vol.toFixed(1)} dB`} style={{ '--u': u } as React.CSSProperties} onDoubleClick={() => on(0)}
     onPointerDown={e => { if (e.button) return; const h = e.currentTarget.getBoundingClientRect().height - 20; put({ ins: i.id }); drag(e, (_x, dy, ev) => { const v = val(Math.max(0, Math.min(1, u - dy / h * (ev.shiftKey ? .2 : 1)))); on(Math.abs(v) < .35 ? 0 : Math.round(v * 10) / 10) }, settleEdit, 'ns-resize') }} onKeyDown={e => { const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0; if (d) { e.preventDefault(); e.stopPropagation(); on(Math.max(-60, Math.min(6, i.vol + d))) } }}><i /><b /></div>
 }
-export function Rack({ id, touch }: { id: string; touch?: boolean }) {
+function Rack({ id, touch }: { id: string; touch?: boolean }) {
   const s = useStudio(q => q.song)!, i = s.ins.find(x => x.id === id) ?? s.ins[0], own = useOwn(o => o.chains), open = useStudio(q => q.fx), full = useFull(f => f.on), [more, setMore] = useState<string[]>([]), cv = useRef<HTMLCanvasElement>(null), data = useRef(new Uint8Array(512))
   useFrame(() => { const c = cv.current; if (!c || !c.offsetParent) return; const x = c.getContext('2d')!, w = c.width = c.clientWidth, h = c.height = 46; if (deck.playing) deck.spectrum(i.id, data.current); else for (let k = 0; k < 512; k++) data.current[k] *= .9; x.fillStyle = HUES[i.c]; const n = Math.floor(w / 5); for (let k = 0; k < n; k++) { const f = 30 * (600 ** (k / n)), b = Math.min(511, Math.round(f / 24000 * 512)), v = data.current[b] / 255, y = Math.max(1.5, v * h); x.globalAlpha = .25 + v * .75; x.fillRect(k * 5, h - y, 3.5, y) } })
   const add = (e: React.MouseEvent) => { const b = e.currentTarget.getBoundingClientRect(); popup([...new Set(Object.values(FXS).map(f => f.group))].map(g => ({ label: g, sub: Object.entries(FXS).filter(([, f]) => f.group === g).map(([k, f]) => ({ label: f.name, run: () => addFx(i.id, k) })) })), b.left, b.bottom + 4, 170) }

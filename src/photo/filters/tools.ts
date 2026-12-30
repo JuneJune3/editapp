@@ -2,7 +2,7 @@ import type { RT, Tex, Uni } from '../../engine/gl'
 import { pass, type FCtx, type FilterDef, type Group } from './kit'
 import type { Param } from '../types'
 
-export type P = Record<string, any>
+type P = Record<string, any>
 type Us = Record<string, Uni>
 type Out = { w?: number; h?: number; hdr?: boolean }
 export const rad = (d: number) => d * Math.PI / 180
@@ -72,7 +72,7 @@ export class Work {
   end(r: RT | null) { for (const t of this.all) if (t !== r) this.c.g.free(t); this.all.clear() }
 }
 type Run = (t: Work, p: P, src: RT, c: FCtx) => RT
-export const run = (f: Run): FilterDef['run'] => (c, src, p) => { const t = new Work(c, src); try { let r = f(t, p, src, c); if (r === src) r = t.out(src, COPY); t.end(r); return r } catch (e) { t.end(null); throw e } }
+const run = (f: Run): FilterDef['run'] => (c, src, p) => { const t = new Work(c, src); try { let r = f(t, p, src, c); if (r === src) r = t.out(src, COPY); t.end(r); return r } catch (e) { t.end(null); throw e } }
 export const def = (id: string, name: string, group: Group, params: Param[], f: Run, more: Partial<FilterDef> = {}): FilterDef => ({ id, name, group, params, run: run(f), ...more })
 
 // ---- which way things run in the picture

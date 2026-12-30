@@ -10,7 +10,7 @@ export function holes(heard: [number, number][], [a, b]: [number, number]): [num
   if (b - t > 1 || (!out.length && t === a && b > a)) out.push([t, b])
   return out
 }
-export const spreadOut = (s: Seg): Word[] => { if (s.words?.length) return s.words; const w = s.text.split(/\s+/).filter(Boolean), d = (s.end - s.start) / Math.max(1, w.length); return w.map((x, i) => ({ start: s.start + i * d, end: s.start + (i + 1) * d, word: x })) }
+const spreadOut = (s: Seg): Word[] => { if (s.words?.length) return s.words; const w = s.text.split(/\s+/).filter(Boolean), d = (s.end - s.start) / Math.max(1, w.length); return w.map((x, i) => ({ start: s.start + i * d, end: s.start + (i + 1) * d, word: x })) }
 /** Only what's said inside a stretch of time, also when a sentence starts before it or runs past it. */
 export function cutOut(segs: Seg[], [a, b]: [number, number]): Seg[] {
   return segs.flatMap(s => { if (s.end <= a || s.start >= b) return []; if (s.start >= a - .05 && s.end <= b + .05) return [s]; const w = spreadOut(s).filter(x => (x.start + x.end) / 2 >= a && (x.start + x.end) / 2 < b); return w.length ? [{ start: w[0].start, end: w.at(-1)!.end, text: w.map(x => x.word).join(' '), words: w }] : [] })

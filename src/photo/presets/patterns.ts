@@ -1,5 +1,5 @@
 /** Tiles that repeat without seams, drawn from code. u and v run 0 to 1 across the tile. */
-import { TAU, cells, clamp, fbm, hash, lerp, noise, rng, smooth } from './noise'
+import { TAU, cells, clamp, fbm, hash, lerp, rng, smooth } from './noise'
 
 type C = number[]
 type Px = (u: number, v: number, x: number, y: number) => C

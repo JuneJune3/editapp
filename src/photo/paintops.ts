@@ -38,7 +38,7 @@ export const lastPoint = () => lastEnd?.id === doc().id ? lastEnd : null
 /** Start painting with whichever brush tool is on. */
 export function paintStart(x: number, y: number, p = 1, o: { tool?: ToolId; brush?: Partial<Brush>; from?: { x: number; y: number } | null; seed?: number } = {}): Paint | null {
   const s = ps(), t = o.tool ?? s.tool, d = doc(), b0 = brushOf(t, s); if (!b0) return null; const brush = { ...b0, ...o.brush }
-  const quick = !!d.quick; let l = act()
+  const quick = !!d.quick; const l = act()
   // healing onto an empty layer reads what's visible instead
   const cur = opt(t, 'sample', t === 'heal' || t === 'clone' ? 'layer' : 'layer'), heals = t === 'spot' || t === 'heal'
   if (!quick && !paintable(l)) return null

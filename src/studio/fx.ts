@@ -36,7 +36,7 @@ function room(len: number, dark: number): AudioBuffer {
   for (let ch = 0; ch < 2; ch++) { const o = b.getChannelData(ch); let s = 12345 + ch * 777, y = 0; for (let i = 0; i < n; i++) { s = (s * 16807) % 2147483647; const t = i / sr, x = (s / 1073741823.5 - 1), a = .06 + (1 - dark) * .85 * Math.exp(-t / len * 2.2 * (1 + dark)); y += (x - y) * a; o[i] = y * Math.exp(-6.9 * t / len) * Math.min(1, t / .012) } for (const [t, g] of [[.007, .5], [.0131, .42], [.0197, .35], [.0293, .28], [.0419, .2]]) o[Math.round((t + ch * .0017) * sr)] += g * (ch ? -1 : 1) * .5; let e = 0; for (const v of o) e += v * v; const q = .9 / Math.sqrt(e); for (let i = 0; i < n; i++) o[i] *= q }
   rooms.set(id, b); if (rooms.size > 24) rooms.delete(rooms.keys().next().value!); return b
 }
-export const SPLITS: [string, number][] = [['1/16', .25], ['1/8', .5], ['1/8 dotted', .75], ['1/4', 1], ['1/4 dotted', 1.5], ['1/2', 2]]
+const SPLITS: [string, number][] = [['1/16', .25], ['1/8', .5], ['1/8 dotted', .75], ['1/4', 1], ['1/4 dotted', 1.5], ['1/2', 2]]
 
 export const FXS: Record<string, FxDef> = {
   // The lows get a path of their own: they're lifted, evened out and rounded off there, so a big bass never pulls the voice down with it.

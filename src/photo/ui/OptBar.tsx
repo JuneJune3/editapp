@@ -4,7 +4,7 @@ import { fields, type Field } from './defs'
 import * as B from '../bend'
 import * as O from '../ops'
 import { seal } from '../store'
-import { BlendSel, Check, cx, drag, GradChip, LazyPic, NumBox, popup, Seg, Sel, Sli, Sw, usePhone, useSteady } from './kit'
+import { BlendSel, Check, cx, drag, GradChip, LazyPic, NumBox, Seg, Sel, Sli, Sw, usePhone, useSteady } from './kit'
 import { askGrad } from './adjusts'
 import { liveGrad } from '../tools'
 import { Brushes, fontList, PaintRow, setStyle, ShapePanel, WEIGHTS } from './panels'
@@ -14,10 +14,9 @@ import { PATTERNS } from '../presets/patterns'
 import { own } from '../patterns'
 import { WARPS, WARP_NAMES } from '../transform'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { cssOf } from '../paint'
 
 /** A button in the bar with a small window under it. */
-export function Pop({ label, title, children, w = 300 }: { label: ReactNode; title: string; children: (close: () => void) => ReactNode; w?: number }) { const [o, setO] = useState(false), el = useRef<HTMLSpanElement>(null); useEffect(() => { if (!o) return; const f = (e: PointerEvent) => { const t = e.target as Element; if (!el.current?.contains(t) && !t.closest('.menu,.pd')) setO(false) }; addEventListener('pointerdown', f, true); return () => removeEventListener('pointerdown', f, true) }, [o]); return <span className="ppop" ref={el}><button type="button" className="pdrop" title={title} aria-label={title} aria-expanded={o} onClick={() => setO(!o)}>{label}<i>▾</i></button>{o && <div className="pdd" style={{ width: w }}>{children(() => setO(false))}</div>}</span> }
+function Pop({ label, title, children, w = 300 }: { label: ReactNode; title: string; children: (close: () => void) => ReactNode; w?: number }) { const [o, setO] = useState(false), el = useRef<HTMLSpanElement>(null); useEffect(() => { if (!o) return; const f = (e: PointerEvent) => { const t = e.target as Element; if (!el.current?.contains(t) && !t.closest('.menu,.pd')) setO(false) }; addEventListener('pointerdown', f, true); return () => removeEventListener('pointerdown', f, true) }, [o]); return <span className="ppop" ref={el}><button type="button" className="pdrop" title={title} aria-label={title} aria-expanded={o} onClick={() => setO(!o)}>{label}<i>▾</i></button>{o && <div className="pdd" style={{ width: w }}>{children(() => setO(false))}</div>}</span> }
 const NumF = ({ f }: { f: Extract<Field, { t: 'num' }> }) => <span className="pof"><label onPointerDown={e => { const s = f.v, k = f.curve ? Math.max(.5, s / 80) : (f.max - f.min) / 200; drag(e, dx => { const st = f.step ?? 1; f.set(+(Math.round(Math.max(f.min, Math.min(f.max, s + dx * k)) / st) * st).toFixed(4)) }, seal, 'ew-resize') }}>{f.name}:</label><NumBox v={f.v} on={f.set} min={f.min} max={f.max} step={f.step} unit={f.unit} label={f.name} w={f.max > 999 ? 66 : 54} /><Pop label="" title={f.name + ' slider'} w={190}>{() => <Sli v={f.v} on={f.set} min={f.min} max={f.max} step={f.step} curve={f.curve} label={f.name} />}</Pop></span>
 export function OneField({ f }: { f: Field }) {
   const phone = usePhone(); switch (f.t) {
@@ -42,4 +41,4 @@ export function OptBar() {
   if (mode === 'transform') return <XfBar />; if (mode === 'liquify' || mode === 'refine') return <span className="note">{mode === 'refine' ? 'Select and Mask: brush over the edge of hair or fur.' : 'Push & Reshape: drag on the picture.'} Hold Alt to do the opposite.</span>
   return <>{fields(t).map((f, i) => <OneField key={t + i} f={f} />)}{mode === 'type' && <><i className="psep" /><button className="ib ok" title="Done (Ctrl+Enter)" aria-label="Done" onClick={() => typing.done()}><CheckI size={18} /></button></>}</>
 }
-export { cssOf, popup }
+

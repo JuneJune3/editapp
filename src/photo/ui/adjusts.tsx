@@ -2,17 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AdjustKind, Curve, Gradient, RGB } from '../types'
 import { adjDef, readCube, SELRANGES, RANGES, type Lv } from '../adjust'
 import { LOOKS } from '../presets/looks'
-import { act, doc, fail, pset, usePhoto } from '../store'
+import { act, fail, pset } from '../store'
 import { flat, seen } from '../engine'
-import { Check, CurveBox, drag, GradChip, NumBox, Params, Row, Seg, Sel, Sw, cx, Tab, useSteady } from './kit'
-import { hexOf } from '../paint'
+import { Check, CurveBox, drag, GradChip, NumBox, Params, Row, Seg, Sel, cx, useSteady } from './kit'
 import { pickFiles } from '../../ui/platform'
 
 /** The settings of each adjustment. Used by the Properties panel and by Image > Adjustments. */
 export const askGrad = (g: Gradient, on: (g: Gradient) => void) => pset(s => ({ pickg: { g, on }, tick: s.tick + 1 }) as any)
 const lum = (px: Uint8ClampedArray, k: number, st = 1) => { const h = new Uint32Array(256); for (let i = 0; i < px.length; i += 4 * st) if (px[i + 3] > 8) h[k < 0 ? Math.round(.3 * px[i] + .59 * px[i + 1] + .11 * px[i + 2]) : px[i + k]]++; return h }
 /** How the light is spread in what the adjustment works on. */
-export function useHist(ch: string, own = false) { const d = useSteady(), id = act()?.id; return useMemo(() => { if (!d) return new Uint32Array(256); try { const l = act(), i = d.layers.findIndex(x => x.id === l?.id), px = own && l?.pix ? flat({ ...d, layers: [{ ...l, op: 100, fx: undefined, mask: undefined, blend: 'normal', clip: false }] }) : l?.kind === 'adjust' && i >= 0 ? flat({ ...d, layers: d.layers.slice(i + 1) }) : seen(); return lum(px, { rgb: -1, r: 0, g: 1, b: 2 }[ch] ?? -1, Math.max(1, Math.round(d.w * d.h / 4e5))) } catch { return new Uint32Array(256) } }, [ch, id, d?.w, own]) }
+function useHist(ch: string, own = false) { const d = useSteady(), id = act()?.id; return useMemo(() => { if (!d) return new Uint32Array(256); try { const l = act(), i = d.layers.findIndex(x => x.id === l?.id), px = own && l?.pix ? flat({ ...d, layers: [{ ...l, op: 100, fx: undefined, mask: undefined, blend: 'normal', clip: false }] }) : l?.kind === 'adjust' && i >= 0 ? flat({ ...d, layers: d.layers.slice(i + 1) }) : seen(); return lum(px, { rgb: -1, r: 0, g: 1, b: 2 }[ch] ?? -1, Math.max(1, Math.round(d.w * d.h / 4e5))) } catch { return new Uint32Array(256) } }, [ch, id, d?.w, own]) }
 export const HistSvg = ({ h, c = '#c9ced6' }: { h: ArrayLike<number>; c?: string }) => { const a = [...h as any] as number[], s = [...a.slice(1, 255)].sort((x, y) => x - y), m = Math.max(1, s[Math.floor(s.length * .985)] * 1.15); return <svg className="phist" viewBox="0 0 256 100" preserveAspectRatio="none"><path fill={c} d={'M0 100' + a.map((v, i) => `L${i} ${(100 - Math.min(1, v / m) * 100).toFixed(1)}`).join('') + 'L255 100Z'} /></svg> }
 const CH: [string, string][] = [['rgb', 'RGB'], ['r', 'Red'], ['g', 'Green'], ['b', 'Blue']], CC: Record<string, string> = { rgb: '#d9dce1', r: '#ff5a5a', g: '#55d46a', b: '#5b93ff' }
 function Levels({ v, on, own }: P) {
@@ -42,4 +41,4 @@ export function AdjustPanel({ k, v, on, own }: { k: AdjustKind } & P) {
   return <div className="padj">{pre && <Sel name="Preset" v="" on={n => { const p = pre.find(p => p[0] === n); if (p) on({ ...def.d(), ...p[1] }) }} opts={[['', 'Choose…'], ...pre.map(p => [p[0], p[0]] as [string, string])]} />}
     {k === 'levels' ? <Levels v={v} on={on} own={own} /> : k === 'curves' ? <Curves v={v} on={on} own={own} /> : k === 'huesat' ? <HueSat v={v} on={on} /> : k === 'balance' ? <Balance v={v} on={on} /> : k === 'mixer' ? <Mixer v={v} on={on} /> : k === 'selective' ? <Selective v={v} on={on} /> : k === 'lookup' ? <Lookup v={v} on={on} /> : k === 'threshold' ? <Thresh v={v} on={on} own={own} /> : k === 'gradmap' ? <><div className="prow"><span className="plb">Gradient</span><GradChip g={v.grad} on={() => askGrad(v.grad, g => on({ grad: g }))} w={150} /></div><Check name="Reverse" v={v.rev} on={x => on({ rev: x })} /></> : k === 'invert' ? <p className="note">Every color turns into its opposite. There’s nothing to set.</p> : <Params ps={def.params!} v={v} on={(q, x) => on({ [q]: x })} />}</div>
 }
-export { doc, hexOf, Sw, Tab, usePhoto }
+

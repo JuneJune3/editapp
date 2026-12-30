@@ -20,7 +20,7 @@ import { openTeam, TeamMarks } from '../cloud/Team'
 export const BLENDS: [BlendMode, string][] = [['normal', 'Normal'], ['add', 'Add'], ['screen', 'Screen'], ['multiply', 'Multiply'], ['overlay', 'Overlay'], ['softLight', 'Soft light'], ['hardLight', 'Hard light'], ['lighten', 'Lighten'], ['darken', 'Darken'], ['colorDodge', 'Color dodge'], ['colorBurn', 'Color burn'], ['difference', 'Difference'], ['exclusion', 'Exclusion'], ['subtract', 'Subtract'], ['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Color'], ['luminosity', 'Luminosity']]
 const HEAD = 460, ROW = 28, SUB = 23
 interface Sub { r?: PropRef; p?: Prop; name: string; head?: boolean }
-export function subRows(l: Layer, mode?: string): Sub[] {
+function subRows(l: Layer, mode?: string): Sub[] {
   if (!mode) return []
   const o: Sub[] = [], names = shownProps(l), P = (n: string): Sub => ({ r: { layer: l.id, group: 'p', name: n }, p: l.p[n], name: PROP_NAMES[n] ?? n })
   if (mode.startsWith('p:')) { for (const n of mode.slice(2).split(',')) if (names.includes(n)) o.push(P(n)); return o }
@@ -41,7 +41,6 @@ function thumb(a: Asset) {
   }
   return thumbs.get(a.id)
 }
-export const forgetArt = (id: string) => { waves.delete(id); thumbs.delete(id) }
 export const BarArt = memo(function BarArt({ l, a, w, x0, pps, h = ROW - 6 }: { l: Layer; a: Asset; w: number; x0: number; pps: number; h?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), [, tick] = useState(0)
   useEffect(() => { const f = () => tick(x => x + 1); subs.add(f); return () => { subs.delete(f) } }, [])

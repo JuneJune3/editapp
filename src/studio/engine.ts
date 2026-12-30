@@ -11,7 +11,7 @@ export const blobs = new Map<string, Blob>()
 const made = new Map<string, AudioBuffer>(), making = new Map<string, Promise<void>>()
 const need = (c: Clip) => { const t = turn(c.speed, c.tone, c.semi), k = Math.abs(t.stretch - 1) < .004 ? 1 : +t.stretch.toFixed(4); return { t, k, id: `${c.ref}|${k}|${c.rev ? 'r' : ''}` } }
 function flip(b: AudioBuffer) { const o = new AudioBuffer({ length: b.length, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate }); for (let c = 0; c < b.numberOfChannels; c++) o.getChannelData(c).set(b.getChannelData(c).slice().reverse()); return o }
-export const readySound = (c: Clip) => { const q = need(c); return q.k === 1 && !c.rev ? pcm.get(c.ref) : made.get(q.id) }
+const readySound = (c: Clip) => { const q = need(c); return q.k === 1 && !c.rev ? pcm.get(c.ref) : made.get(q.id) }
 /** Get everything a song needs ready to play. Says which clip it's working on. */
 export async function prepare(s: Song, on?: (at: number) => void): Promise<void> {
   for (const x of s.chans) if (x.kind === 'sound' && x.sound) await load(x.sound)

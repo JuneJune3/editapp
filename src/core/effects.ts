@@ -2,7 +2,7 @@
 import { PLUS_EFFECTS } from '../plus/list'
 import { adjustMore, effectsMore } from './effectsMore'
 import { FILTERS } from './filters'
-export type ParamKind = 'num' | 'angle' | 'color' | 'bool' | 'select' | 'point'
+type ParamKind = 'num' | 'angle' | 'color' | 'bool' | 'select' | 'point'
 export interface Param { id: string; name: string; kind: ParamKind; def: number | number[] | boolean; min?: number; max?: number; step?: number; unit?: string; options?: string[] }
 export interface EffectDef { type: string; name: string; cat: string; params: Param[]; hint?: string; moves?: boolean; tags?: string }
 

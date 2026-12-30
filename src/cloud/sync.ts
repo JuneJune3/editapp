@@ -15,7 +15,7 @@ import { me, supa, useAcc } from './supa'
  * Your projects on every device you sign in on. The edit is kept in your account; the clips are not.
  * Nothing is ever thrown away: when two devices changed the same project, both versions are kept.
  */
-export interface Far { id: string; name: string; thumb: string | null; w: number; h: number; dur: number; device: string; rev: number; saved_at: string; gone_at: string | null }
+interface Far { id: string; name: string; thumb: string | null; w: number; h: number; dur: number; device: string; rev: number; saved_at: string; gone_at: string | null }
 interface Y { far: Far[]; ready: boolean; busy: boolean; note: string }
 export const useSync = create<Y>(() => ({ far: [], ready: false, busy: false, note: '' }))
 export const syncing = () => !!me() && setting('sync')

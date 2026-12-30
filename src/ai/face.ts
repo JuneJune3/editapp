@@ -26,4 +26,4 @@ export async function findFaces(x: OffscreenCanvasRenderingContext2D, w: number,
 }
 const over = (a: Face, b: Face) => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y), i = w > 0 && h > 0 ? w * h : 0; return i / (a.w * a.h + b.w * b.h - i) }
 /** The model answers several times for one face: keep the best answer of each. */
-export function calm(l: Face[]): Face[] { const out: Face[] = []; for (const f of [...l].sort((a, b) => b.score - a.score)) if (!out.some(o => over(o, f) > .3)) out.push(f); return out }
+function calm(l: Face[]): Face[] { const out: Face[] = []; for (const f of [...l].sort((a, b) => b.score - a.score)) if (!out.some(o => over(o, f) > .3)) out.push(f); return out }

@@ -2,7 +2,7 @@ import type { Surface } from './surface'
 
 /** Colors are red, green, blue from 0 to 1. */
 export type RGB = [number, number, number]
-export type Kind = 'pixel' | 'text' | 'shape' | 'fill' | 'adjust' | 'group' | 'smart'
+type Kind = 'pixel' | 'text' | 'shape' | 'fill' | 'adjust' | 'group' | 'smart'
 export const BLENDS = ['normal', 'dissolve', '-', 'darken', 'multiply', 'colorburn', 'linearburn', 'darkercolor', '-', 'lighten', 'screen', 'colordodge', 'lineardodge', 'lightercolor', '-', 'overlay', 'softlight', 'hardlight', 'vividlight', 'linearlight', 'pinlight', 'hardmix', '-', 'difference', 'exclusion', 'subtract', 'divide', '-', 'hue', 'saturation', 'color', 'luminosity'] as const
 export type Blend = Exclude<typeof BLENDS[number], '-'> | 'pass'
 export const BLEND_NAMES: Record<Blend, string> = { pass: 'Pass Through', normal: 'Normal', dissolve: 'Dissolve', darken: 'Darken', multiply: 'Multiply', colorburn: 'Color Burn', linearburn: 'Linear Burn', darkercolor: 'Darker Color', lighten: 'Lighten', screen: 'Screen', colordodge: 'Color Dodge', lineardodge: 'Linear Dodge (Add)', lightercolor: 'Lighter Color', overlay: 'Overlay', softlight: 'Soft Light', hardlight: 'Hard Light', vividlight: 'Vivid Light', linearlight: 'Linear Light', pinlight: 'Pin Light', hardmix: 'Hard Mix', difference: 'Difference', exclusion: 'Exclusion', subtract: 'Subtract', divide: 'Divide', hue: 'Hue', saturation: 'Saturation', color: 'Color', luminosity: 'Luminosity' }
@@ -19,14 +19,14 @@ export interface SubPath { pts: Knot[]; closed: boolean; op?: 'add' | 'sub' | 'i
 export interface PathItem { id: string; name: string; subs: SubPath[] }
 
 // ---- layer styles. Sizes in pixels, opacities 0 to 100, angles in degrees (light comes from there, counterclockwise from the right)
-export interface FxBase { on: boolean; blend: Blend; op: number }
+interface FxBase { on: boolean; blend: Blend; op: number }
 export interface ShadowFx extends FxBase { c: RGB; angle: number; global: boolean; dist: number; spread: number; size: number; contour?: Contour; noise: number; knock?: boolean }
 export interface GlowFx extends FxBase { c: RGB; grad?: Gradient; tech: 'softer' | 'precise'; src?: 'edge' | 'center'; spread: number; size: number; contour?: Contour; range: number; jitter: number; noise: number }
 export interface BevelFx { on: boolean; style: 'outer' | 'inner' | 'emboss' | 'pillow' | 'stroke'; tech: 'smooth' | 'hard' | 'soft'; depth: number; up: boolean; size: number; soften: number; angle: number; global: boolean; alt: number; gloss?: Contour; hiBlend: Blend; hi: RGB; hiOp: number; loBlend: Blend; lo: RGB; loOp: number; contour?: Contour; texture?: PatternRef & { depth: number; invert: boolean } }
-export interface SatinFx extends FxBase { c: RGB; angle: number; dist: number; size: number; contour?: Contour; invert: boolean }
-export interface ColorFx extends FxBase { c: RGB }
+interface SatinFx extends FxBase { c: RGB; angle: number; dist: number; size: number; contour?: Contour; invert: boolean }
+interface ColorFx extends FxBase { c: RGB }
 export interface GradFx extends FxBase { grad: Gradient; kind: GradKind; angle: number; scale: number; reverse: boolean; align: boolean; x?: number; y?: number }
-export interface PatternFx extends FxBase { pat: PatternRef; link: boolean }
+interface PatternFx extends FxBase { pat: PatternRef; link: boolean }
 export interface StrokeFx extends FxBase { size: number; pos: 'outside' | 'inside' | 'center'; fill: 'color' | 'gradient' | 'pattern'; c: RGB; grad?: Gradient; kind?: GradKind; angle?: number; scale?: number; reverse?: boolean; pat?: PatternRef }
 /** A curve from 0 to 1 that reshapes a falloff. Points [in, out]. */
 export type Contour = [number, number][]

@@ -13,7 +13,7 @@ export const SPLITS: Record<string, { name: string; boxes: (c: Pick<Comp, 'w' | 
 }
 const q = .5523, pt = (x: number, y: number, ix = 0, iy = 0, ox = 0, oy = 0): MaskPoint => ({ x, y, ix, iy, ox, oy })
 /** A box or a circle, around a point. */
-export function boxMask(cx: number, cy: number, w: number, h: number, round = 0): Mask {
+function boxMask(cx: number, cy: number, w: number, h: number, round = 0): Mask {
   const a = w / 2, b = h / 2; if (round >= .5) return mkMask([pt(cx, cy - b, -a * q, 0, a * q, 0), pt(cx + a, cy, 0, -b * q, 0, b * q), pt(cx, cy + b, a * q, 0, -a * q, 0), pt(cx - a, cy, 0, b * q, 0, -b * q)])
   return mkMask([pt(cx - a, cy - b), pt(cx + a, cy - b), pt(cx + a, cy + b), pt(cx - a, cy + b)])
 }

@@ -1,7 +1,7 @@
 import { blur, boxOf, type Bytes, clamp, cut, lab, nearest, paste, shrinkPx, widen } from './num'
 
 /** Take the stairs off a hard selection. Straight borders stay crisp, slanted ones get a soft pixel. */
-export function unjag(a: Uint8Array, w: number, h: number): Uint8Array {
+function unjag(a: Uint8Array, w: number, h: number): Uint8Array {
   const out = new Uint8Array(a)
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const c = a[i], l = x ? i - 1 : i, r = x < w - 1 ? i + 1 : i, u = y ? -w : 0, d = y < h - 1 ? w : 0; if (a[l] === c && a[r] === c && a[i + u] === c && a[i + d] === c) continue
@@ -29,7 +29,7 @@ export function wand(px: Bytes, w: number, h: number, x: number, y: number, o: W
   return o.antialias ? unjag(out, w, h) : out
 }
 
-export type Preset = 'reds' | 'yellows' | 'greens' | 'cyans' | 'blues' | 'magentas' | 'highlights' | 'midtones' | 'shadows' | 'skin'
+type Preset = 'reds' | 'yellows' | 'greens' | 'cyans' | 'blues' | 'magentas' | 'highlights' | 'midtones' | 'shadows' | 'skin'
 export interface RangeOpts { colors?: number[][]; /** 0 to 200: how far a color may be off */ fuzziness: number; minus?: number[][]; preset?: Preset; /** only around these places; range is a radius in pixels */ localized?: { x: number; y: number; range: number }[]; invert?: boolean }
 /** Color Range: how much each pixel looks like the picked colors (0 to 255 each), or belongs to a preset group. */
 export function colorRange(px: Bytes, w: number, h: number, o: RangeOpts): Uint8Array {

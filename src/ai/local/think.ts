@@ -8,7 +8,7 @@ const STOP = new Set('the a an and or but so of to in on at for with is are was 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const short = (s: string, n: number) => { const w = s.replace(/\s+/g, ' ').trim().split(' '); if (w.length > n) { w.length = n; while (w.length > 3 && STOP.has(w[w.length - 1].toLowerCase())) w.pop() } return w.join(' ').replace(/[,;:.\-–]+$/, '') }
 /** The words a text keeps coming back to. */
-export function topics(text: string, n = 4): string[] { const c = new Map<string, number>(); for (const w of words(text)) if (w.length > 3 && !STOP.has(w) && !/^\d+$/.test(w)) c.set(w, (c.get(w) ?? 0) + 1); return [...c].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, n).map(x => x[0]) }
+function topics(text: string, n = 4): string[] { const c = new Map<string, number>(); for (const w of words(text)) if (w.length > 3 && !STOP.has(w) && !/^\d+$/.test(w)) c.set(w, (c.get(w) ?? 0) + 1); return [...c].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, n).map(x => x[0]) }
 
 const OPEN = /\b(how|why|what if|never|always|secret|nobody|everyone|stop|wait|imagine|biggest|worst|best|first time|the truth|mistake|crazy|insane|did you know|here's|listen|this is why|don't|you need|i was wrong|guess)\b/i
 const FEEL = /\b(love|hate|amazing|crazy|insane|wow|scared|terrified|shocked|funny|hilarious|cried|crying|laugh|beautiful|incredible|unbelievable|angry|happy|sad|died|dead|win|won|lost|fail|failed|huge|finally|never|worst|best|omg|god)\b/gi

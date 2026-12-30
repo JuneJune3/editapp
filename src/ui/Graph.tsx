@@ -36,7 +36,7 @@ export function Graph({ w, h }: { w: number; h: number }) {
   })
   const sel = keys.filter(k => p.k.some(x => x.id === k))
   return <div className="graph" style={{ width: w }}>
-    <svg width={w} height={H} onPointerDown={e => { set({ keys: [] }); const b = e.currentTarget.getBoundingClientRect(); void b }} onDoubleClick={e => { const b = e.currentTarget.getBoundingClientRect(), t = (e.clientX - b.left + scroll) / pps; seek(t); import('./store').then(s => { const lt = get().time - l.start; if (!p.k.some(k => Math.abs(k.t - lt) < 1e-3)) s.setProp(ref, evalProp(p, lt), 'Add keyframe') }) }}>
+    <svg width={w} height={H} onPointerDown={() => set({ keys: [] })} onDoubleClick={e => { const b = e.currentTarget.getBoundingClientRect(), t = (e.clientX - b.left + scroll) / pps; seek(t); void import('./store').then(s => { const lt = get().time - l.start; if (!p.k.some(k => Math.abs(k.t - lt) < 1e-3)) s.setProp(ref, evalProp(p, lt), 'Add keyframe') }) }}>
       {grid.map(v => <g key={v}><line className="gd" x1={0} x2={w} y1={Y(v)} y2={Y(v)} /><text x={6} y={Y(v) - 4}>{v.toFixed(dec)}{m?.unit}</text></g>)}
       <rect className="lay" x={l.in * pps - scroll} width={(l.out - l.in) * pps} y={0} height={H} />
       {c.markers.map((k, i) => <line key={i} className="bk" x1={k.t * pps - scroll} x2={k.t * pps - scroll} y1={0} y2={H} />)}

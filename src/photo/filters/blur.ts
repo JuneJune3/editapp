@@ -6,7 +6,7 @@ const THREE = (n: number) => `void main(){ vec2 e=${n.toFixed(2)}/res; vec4 a=ve
 const BOX = `uniform vec2 d; uniform float r;
 void main(){ vec4 a=textureLod(tex,uv,0.); float w=1.; for(int i=0;i<32;i++){ float k=float(i)*2.+1.,x=clamp(r-k+1.,0.,1.),y=clamp(r-k,0.,1.),g=x+y; if(g<=0.) break; vec2 e=d*(k+y/g); a+=(textureLod(tex,uv+e,0.)+textureLod(tex,uv-e,0.))*g; w+=2.*g; } o=a/w; }`
 /** Plain average over a square, any size. */
-export function box(t: Work, i: Tex, r: number, hdr = false): RT {
+function box(t: Work, i: Tex, r: number, hdr = false): RT {
   let f = 1; while (r / f > 60) f *= 2
   const s = f > 1 ? t.small(i, f, true) : i, a = t.p(s, BOX, { d: [1 / s.w, 0], r: r / f }, { hdr: true }), b = t.p(a, BOX, { d: [0, 1 / s.h], r: r / f }, { hdr: f > 1 || hdr }); if (s !== i) t.drop(s); t.drop(a)
   return f > 1 ? t.up(b, hdr) : b

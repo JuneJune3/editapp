@@ -1,14 +1,14 @@
-import type { Asset, BlendMode, Comp, Effect, Layer, Project } from '../core/types'
+import type { BlendMode, Comp, Effect, Layer, Project } from '../core/types'
 import { animated, evalProp, num, sourceTime, vec } from '../core/anim'
 import { FX } from '../core/effects'
-import { apply, ident, invert, lookAt, mul, ortho, perspective, rotX, rotY, rotZ, scaling, translate, type M4 } from '../core/mat'
+import { apply, ident, lookAt, mul, ortho, perspective, rotX, rotY, rotZ, scaling, translate, type M4 } from '../core/mat'
 import { GL, type RT, type Tex } from './gl'
 import { blur, COPY, type FxCtx, type P } from './fxrun'
 import { MORE as RUN } from './fxmore'
 import { canDraw, draw as drawPlus, plusRev } from '../plus/run'
 import { behind, type Early } from '../plus/behind'
 import { available, isSpot, FrameProvider, type Frame } from './media'
-import { canvas, css, drawMasks, drawShape, drawText, litKey } from './raster'
+import { canvas, drawMasks, drawShape, drawText, litKey } from './raster'
 
 const DRAW = `uniform float op,edge; void main(){ o=se(tex,uv,edge)*op; }`
 const MODES: BlendMode[] = ['normal', 'add', 'screen', 'multiply', 'overlay', 'softLight', 'hardLight', 'lighten', 'darken', 'colorDodge', 'colorBurn', 'difference', 'exclusion', 'subtract', 'hue', 'saturation', 'color', 'luminosity']
@@ -35,7 +35,7 @@ export const breathe = () => new Promise<void>(r => { if (!chan) return void set
 interface Src { tex: Tex; w: number; h: number; own: RT | null }
 interface Need { key: string; run: () => Promise<Frame | null> }
 
-export const zoomOf = (w: number) => w * 1.3889
+const zoomOf = (w: number) => w * 1.3889
 /** Camera view-projection for a comp at time t (falls back to a 50 mm-style default camera). */
 export function cameraAt(c: Comp, t: number): { vp: M4; view: M4; zoom: number; ap: number; focus: number } {
   const cam = c.layers.find(l => l.type === 'camera' && l.visible && t >= l.in && t < l.out)
@@ -336,12 +336,12 @@ vec2 C(vec2 p){ vec3 c=textureLod(tex,(p+1.)/sz,0.).rgb; float y=dot(c,K); retur
 void main(){ vec2 q=floor(gl_FragCoord.xy); float x=q.x*4.; if(q.y<sz.y) o=vec4(Y(vec2(x,q.y)),Y(vec2(x+1.,q.y)),Y(vec2(x+2.,q.y)),Y(vec2(x+3.,q.y))); else { float y=(q.y-sz.y)*2.; o=vec4(C(vec2(x,y)),C(vec2(x+2.,y))); } }`
 const FULL = ortho(1, 1)
 const XFORM = new Set(['pos', 'anchor', 'scale', 'rot', 'rotX', 'rotY', 'opacity'])
-export let fontRev = 0
+let fontRev = 0
 export const bumpFonts = () => { fontRev++ }
 function params(e: Effect, lt: number): P {
   const o: P = {}
   for (const d of FX[e.type].params) o[d.id] = e.p[d.id] ? evalProp(e.p[d.id], lt) : d.def
   return o
 }
-export { css, invert }
-export type { Asset }
+
+

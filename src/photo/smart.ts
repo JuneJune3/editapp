@@ -7,12 +7,12 @@ import { Surface } from './surface'
 import { download, drawMesh, drawQuad, netMesh, quadBox, roundOut, toQuad, upload, warpMesh } from './transform'
 import { mat, rasterText } from './text'
 import { canvas2d, fillSubs, moveSubs, subsBox, toPath } from './path'
-import type { Paint, ShapeData, TextData } from './types'
+import type { Paint } from './types'
 
 /** Layers that are drawn from something else (text, shapes, smart objects) get their pixels made here. */
 export function redo(l: Layer, d: Doc): Layer { return l.kind === 'text' ? drawTextLayer(l, d) : l.kind === 'shape' ? drawShapeLayer(l, d) : l.kind === 'smart' ? drawSmart(l, d) : l }
 const near = (d: Doc): Rect => [-d.w, -d.h, d.w * 2, d.h * 2]
-export function drawTextLayer(l: Layer, d: Doc): Layer {
+function drawTextLayer(l: Layer, d: Doc): Layer {
   const t = l.text!, r = rasterText(t, t.warp ? undefined : near(d)); if (!r) return { ...l, x: 0, y: 0, pix: new Surface(4) }
   if (!t.warp || t.warp.style === 'none') return { ...l, x: r.x, y: r.y, pix: Surface.from(r.px, r.w, r.h) }
   // bend first (at the size it ends up), then move and turn
@@ -22,7 +22,7 @@ export function drawTextLayer(l: Layer, d: Doc): Layer {
   return gp.full(() => { const s = upload(gp, r.px, r.w, r.h), o = drawMesh(gp, s, q, n, n, out, uv), px = download(gp, o); gp.g.free(s, o); return { ...l, x: out[0], y: out[1], pix: Surface.from(px, out[2] - out[0], out[3] - out[1]) } })
 }
 /** Paint for canvas drawing: a solid color, or a mask that gets the gradient or pattern later. */
-export function drawShapeLayer(l: Layer, d: Doc): Layer {
+function drawShapeLayer(l: Layer, d: Doc): Layer {
   const s = l.shape!, b = subsBox(s.subs); if (!b) return { ...l, x: 0, y: 0, pix: new Surface(4) }
   const inv = s.subs[0]?.op === 'sub', g = s.stroke.k === 'none' ? 1 : s.sw * (s.join === 'miter' ? 3 : 1) + 2, r = cut(inv ? [0, 0, d.w, d.h] : roundOut([b[0] - g, b[1] - g, b[2] + g, b[3] + g]), near(d)); if (!r) return { ...l, x: 0, y: 0, pix: new Surface(4) }
   const w = r[2] - r[0], h = r[3] - r[1], subs = moveSubs(s.subs, -r[0], -r[1]), closed = subs.filter(p => p.closed || p.pts.length > 2)
@@ -33,7 +33,7 @@ export function drawShapeLayer(l: Layer, d: Doc): Layer {
   return { ...l, x: r[0], y: r[1], pix: Surface.from(base.x.getImageData(0, 0, w, h).data, w, h) }
 }
 /** Place the inside document on its corners (or bent), then run its filters. */
-export function drawSmart(l: Layer, d: Doc): Layer {
+function drawSmart(l: Layer, d: Doc): Layer {
   const s = l.smart!, i = d.inner[s.doc]; if (!i) return l; const gp = gpu(), pts = s.warp ?? s.quad, grow = s.fon ? reachOf(s.filters) : 0, base = cut(roundOut(quadBox(s.warp ? netMesh(s.warp, 8) : pts), 1), near(d)); if (!base) return { ...l, pix: new Surface(4) }
   const c0: Rect = [base[0] - grow, base[1] - grow, base[2] + grow, base[3] + grow], max = gp.g.maxTex; if (c0[2] - c0[0] > max) c0[2] = c0[0] + max; if (c0[3] - c0[1] > max) c0[3] = c0[1] + max
   const fills = s.quad[0] <= 0 && s.quad[1] <= 0 && s.quad[4] >= d.w && s.quad[5] >= d.h && Math.abs(s.quad[1] - s.quad[3]) < .01 && !s.warp
@@ -48,4 +48,4 @@ export function drawSmart(l: Layer, d: Doc): Layer {
     const b = download(gp, o); gp.g.free(o); return { ...l, x: r[0], y: r[1], pix: Surface.from(b, r[2] - r[0], r[3] - r[1]) }
   })
 }
-export type { ShapeData, TextData }
+

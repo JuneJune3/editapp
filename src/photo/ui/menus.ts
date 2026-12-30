@@ -2,12 +2,12 @@ import type { Item } from '../../ui/bits'
 import { ADJUST, mkAdjust } from '../adjust'
 import * as O from '../ops'
 import * as B from '../bend'
-import { act, doc, edit, go, open, pick, ps, pset, redo, say, undo, usePhoto, type PanelId } from '../store'
+import { act, doc, edit, open, pick, ps, pset, redo, say, undo, usePhoto, type PanelId } from '../store'
 import { actual, fillView, fit, turnTo, zoomStep } from '../engine'
 import { exportAs, openPick, placePick, saveFile, toVideo } from '../io/files'
 import { FILTERS } from '../filters'
 import { chosen, mapL, nextName, patch, find } from '../doc'
-import { removeBackground, selectSubject, setTool } from '../tools'
+import { removeBackground, selectSubject } from '../tools'
 import * as R from '../refine'
 import * as L from '../liquify'
 import { runAction } from '../actions'
@@ -23,7 +23,7 @@ export const DOCK: PanelId[][] = [['color', 'swatches', 'gradients', 'patterns',
 /** Simple shows the tools people use all the time, with words under them. Everything stays reachable through search and Full. */
 export const isFull = (s = ps()) => !!s.opt['ui.full']
 export const phoneUi: { panel: ((k: PanelId) => void) | null } = { panel: null }
-export const shownPanel = (k: PanelId, s = ps()) => { const g = DOCK.findIndex(d => d.includes(k)); return g < 0 ? s.panels[k] : (s.opt['ui.dock' + g] ?? DOCK[g][0]) === k && !s.opt['ui.shut' + g] }
+const shownPanel = (k: PanelId, s = ps()) => { const g = DOCK.findIndex(d => d.includes(k)); return g < 0 ? s.panels[k] : (s.opt['ui.dock' + g] ?? DOCK[g][0]) === k && !s.opt['ui.shut' + g] }
 export function togglePanel(k: PanelId, on?: boolean) {
   if (phoneUi.panel) { if (on !== false) phoneUi.panel(k); return } const g = DOCK.findIndex(d => d.includes(k)); if (g < 0) return pset(s => ({ panels: { ...s.panels, [k]: on ?? !s.panels[k] } }))
   if (!isFull() && on !== false && (g === 0 || k === 'channels' || k === 'paths')) pset(s => ({ opt: { ...s.opt, 'ui.extra': k } }))
@@ -37,9 +37,9 @@ export const styleDlg = (tab = 'blend') => { const l = L_(); if (!l) return say(
 export const FX: [string, string][] = [['bevel', 'Bevel & Emboss'], ['stroke', 'Stroke'], ['innerShadow', 'Inner Shadow'], ['innerGlow', 'Inner Glow'], ['satin', 'Satin'], ['color', 'Color Overlay'], ['gradient', 'Gradient Overlay'], ['pattern', 'Pattern Overlay'], ['outerGlow', 'Outer Glow'], ['shadow', 'Drop Shadow']]
 export async function closeDoc(id = open()?.id) { const o = ps().docs.find(d => d.id === id); if (!o) return; const { dropDoc } = await import('../store'); if (o.of) { if (o.saved !== o.doc && o.at > 0) { pset({ cur: o.id }); O.saveSmart() } return dropDoc(o.id) } const { flush } = await import('../io/keep'); await flush(); dropDoc(o.id) }
 export const goHome = async () => { const { flush } = await import('../io/keep'), { set } = await import('../../ui/store'); for (const o of ps().docs.filter(o => o.of)) await closeDoc(o.id); await flush(); set({ view: 'home' }); pset({ docs: [], cur: null, mode: null, dlg: null, busy: null } as any) }
-export const save = async () => { if (O.saveSmart()) return; const { flush } = await import('../io/keep'); await flush(); say('Saved on this device.') }
+const save = async () => { if (O.saveSmart()) return; const { flush } = await import('../io/keep'); await flush(); say('Saved on this device.') }
 const adjItems = (run: (k: string) => void): Item[] => { const G = [['brightness', 'levels', 'curves', 'exposure'], ['vibrance', 'huesat', 'balance', 'bw', 'photofilter', 'mixer', 'lookup'], ['invert', 'posterize', 'threshold', 'gradmap', 'selective']], K: Record<string, string> = { levels: 'Ctrl+L', curves: 'Ctrl+M', huesat: 'Ctrl+U', balance: 'Ctrl+B', bw: 'Alt+Shift+Ctrl+B', invert: 'Ctrl+I' }; return G.flatMap((g, i) => [...(i ? ['-' as const] : []), ...g.map(k => ({ label: ADJUST.find(a => a.k === k)!.name + (k === 'invert' ? '' : '…'), key: run === openAdjust ? K[k] : '', run: () => run(k) }))]) }
-export const sharedInner = () => { const l = act(); if (l?.smart) edit('New Smart Object via Copy', d => { const i = d.inner[l.smart!.doc], n = { ...i, id: 'f' + Date.now().toString(36) }, layers = mapL(d.layers, l.id, q => [{ ...q, id: 'y' + Date.now().toString(36), name: q.name + ' copy', smart: { ...q.smart!, doc: n.id } }, q]); return { ...d, inner: { ...d.inner, [n.id]: n }, layers } }) }
+const sharedInner = () => { const l = act(); if (l?.smart) edit('New Smart Object via Copy', d => { const i = d.inner[l.smart!.doc], n = { ...i, id: 'f' + Date.now().toString(36) }, layers = mapL(d.layers, l.id, q => [{ ...q, id: 'y' + Date.now().toString(36), name: q.name + ' copy', smart: { ...q.smart!, doc: n.id } }, q]); return { ...d, inner: { ...d.inner, [n.id]: n }, layers } }) }
 export function menus(): [string, () => Item[]][] {
   const d = has() ? doc() : null, l = L_(), off = !d, o = open(), sel = !!d?.sel, px = !l || off, smart = l?.kind === 'smart'
   return [
@@ -66,7 +66,7 @@ export function layerMenu(): Item[] {
     { label: one && l?.kind === 'group' ? 'Merge Group' : one ? 'Merge Down' : 'Merge Layers', key: 'Ctrl+E', off: px, run: O.mergeDown }, { label: 'Merge Visible', key: 'Shift+Ctrl+E', off, run: O.mergeVisible }, { label: 'Stamp Visible', key: 'Alt+Shift+Ctrl+E', off, run: O.stamp }, { label: 'Flatten Image', off, run: O.flatten }, '-', { label: 'Matting', off: px || l?.kind !== 'pixel', sub: [{ label: 'Clean Up Edge Colors', run: () => void import('../stack').then(s => s.defringe()) }, { label: 'Remove Black Matte', run: () => void import('../stack').then(s => s.unmatte(0)) }, { label: 'Remove White Matte', run: () => void import('../stack').then(s => s.unmatte(1)) }] }]
 }
 export const unlockBg = (id?: string) => edit('Layer From Background', d => { const i = id ?? d.act[0], l = find(d.layers, i); return patch(d, i, q => l?.lock?.pos && l.name === 'Background' ? { ...q, name: nextName(d, 'Layer').replace(/\d+$/, '0'), lock: undefined } : { ...q, name: 'Background', lock: { trans: true, pos: true } }) })
-export const newSolid = () => { O.newFill({ k: 'color', c: ps().fg }); const id = act()!.id; void import('./kit').then(k => k.askColor(ps().fg, c => edit('Color Fill', d => patch(d, id, l => ({ ...l, paint: { k: 'color', c } })), { merge: 'solid' + id }), 'Solid Color')) }
+const newSolid = () => { O.newFill({ k: 'color', c: ps().fg }); const id = act()!.id; void import('./kit').then(k => k.askColor(ps().fg, c => edit('Color Fill', d => patch(d, id, l => ({ ...l, paint: { k: 'color', c } })), { merge: 'solid' + id }), 'Solid Color')) }
 const LOREM = 'The quick brown fox jumps over the lazy dog while the band plays on and the lights go down across the bay.'
 export const actionItems = (): Item[] => mine.actions.map((a, i) => ({ label: a.name, run: () => void runAction(a), key: i < 9 ? 'F' + (i + 2) : '' }))
-export { go, setTool }
+

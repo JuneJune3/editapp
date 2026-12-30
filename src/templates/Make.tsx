@@ -9,7 +9,7 @@ import { useNet } from '../cloud/net'
 import { openPanel } from '../cloud/Cloud'
 import { keepOwn, publish, type Making } from './api'
 import { spotsOf, wordsOf } from './doc'
-import { again, go, leave, openTemplate, secs, Shell } from './shell'
+import { again, leave, openTemplate, secs, Shell } from './shell'
 
 /** Turn an edit into a template: name the spots, choose which words people can change, then share it with everyone or keep it. */
 const KINDS = [['edits', 'Edits'], ['photos', 'Photos'], ['words', 'Words'], ['vlog', 'Vlog'], ['gaming', 'Gaming & sports'], ['parties', 'Parties & love'], ['shop', 'Shop']] as const

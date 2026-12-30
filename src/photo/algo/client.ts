@@ -25,5 +25,3 @@ export function run<T = any>(name: string, ...args: any[]): Promise<T> {
     const id = ++count; jobs.set(id, j); try { w.postMessage({ id, name, args: args.map(slim) }) } catch (e) { jobs.delete(id); no(e instanceof Error ? e : new Error(String(e))) }
   })
 }
-/** Start the background part early, so the first use doesn't wait for it. */
-export const warm = () => { start() }

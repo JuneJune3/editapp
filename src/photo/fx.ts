@@ -8,7 +8,7 @@ import { contourLut } from './paint'
 export interface FxOp { src: Src; cover: Cover[]; blend: Blend; op: number; /** only recolors what's there */ inside?: boolean }
 const LIN = `uniform sampler2D ct; float cv(float v){ return texelFetch(ct,ivec2(int(clamp(v,0.,1.)*255.+.5),0),0).r; }`
 /** How far the styles reach outside the layer. */
-export function reach(f: Styles) { let r = 2; for (const s of f.shadow ?? []) if (s.on) r = Math.max(r, s.dist + s.size * 1.6 + 2); if (f.outerGlow?.on) r = Math.max(r, f.outerGlow.size * 1.6 + 2); for (const s of f.stroke ?? []) if (s.on && s.pos !== 'inside') r = Math.max(r, s.size + 2); const b = f.bevel; if (b?.on && b.style !== 'inner') r = Math.max(r, b.size + b.soften + 2); return Math.ceil(r) }
+function reach(f: Styles) { let r = 2; for (const s of f.shadow ?? []) if (s.on) r = Math.max(r, s.dist + s.size * 1.6 + 2); if (f.outerGlow?.on) r = Math.max(r, f.outerGlow.size * 1.6 + 2); for (const s of f.stroke ?? []) if (s.on && s.pos !== 'inside') r = Math.max(r, s.size + 2); const b = f.bevel; if (b?.on && b.style !== 'inner') r = Math.max(r, b.size + b.soften + 2); return Math.ceil(r) }
 export function effects(gp: Gpu, l: Layer, src: Src, covers: Cover[], d: Doc, group: Pair | null): { under: FxOp[]; over: FxOp[] } | null {
   const f = l.fx!, pad = reach(f)
   // the part of the document (plus reach) the layer's shape can be in

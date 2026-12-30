@@ -81,7 +81,7 @@ const WIPE = (body: string, uni = '') => `uniform float p,soft; uniform float as
 export const RUN: Record<string, Run> = {
   shake(c, i, p) {
     const s = N(p.seed) * 13.7, d = decay(c, p.decay), st = N(p.style)
-    let x = c.t * N(p.freq)
+    const x = c.t * N(p.freq)
     const f = (k: number) => st === 1 ? hash(Math.floor(x), s + k) * 2 - 1 : st === 2 ? noise(x, s + k) * Math.pow(Math.abs(noise(x * 0.37, s + k + 50)), 2) * 3 : noise(x, s + k) * 0.75 + noise(x * 2.1, s + k + 9) * 0.35
     const a = N(p.amp) * d
     return xform(c, i, f(1) * a * N(p.x) / 100, f(2) * a * N(p.y) / 100, 1 + (Math.abs(f(3)) * 0.7 + 0.3) * N(p.zoom) / 100 * d, f(4) * rad(p.rot) * d, [0.5, 0.5], N(p.edge))

@@ -8,13 +8,13 @@ export const TS0: TextStyle = { font: 'Montserrat', weight: 600, italic: false, 
 export const mkText = (x: number, y: number, s: TextStyle, box?: { w: number; h: number }, align: TextData['align'] = 'left'): TextData => ({ text: '', runs: [{ n: 0, s }], align, x, y, box, m: [1, 0, 0, 1, 0, 0], aa: 'smooth' })
 export const styleAt = (t: TextData, i: number): TextStyle => { let p = 0; for (const r of t.runs) { if (i < p + r.n) return r.s; p += r.n } return t.runs[t.runs.length - 1].s }
 const same = (a: TextStyle, b: TextStyle) => JSON.stringify(a) === JSON.stringify(b)
-export const tidyRuns = (rs: TextRun[]): TextRun[] => { const o: TextRun[] = []; for (const r of rs) { if (!r.n && rs.length > 1 && !(o.length === 0 && rs.every(x => !x.n))) continue; const l = o[o.length - 1]; if (l && same(l.s, r.s)) o[o.length - 1] = { ...l, n: l.n + r.n }; else o.push(r) } return o.length ? o : [rs[0]] }
+const tidyRuns = (rs: TextRun[]): TextRun[] => { const o: TextRun[] = []; for (const r of rs) { if (!r.n && rs.length > 1 && !(o.length === 0 && rs.every(x => !x.n))) continue; const l = o[o.length - 1]; if (l && same(l.s, r.s)) o[o.length - 1] = { ...l, n: l.n + r.n }; else o.push(r) } return o.length ? o : [rs[0]] }
 /** Cut the runs at two places so a part of the text can get its own look. */
 export function restyle(t: TextData, a: number, b: number, f: (s: TextStyle) => TextStyle): TextData { if (a === b && t.text) return t; if (!t.text) return { ...t, runs: [{ n: 0, s: f(t.runs[0].s) }] }; const o: TextRun[] = []; let p = 0; for (const r of t.runs) { const s = p, e = p + r.n, x = Math.max(s, a), y = Math.min(e, b); if (y <= x) o.push(r); else { if (x > s) o.push({ n: x - s, s: r.s }); o.push({ n: y - x, s: f(r.s) }); if (e > y) o.push({ n: e - y, s: r.s }) } p = e } return { ...t, runs: tidyRuns(o) } }
 /** Type or delete: replace characters a to b with new ones, keeping the look of the character before. */
 export function splice(t: TextData, a: number, b: number, ins: string, st?: TextStyle): TextData { const s = st ?? styleAt(t, Math.max(0, a === b ? a - 1 : a)), o: TextRun[] = []; let p = 0, put = false; for (const r of t.runs) { const e = p + r.n, L = Math.max(0, Math.min(e, a) - p), R = Math.max(0, e - Math.max(p, b)); if (L) o.push({ n: L, s: r.s }); if (!put && a <= e) { if (ins) o.push({ n: ins.length, s }); put = true } if (R) o.push({ n: R, s: r.s }); p = e } if (!put && ins) o.push({ n: ins.length, s }); return { ...t, text: t.text.slice(0, a) + ins + t.text.slice(b), runs: tidyRuns(o.length ? o : [{ n: 0, s }]) } }
-export interface Seg { s: string; at: number; n: number; x: number; w: number; st: TextStyle; up: boolean }
-export interface Line { at: number; end: number; x: number; y: number; w: number; asc: number; desc: number; segs: Seg[]; gap: number }
+interface Seg { s: string; at: number; n: number; x: number; w: number; st: TextStyle; up: boolean }
+interface Line { at: number; end: number; x: number; y: number; w: number; asc: number; desc: number; segs: Seg[]; gap: number }
 export interface Layout { lines: Line[]; box: Rect }
 const mx = canvas2d(8, 8).x
 const fontOf = (s: TextStyle, k = 1) => `${s.italic ? 'italic ' : ''}${s.weight} ${s.size * k}px "${s.font}", "Figtree Variable", "Noto Color Emoji", sans-serif`

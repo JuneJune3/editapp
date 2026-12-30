@@ -16,7 +16,7 @@ export const back = () => ui.getState().from === 'page' ? ui.setState({ view: 'p
 export const openCreator = (who: string) => ui.setState({ open: true, view: 'page', who })
 export const makeTemplate = () => openTemplates('publish')
 export const leave = () => ui.setState({ open: false, page: false, view: 'feed' })
-export const shut = () => ui.getState().page && ui.getState().view !== 'feed' ? ui.setState({ view: 'feed' }) : leave()
+const shut = () => ui.getState().page && ui.getState().view !== 'feed' ? ui.setState({ view: 'feed' }) : leave()
 export const go = (view: View, t: Template | null = ui.getState().t) => ui.setState(view === 'feed' ? { view, t, page: true } : { view, t })
 
 export function Shell({ title, back, children, foot, wide }: { title: string; back?: View; children: React.ReactNode; foot?: React.ReactNode; wide?: boolean }) {

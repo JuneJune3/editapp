@@ -27,7 +27,7 @@ export const money = (cents: number) => (cents / 100).toLocaleString('en-US', { 
 export const plansOf = (o: Offer) => ([['week', o.week, 'Weekly'], ['month', o.cents, 'Monthly'], ['year', o.year, 'Yearly']] as [Every, number, string][]).filter(p => p[1] > 0).map(([every, cents, name]) => ({ every, cents, name, save: every === 'year' && o.cents ? Math.max(0, Math.floor((1 - cents / (o.cents * 12)) * 100)) : 0 }))
 export const hasPlus = () => { const p = usePlus.getState().plan; return plusHere() || paidPlus(p) || !!trialEnds(p) }
 /** What's for sale. Kept, so the answer is the same without a connection. */
-export async function loadOffer(): Promise<Offer | null> {
+async function loadOffer(): Promise<Offer | null> {
   const { data } = await supa().rpc('plus_offer'), o = Array.isArray(data) && data[0] ? data[0] as Offer : null
   if (o) { usePlus.setState({ offer: o }); void setData('plus-offer', o) } else if (!usePlus.getState().offer) usePlus.setState({ offer: await getData<Offer | null>('plus-offer', null) })
   return usePlus.getState().offer

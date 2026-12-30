@@ -6,9 +6,9 @@ import { barsAt, mkTrack, secs, songLen, soundLen, type Clip } from '../song'
 import { addFiles, bounce, copyClips, dropClips, edit, editClips, pasteClips, patToSong, picked, put, seek, settleEdit, song, split, ss, twinClips, useStudio } from '../store'
 import { ClipArt, clipHue, now, useFrame } from './parts'
 
-export const snapTo = (b: number, g = ss().snap) => g ? Math.round(b / g) * g : b
-export const SNAPS: [number, string][] = [[4, 'Bar'], [1, 'Beat'], [.5, '1/2 beat'], [.25, 'Step'], [0, 'Free']]
-export const clipMenu = (x: number, y: number) => { const l = picked(), s = l[0]; popup([
+const snapTo = (b: number, g = ss().snap) => g ? Math.round(b / g) * g : b
+const SNAPS: [number, string][] = [[4, 'Bar'], [1, 'Beat'], [.5, '1/2 beat'], [.25, 'Step'], [0, 'Free']]
+const clipMenu = (x: number, y: number) => { const l = picked(), s = l[0]; popup([
   { label: 'Split here', key: 'S', run: () => split() }, { label: 'Duplicate', key: 'Ctrl+D', run: twinClips }, { label: 'Copy', key: 'Ctrl+C', run: copyClips }, { label: 'Paste', key: 'Ctrl+V', off: !ss().clip, run: pasteClips }, '-',
   { label: s?.mute ? 'Turn on' : 'Turn off', off: !s, run: () => editClips('Turn clip on or off', c => { c.mute = !s.mute }) }, { label: 'Play backwards', off: !l.some(c => c.kind === 'sound'), check: s?.rev, run: () => editClips('Play backwards', c => { if (c.kind === 'sound') c.rev = !s.rev }) }, { label: 'Slower, bass and more…', off: s?.kind !== 'sound', run: () => put({ pane: 'remix' }) }, { label: 'Join into one sound', off: !l.length, run: () => void bounce() }, '-', { label: 'Delete', key: 'Del', run: dropClips }], x, y, 200) }
 

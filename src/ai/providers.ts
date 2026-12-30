@@ -6,11 +6,11 @@ import { cutOut } from './words'
 import { pickClips } from './local/think'
 import { onDevice } from './local/use'
 
-export { sanitizeForTest, type FindOpts, type Highlight, type OnStage } from './pick'
+export {  type FindOpts, type Highlight, type OnStage } from './pick'
 import { sanitize, type FindOpts, type Highlight, type OnStage } from './pick'
 
 /** On-screen caption lines for a clip, from the transcript, with the time of every word. */
-export function captionsFor(h: Highlight, segs: Seg[]): NonNullable<Highlight['captions']> {
+function captionsFor(h: Highlight, segs: Seg[]): NonNullable<Highlight['captions']> {
   return chunkCaptions(cutOut(segs, [h.start, h.end]), 3).map(c => ({ t: Math.max(0, c.t0 - h.start), end: Math.min(h.end, c.t1) - h.start, text: c.text, words: c.words?.map(([p, q]) => [Math.max(0, p - h.start), Math.max(0, q - h.start)] as [number, number]) }))
 }
 

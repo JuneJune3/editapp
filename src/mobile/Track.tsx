@@ -3,7 +3,7 @@ import { Box, ImagePlus, Music2, Plus, Shapes, Sparkles, Type, Volume2, VolumeX,
 import { FX } from '../core/effects'
 import { LABELS } from '../core/factory'
 import { animated } from '../core/anim'
-import type { Comp, Layer } from '../core/types'
+import type { Layer } from '../core/types'
 import { TRANSITIONS } from '../core/presets'
 import { cx, drag } from '../ui/bits'
 import { preview } from '../ui/playback'
@@ -11,7 +11,7 @@ import { clampIn, clampOut, comp, editComp, editLayers, get, set, snapT, useS } 
 import { BarArt } from '../ui/Timeline'
 import { MateHeads } from '../cloud/Cloud'
 import { TeamMarks } from '../cloud/Team'
-import { keyHere, kindOf, label, lanes, mains, open, orderMain, pick, poseKeys, useM, type Kind, type Menu } from './ops'
+import { kindOf, label, lanes, mains, open, orderMain, pick, poseKeys, useM, type Kind, type Menu } from './ops'
 
 const ICON: Record<Kind, any> = { main: ImageIcon, overlay: ImageIcon, text: Type, fx: Sparkles, audio: Music2 }, H = { main: 56, lane: 30, slim: 12 }
 const NICE = [1 / 30, .1, .25, .5, 1, 2, 3, 5, 10, 15, 30, 60, 120, 300]
@@ -62,7 +62,7 @@ export function Track({ solo }: { solo?: boolean }) {
       const d = snapT(v) - st.base.in; editLayers('Move', [l.id], q => { q.start = st.base.start + d; q.in = st.base.in + d; q.out = st.base.out + d }, 'mmv')
     }
     const edge = () => { if (!st?.drag) return; const b = el.getBoundingClientRect(), x = st.last ?? st.x, v = x < b.left + 36 ? -7 : x > b.right - 36 ? 7 : 0; if (v) { el.scrollLeft += v; move(x) } st.raf = requestAnimationFrame(edge) }
-    const end = () => { clearTimeout(hold); if (st?.drag) { cancelAnimationFrame(st.raf); if (st.drag.main && st.to !== undefined) { const r = mains().filter(m => m.id !== st.drag.id).map(m => m.id); r.splice(st.to, 0, st.drag.id); if (r.join() !== mains().map(m => m.id).join()) orderMain(r) } document.body.classList.remove('dragging'); import('../ui/store').then(s => s.endMerge()) } setMv(null); const d = !!st?.drag; st = null; return d }
+    const end = () => { clearTimeout(hold); if (st?.drag) { cancelAnimationFrame(st.raf); if (st.drag.main && st.to !== undefined) { const r = mains().filter(m => m.id !== st.drag.id).map(m => m.id); r.splice(st.to, 0, st.drag.id); if (r.join() !== mains().map(m => m.id).join()) orderMain(r) } document.body.classList.remove('dragging'); void import('../ui/store').then(s => s.endMerge()) } setMv(null); const d = !!st?.drag; st = null; return d }
     const ts = (e: TouchEvent) => { if (get().playing) preview.pause(); if (e.touches.length === 2) { clearTimeout(hold); const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); st = { pinch: d, pps: get().pps, t: get().time }; return } const T = e.touches[0], tg = e.target as Element, id = (tg.closest('[data-clip]') as HTMLElement | null)?.dataset.clip; st = { x: T.clientX, y: T.clientY }; if (id && !tg.closest('.m-h')) hold = setTimeout(() => { begin(id, T.clientX); st.raf = requestAnimationFrame(edge) }, 270) }
     const tm = (e: TouchEvent) => { if (!st) return; if (st.pinch && e.touches.length === 2) { e.preventDefault(); const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); set({ pps: Math.max(4, Math.min(900, st.pps * d / st.pinch)) }); return } if (st.drag) { e.preventDefault(); move(e.touches[0].clientX) } else if (Math.hypot(e.touches[0].clientX - st.x, e.touches[0].clientY - st.y) > 8) clearTimeout(hold) }
     const te = (e: TouchEvent) => { if (st?.pinch && e.touches.length) return; if (end()) e.preventDefault() }
@@ -96,4 +96,4 @@ export function Track({ solo }: { solo?: boolean }) {
     </div></div>
     <div className="m-ph" />{!solo && ms.length > 0 && <button className="m-tail" ref={plus} onClick={() => void pick('main')} aria-label="Add clips"><Plus size={20} strokeWidth={2.4} /></button>}</div>
 }
-export { keyHere, type Comp }
+

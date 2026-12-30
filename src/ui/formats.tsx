@@ -12,7 +12,7 @@ import { cx } from './bits'
 import type { useExport } from './useExport'
 
 /** Everything a project can be saved as. */
-export const FORMATS: { id: Fmt; name: string; icon: typeof Film; about: string }[] = [
+const FORMATS: { id: Fmt; name: string; icon: typeof Film; about: string }[] = [
   { id: 'video', name: 'Video', icon: Film, about: '' },
   { id: 'gif', name: 'GIF', icon: Clapperboard, about: 'Moves by itself and loops, without sound. Best for a few seconds: files get big quickly.' },
   { id: 'frames', name: 'Image sequence', icon: Images, about: 'Every frame as its own picture, numbered, in one ZIP.' },
@@ -24,7 +24,7 @@ export const FORMATS: { id: Fmt; name: string; icon: typeof Film; about: string 
 type Pick2 = Omit<OutDef, 'h' | 'fps' | 'q'>
 const DEF: Pick2 = { fmt: 'video', gw: 480, gf: 15, pic: 'png', clear: false }
 const useF = create<Pick2 & { id: string }>(() => ({ ...DEF, id: '' }))
-export interface Choice { name: string; v: any; on(v: any): void; opts: [any, string][] }
+interface Choice { name: string; v: any; on(v: any): void; opts: [any, string][] }
 
 /** The formats that aren't a video: their choices, and what the button does. */
 export function useFormat(c: Comp, range: [number, number], x: ReturnType<typeof useExport>) {

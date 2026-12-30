@@ -12,7 +12,7 @@ import { PatBar } from './BeatPane'
 import { ask, Dial, useFrame } from './parts'
 
 const LO = 21, HI = 108, black = (k: number) => [1, 3, 6, 8, 10].includes(k % 12)
-export const TUNE = { id: 'tune', name: 'Tune', min: -24, max: 24, d: 0, unit: 'st' }
+const TUNE = { id: 'tune', name: 'Tune', min: -24, max: 24, d: 0, unit: 'st' }
 /** Every key from low to high, and time from left to right. */
 export function KeysPane({ touch }: { touch?: boolean }) {
   const full = useFull(f => f.on)

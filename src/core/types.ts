@@ -1,6 +1,5 @@
+/** Project model. Plain JSON with stable ids so it can be saved, diffed and synced live. */
 import type { Mark } from './textmarks'
-/** Project model. Plain JSON with stable ids so it can be saved, diffed and (later) synced live. */
-export type Vec = number[]
 export type Val = number | number[] | string | boolean
 /** Ease from this key to the next one as a CSS-style cubic bezier. */
 export type Ease = [number, number, number, number]
@@ -12,7 +11,7 @@ export type Props = Record<string, Prop>
 export type LayerType = 'video' | 'image' | 'audio' | 'text' | 'shape' | 'solid' | 'adjust' | 'null' | 'camera' | 'comp'
 export type BlendMode = 'normal' | 'add' | 'screen' | 'multiply' | 'overlay' | 'softLight' | 'hardLight' | 'lighten' | 'darken' | 'colorDodge' | 'colorBurn' | 'difference' | 'exclusion' | 'subtract' | 'hue' | 'saturation' | 'color' | 'luminosity'
 export type MatteMode = 'alpha' | 'alphaInv' | 'luma' | 'lumaInv'
-export type Interp = 'none' | 'blend' | 'flow'
+type Interp = 'none' | 'blend' | 'flow'
 
 export interface Effect { id: string; type: string; on: boolean; p: Props; open?: boolean; /** set on effects that belong to a transition: which end, and which one */ tr?: 'in' | 'out'; trId?: string }
 export interface MaskPoint { x: number; y: number; ix: number; iy: number; ox: number; oy: number }
@@ -38,7 +37,7 @@ export interface TextDoc {
 }
 /** color: the word changes color. box: a colored box sits behind it. pop: it also jumps up a little. fill: words stay lit once said, like karaoke. */
 export interface Lit { mode: 'color' | 'box' | 'pop' | 'fill'; color: number[] }
-export interface ShapeDoc { kind: string; pts?: MaskPoint[]; closed?: boolean }
+interface ShapeDoc { kind: string; pts?: MaskPoint[]; closed?: boolean }
 
 export interface Layer {
   id: string; type: LayerType; name: string

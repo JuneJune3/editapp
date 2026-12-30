@@ -5,10 +5,10 @@ import { def, dir, LIB, type Work } from './tools'
 
 const CROSS = (k: number, edge = false) => `${LIB} void main(){ vec2 e=1./res; vec4 c=textureLod(tex,uv,0.); vec3 q=un(c).rgb,m=vec3(0); float w=0.,lo=9.,hi=-9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) if(x!=0||y!=0){ vec4 z=un(textureLod(tex,uv+vec2(x,y)*e,0.)); float g=(x==0||y==0?2.:1.)*step(.01,z.a); m+=z.rgb*g; w+=g; if(z.a>.01){ float l=lum(z.rgb); lo=min(lo,l); hi=max(hi,l); } } if(w<1.){ o=c; return; } vec3 d=(q-m/w)*${k.toFixed(2)}; ${edge ? 'd*=smoothstep(.10,.30,hi-lo);' : ''} o=vec4(clamp(q+d,0.,1.)*c.a,c.a); }`
 /** Adds back what a blur took away. `th` leaves out small differences, `lim` holds back halos (0 to 1). */
-export const UNSHARP = `${LIB} uniform sampler2D b; uniform float k,th; void main(){ vec4 c=textureLod(tex,uv,0.),z=textureLod(b,uv,0.); vec3 q=un(c).rgb,d=q-un(z).rgb; if(z.a<.004) d=vec3(0); d*=smoothstep(th*.8,th*1.2+.0005,max(abs(d.r),max(abs(d.g),abs(d.b)))); o=vec4(clamp(q+d*k,0.,1.)*c.a,c.a); }`
+const UNSHARP = `${LIB} uniform sampler2D b; uniform float k,th; void main(){ vec4 c=textureLod(tex,uv,0.),z=textureLod(b,uv,0.); vec3 q=un(c).rgb,d=q-un(z).rgb; if(z.a<.004) d=vec3(0); d*=smoothstep(th*.8,th*1.2+.0005,max(abs(d.r),max(abs(d.g),abs(d.b)))); o=vec4(clamp(q+d*k,0.,1.)*c.a,c.a); }`
 
 /** The largest or smallest value within `r` pixels. Works up from a small brush to a big one, so any size stays quick. */
-export function spread(t: Work, src: RT, r: number, most: boolean, round: boolean, hdr = src.hdr): RT {
+function spread(t: Work, src: RT, r: number, most: boolean, round: boolean, hdr = src.hdr): RT {
   const m = most ? 'max' : 'min', start = 'textureLod(tex,uv,0.)'
   let cur: Tex = src
   const step = (f: string, u: Record<string, any>) => { const n = t.p(cur, f, u, { hdr }); if (cur !== src) t.drop(cur); cur = n }

@@ -1,36 +1,16 @@
-import { mkProject } from '../core/factory'
 import { Renderer } from '../engine/renderer'
-import { openNew } from './library'
-import { desktop, download, isIOS, native, pickFiles, safeName } from './platform'
+import { desktop, download, isIOS, native, safeName } from './platform'
 import { usedFonts } from './persist'
 import { askPlus, listed, plusHere, plusIn } from '../plus/gate'
 import { plusKnown } from '../plus/pack'
-import { comp, editComp, fail, get, importMedia, loadProject, set, toast } from './store'
+import { comp, fail, get, set, toast } from './store'
 
-const even = (x: number) => Math.max(2, Math.round(x / 2) * 2)
 
-/** Pick a photo and open it as a photo project sized to the picture. */
-export async function startPhoto() {
-  const [f] = await pickFiles('image/*,.heic,.avif,.webp', false)
-  if (!f) return
-  let w = 1080, h = 1350
-  try { const b = await createImageBitmap(f); w = b.width; h = b.height; b.close() } catch { return fail(new Error('That picture can’t be opened.')) }
-  // keep big camera photos workable: the long side tops out at 4096
-  const k = Math.min(1, 4096 / Math.max(w, h))
-  const name = f.name.replace(/\.[^.]+$/, '') || 'Photo'
-  const p = mkProject(name, { name: 'Photo', w: even(w * k), h: even(h * k), fps: 30, dur: 5, work: [0, 5], photo: true, auto: false })
-  openNew(p)
-  set({ pps: 60, time: 0 })
-  const ids = await importMedia([f], true)
-  if (!ids.length) return
-  // the photo itself fills the frame exactly and lasts the whole (short) project
-  editComp('Photo', c => { for (const l of c.layers) if (l.asset && ids.includes(l.asset)) { l.in = 0; l.start = 0; l.out = c.dur } })
-}
 
 export type StillKind = 'png' | 'jpeg'
 
 /** Render the frame at the playhead at full size. */
-export async function renderStill(kind: StillKind, quality = 0.92): Promise<Blob> {
+async function renderStill(kind: StillKind, quality = 0.92): Promise<Blob> {
   await usedFonts()
   const s = get(), c = comp(), cv = new OffscreenCanvas(16, 16), r = new Renderer(cv, 4096)
   try {

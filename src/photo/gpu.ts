@@ -1,5 +1,5 @@
 import { GL, type RT, type Tex, type Uni } from '../engine/gl'
-import type { Adjust, Blend, BlendIf, Doc, Gradient, GradKind, If4, Layer, Mask, Paint, PatternRef, Sel, SubPath } from './types'
+import type { Adjust, Blend, BlendIf, Doc, Gradient, GradKind, If4, Layer, Mask, Paint, PatternRef, Sel } from './types'
 import { Surface, T } from './surface'
 import { BGLSL, NEUTRAL } from './blend'
 import { adjDef } from './adjust'
@@ -180,14 +180,14 @@ ${o.off ? 'o.rgb=mix(b.rgb,o.rgb,ch);' : ''} }`
     this.touched = null; this.tidy()
   }
   /** The document as bytes (not multiplied by alpha), or a part of it. Doesn't touch what's on screen. */
-  flat(d: Doc, r: Rect = [0, 0, d.w, d.h]): Uint8ClampedArray<ArrayBuffer> { this.n++; const gl = this.gl, p = this.full(() => { const p = this.pair(d.w, d.h); this.stack(p, d.layers, d); return p }), o = this.readRT(p.a, r); this.drop(p); return o }
+  flat(d: Doc, r: Rect = [0, 0, d.w, d.h]): Uint8ClampedArray<ArrayBuffer> { this.n++; const p = this.full(() => { const p = this.pair(d.w, d.h); this.stack(p, d.layers, d); return p }), o = this.readRT(p.a, r); this.drop(p); return o }
   readRT(t: RT, r: Rect = [0, 0, t.w, t.h]): Uint8ClampedArray<ArrayBuffer> { const gl = this.gl, w = r[2] - r[0], h = r[3] - r[1], b = new Uint8Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, t.f); gl.readPixels(r[0], r[1], w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); return new Uint8ClampedArray(b.buffer) }
   /** Throw out pictures nobody asked for lately. */
   tidy(all = false) { const old = all ? this.n + 1 : this.n - 40; for (const [k, l] of this.tex) if (l.used < old) { this.g.del(l.t); this.tex.delete(k) } for (const [k, l] of this.lut) if (l.used < old) { this.g.del(l.t); this.lut.delete(k) } for (const [k, f] of this.fxs) if (f.used < old - (all ? 0 : 20)) { f.free(); this.fxs.delete(k) } }
   dropLive() { for (const l of [...this.live.values(), ...this.liveMask.values()]) this.g.free(l.t); this.live.clear(); this.liveMask.clear() }
   dispose() { this.tidy(true); this.g.dispose() }
 }
-export const COPYF = `void main(){ o=texelFetch(tex,ivec2(gl_FragCoord.xy),0); }`
+const COPYF = `void main(){ o=texelFetch(tex,ivec2(gl_FragCoord.xy),0); }`
 class F4 { constructor(public v: number[]) {} }
 const revs = new WeakMap<Gradient, object>()
-export type { SubPath }
+

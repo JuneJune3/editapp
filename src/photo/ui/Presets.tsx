@@ -10,7 +10,7 @@ import { act, doc, edit, open, pset, say, usePhoto } from '../store'
 import type { Adjust, Blend, Layer, Styles } from '../types'
 import { cmd } from '../actions'
 import { LookPic, useBase } from './adjusts'
-import { cx, Row, Sli, useSteady } from './kit'
+import { cx, Sli, useSteady } from './kit'
 
 /** One-tap looks. Each one is a layer of its own, so several can be on together and any of them can be changed or taken off later. */
 export interface OwnLook { id: string; name: string; adj: { a: Adjust; op: number; blend: Blend }[]; fx?: Styles }
@@ -40,4 +40,4 @@ export function Presets() {
     <div className="pmine">{[...(mine.actions as Action[]), ...BUILT].map(a => <span key={a.id}><button onClick={() => void runAction(a)}>{a.name}</button></span>)}</div>
   </div>
 }
-export { Row }
+

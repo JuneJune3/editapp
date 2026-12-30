@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Check as CheckI, Pipette, Plus, Trash2, X } from 'lucide-react'
+import { Pipette, Plus, Trash2, X } from 'lucide-react'
 import type { Gradient, RGB } from '../types'
 import { cssOf, fromHex, fromHsb, gradAt, hexOf, toCmyk, toHsb, toLab } from '../paint'
 import { ps, pset, usePhoto } from '../store'
 import { colorAt, liveGrad } from '../tools'
 import { mine, saveOwn } from '../io/keep'
 import { GRADIENTS } from '../presets/gradients'
-import { cx, drag, gradCss, GradChip, NumBox, Row, Seg, Sel, Sw, usePhone } from './kit'
+import { cx, drag, gradCss, GradChip, NumBox, Row, Seg, Sw, usePhone } from './kit'
 import { Win } from './dialogs'
 
 /** The square and the rainbow bar. */
@@ -23,7 +23,7 @@ export function ColorDialog({ c: c0, on, title }: { c: RGB; on: (c: RGB) => void
   return <Win title={title.startsWith('Color') || phone ? title : `Color Picker (${title})`} w={470} close={() => close(false)} ok={() => close(true)}><div className="pcd"><Field c={c} on={put} h={hue} setH={setH} /><div className="pcs"><div className="pcmp"><i style={{ background: cssOf(c) }} /><i style={{ background: cssOf(c0) }} title="Before" onClick={() => put(c0)} /></div><div className="pcg">{T({ n: 'H', v: h[0], s: v => { setH(v); put(fromHsb([v, h[1], h[2]])) }, max: 360 })}{T({ n: 'S', v: h[1], s: v => put(fromHsb([hue, v, h[2]])), max: 100 })}{T({ n: 'B', v: h[2], s: v => put(fromHsb([hue, h[1], v])), max: 100 })}{['R', 'G', 'B'].map((n, i) => <T key={n + i} n={n} v={rgb[i]} s={v => put(c.map((q, k) => k === i ? v / 255 : q) as RGB)} max={255} />)}</div><Hex c={c} on={put} /><p className="note">L {lab[0]} a {lab[1]} b {lab[2]}<br />C {cmyk[0]} M {cmyk[1]} Y {cmyk[2]} K {cmyk[3]}</p></div></div>
     <div className="prow"><button className={cx('b2', live && 'on')} onClick={eye}><Pipette size={14} />From the picture</button><button className="b2" onClick={() => { pset(s => ({ swatches: [c, ...s.swatches.filter(x => hexOf(x) !== hexOf(c))].slice(0, 120) })); void saveOwn() }}>Add to Swatches</button><label className="pck"><input type="checkbox" checked={web} onChange={e => setWeb(e.target.checked)} /><span>Web colors only</span></label></div><Swatches on={put} /></Win>
 }
-export const SW0: RGB[] = ['ff0000', 'ffff00', '00ff00', '00ffff', '0000ff', 'ff00ff', 'ffffff', 'ebebeb', 'd7d7d7', 'c2c2c2', 'adadad', '959595', '7d7d7d', '626262', '464646', '262626', '000000', 'ee1d24', 'f16522', 'f7941d', 'fff100', '8fc63d', '37b44a', '00a650', '00a99e', '00aeef', '0072bc', '0054a5', '2f3192', '652c91', '91278f', 'ed008c', 'ee105a', 'f7977a', 'fbad82', 'fdc68c', 'fff799', 'c6df9c', 'a4d49d', '81ca9d', '7bcdc9', '6ccff7', '7ca6d8', '8293ca', '8881be', 'a286bd', 'bc8cbf', 'f49bc1', 'f5999d', '9e0b0f', 'a0410d', 'a36209', 'aba000', '588528', '197b30', '007236', '00736a', '0076a4', '004a80', '003370', '1d1363', '450e61', '62055f', '9e005c', '9d0039', '8c6239', '754c24', '603813', 'c69c6d', 'f3d3b5', 'e0ac84', 'b97a56', '7a4a2e', 'ff6b45'].map(h => fromHex(h)!)
+const SW0: RGB[] = ['ff0000', 'ffff00', '00ff00', '00ffff', '0000ff', 'ff00ff', 'ffffff', 'ebebeb', 'd7d7d7', 'c2c2c2', 'adadad', '959595', '7d7d7d', '626262', '464646', '262626', '000000', 'ee1d24', 'f16522', 'f7941d', 'fff100', '8fc63d', '37b44a', '00a650', '00a99e', '00aeef', '0072bc', '0054a5', '2f3192', '652c91', '91278f', 'ed008c', 'ee105a', 'f7977a', 'fbad82', 'fdc68c', 'fff799', 'c6df9c', 'a4d49d', '81ca9d', '7bcdc9', '6ccff7', '7ca6d8', '8293ca', '8881be', 'a286bd', 'bc8cbf', 'f49bc1', 'f5999d', '9e0b0f', 'a0410d', 'a36209', 'aba000', '588528', '197b30', '007236', '00736a', '0076a4', '004a80', '003370', '1d1363', '450e61', '62055f', '9e005c', '9d0039', '8c6239', '754c24', '603813', 'c69c6d', 'f3d3b5', 'e0ac84', 'b97a56', '7a4a2e', 'ff6b45'].map(h => fromHex(h)!)
 export function Swatches({ on, edit }: { on: (c: RGB) => void; edit?: boolean }) { const own = usePhoto(s => s.swatches); return <div className="psws">{[...own, ...SW0].map((c, i) => <button key={i} title={'#' + hexOf(c)} aria-label={'#' + hexOf(c)} style={{ background: cssOf(c) }} onClick={e => { if (edit && e.altKey && i < own.length) { pset({ swatches: own.filter((_, k) => k !== i) }); return void saveOwn() } on(c) }} />)}{edit && <button className="add" title="Add the foreground color" aria-label="Add the foreground color" onClick={() => { pset(s => ({ swatches: [s.fg, ...s.swatches].slice(0, 120) })); void saveOwn() }}><Plus size={11} /></button>}</div> }
 /** Presets, and a bar where stops can be added, moved and colored. */
 export function GradDialog({ g: g0, on }: { g: Gradient; on: (g: Gradient) => void }) {
@@ -38,4 +38,4 @@ export function GradDialog({ g: g0, on }: { g: Gradient; on: (g: Gradient) => vo
     <button className="b2" onClick={() => { mine.grads.unshift({ ...structuredClone(liveGrad(g)), name: 'My gradient ' + (mine.grads.length + 1) }); void saveOwn(); setG({ ...g }) }}><Plus size={13} />Save as a preset</button>{phone && null}</Win>
 }
 const sort = <X extends { at: number }>(l: X[]) => [...l].sort((a, b) => a.at - b.at)
-export { CheckI, Sel, X }
+export {   X }

@@ -20,7 +20,7 @@ import './cloud.css'
 /** Which cloud panel is open, if any. Both layouts use the same ones. */
 type Panel = null | 'signin' | 'share' | 'join' | 'rooms'
 const useUI = create<{ panel: Panel; after: Panel; code: string }>(() => ({ panel: null, after: null, code: '' }))
-export const shut = () => { useUI.setState({ panel: null, after: null, code: '' }); if (useAfter.getState().go && !me()) forgetAfter() }
+const shut = () => { useUI.setState({ panel: null, after: null, code: '' }); if (useAfter.getState().go && !me()) forgetAfter() }
 /** Open a panel, asking the person to sign in first if they haven't. */
 export const openPanel = (p: Panel) => useUI.setState(me() || p === 'signin' || p === 'join' ? { panel: p, after: null } : { panel: 'signin', after: p })
 export const openSignIn = () => openPanel('signin')
@@ -128,7 +128,7 @@ function Join() {
 }
 
 // ---- your shared projects ----------------------------------------------
-export function Rooms() {
+function Rooms() {
   const [list, setList] = useState<Shared[] | null>(null), who = me(), load = () => void listRooms().then(setList).catch(e => { fail(e); setList([]) })
   useEffect(load, [])
   return <Sheet title="Lobbies" foot={<><button className="c-b" onClick={() => openPanel('join')}><UserPlus size={15} />Join with a code</button><button className="c-b pri" onClick={shut}>Close</button></>}>
@@ -203,4 +203,4 @@ export function SharedHome({ mobile }: { mobile?: boolean }) {
     <button disabled={!on} onClick={() => openPanel('rooms')}><Users size={mobile ? 18 : 16} />{who ? 'My lobbies' : 'Edit with friends'}</button>
   </div>
 }
-export { useUI }
+

@@ -4,11 +4,11 @@ import { current, isDraft, produce } from 'immer'
 import { uid } from '../core/anim'
 import { set as appSet, toast } from '../ui/store'
 import { deck } from './deck'
-import { drumBuffer, DRUMS, DRUM_ROOT } from './drums'
+import { DRUMS } from './drums'
 import { blobs, pcm, render } from './engine'
 import { peaksOf, takeAll, type Taken } from './extract'
 import { mkFx, tidy, type Chain } from './fx'
-import { beats, GROOVES, grooveRow, HUES, MASTER, mkChan, mkInsert, mkPat, mkSong, mkTrack, secs, songLen, soundLen, type Chan, type Clip, type Insert, type Note, type Pat, type Song, type Sound } from './song'
+import { beats, GROOVES, grooveRow, HUES, MASTER, mkChan, mkInsert, mkPat, mkSong, mkTrack, secs, type Chan, type Clip, type Insert, type Note, type Pat, type Song, type Sound } from './song'
 import { INSTS } from './synth'
 
 /** A copy that shares nothing, also of something that's being changed. */
@@ -45,14 +45,14 @@ export function setMode(mode: 'song' | 'pat') { const on = ss().playing; if (on)
 const HUE = (n: number) => n % HUES.length
 export function keepSound(t: Taken): Sound { const id = uid('snd'); pcm.set(id, t.sound); blobs.set(id, t.keep); return { id, name: t.name, dur: t.sound.duration, peaks: peaksOf(t.sound), bytes: t.keep.size } }
 const freeTrack = (s: Song, at: number, len: number, from = 0) => { for (let i = from; i < s.tracks.length; i++) if (!s.clips.some(c => c.track === s.tracks[i].id && c.at < at + len - 1e-6 && c.at + c.len > at + 1e-6)) return s.tracks[i].id; const t = mkTrack(`Track ${s.tracks.length + 1}`); s.tracks.push(t); return t.id }
-export const soundClip = (s: Song, x: Sound, at: number, track: string): Clip => ({ id: uid('k'), track, kind: 'sound', ref: x.id, at, len: beats(s, x.dur), off: 0, gain: 0, in: 0, out: x.dur, speed: 1, tone: 'auto', semi: 0, rev: false, ins: MASTER })
+const soundClip = (s: Song, x: Sound, at: number, track: string): Clip => ({ id: uid('k'), track, kind: 'sound', ref: x.id, at, len: beats(s, x.dur), off: 0, gain: 0, in: 0, out: x.dur, speed: 1, tone: 'auto', semi: 0, rev: false, ins: MASTER })
 export function placeSounds(list: Sound[], at = ss().at, track?: string) { const ids: string[] = []; edit(list.length > 1 ? 'Add sounds' : 'Add sound', s => { for (const x of list) { s.sounds[x.id] = x; const t = track && !s.clips.some(c => c.track === track && c.at < at + beats(s, x.dur) && c.at + c.len > at) ? track : freeTrack(s, at, beats(s, x.dur)), c = soundClip(s, x, at, t); s.clips.push(c); ids.push(c.id) } }); put({ clips: ids, mode: 'song' }) }
 export async function addFiles(files: File[], at?: number, track?: string): Promise<Sound[]> {
   if (!files.length) return []; try { const { got, bad } = await takeAll(files, busy => appSet({ busy })); const list = got.map(keepSound); if (list.length) placeSounds(list, at, track); if (bad.length) toast(bad[0] + (bad.length > 1 ? ` ${bad.length - 1} more couldn’t be read.` : ''), true); return list } finally { appSet({ busy: null }) }
 }
 
 // ---- channels and patterns ----
-export const pat = () => song().pats.find(p => p.id === ss().pat)
+const pat = () => song().pats.find(p => p.id === ss().pat)
 export function addChan(kind: Chan['kind'], inst: string, name?: string): string { let id = ''; edit('Add instrument', s => { const c = mkChan(kind, inst, name ?? (kind === 'drum' ? DRUMS[inst].name : kind === 'synth' ? INSTS[inst].name : inst), HUE(s.chans.length)); if (inst === '808' || kind === 'synth') c.p = {}; s.chans.push(c); id = c.id }); put({ chan: id }); return id }
 export function soundChan(x: Sound) { const id = addChan('sound', '', x.name.slice(0, 24)); edit('Add instrument', s => { s.sounds[x.id] = x; const c = s.chans.find(c => c.id === id)!; c.sound = x.id; c.p = { root: 60 } }, 'x'); return id }
 export function dropChan(id: string) { edit('Delete instrument', s => { s.chans = s.chans.filter(c => c.id !== id); for (const p of s.pats) { delete p.steps[id]; delete p.notes[id] } }); keepSel() }
@@ -84,8 +84,6 @@ export function split(at = ss().playing ? deck.time() : ss().at, ids = ss().clip
 export function twinClips() { const l = picked(); if (!l.length) return; const a = Math.min(...l.map(c => c.at)), w = Math.max(...l.map(c => c.at + c.len)) - a, d = Math.ceil(w * 4 - 1e-4) / 4, ids: string[] = []; edit('Duplicate', s => { for (const c of l) { const n = { ...twin(c), id: uid('k'), at: c.at + d }; s.clips.push(n); ids.push(n.id) } }); put({ clips: ids }) }
 export const copyClips = () => { const l = picked(); if (l.length) put({ clip: { clips: twin(l), notes: [] } }) }
 export function pasteClips() { const l = ss().clip?.clips; if (!l?.length) return; const a = Math.min(...l.map(c => c.at)), at = ss().at, ids: string[] = []; edit('Paste', s => { for (const c of l) { const n = { ...twin(c), id: uid('k'), at: c.at - a + at, track: s.tracks.some(t => t.id === c.track) ? c.track : s.tracks[0].id }; s.clips.push(n); ids.push(n.id) } }); put({ clips: ids }) }
-/** A new speed keeps the clip where it starts and makes it longer or shorter. What was trimmed off the front stays off. */
-export const setSpeed = (v: number, merge = 'speed') => editClips('Speed', (c, s) => { if (c.kind !== 'sound') return; const k = c.speed / v; c.speed = v; c.len *= k; c.off *= k; void s }, merge)
 
 // ---- mixer ----
 export function addInsert(name?: string) { let id = ''; edit('Add mixer track', s => { const i = mkInsert(name ?? `Mix ${s.ins.length}`, HUE(s.ins.length)); s.ins.push(i); id = i.id }); put({ ins: id }); return id }
@@ -106,4 +104,4 @@ export function newBeat(g = 'Boom bap'): Song {
 export function blankSong(): Song { const s = mkSong('New song'); s.ins[0].fx = [mkFx('limit', { push: 0 })]; s.pats.push(mkPat('Pattern 1', 0)); for (const k of ['kick', 'snare', 'hat']) s.chans.push(mkChan('drum', k, DRUMS[k].name, HUE(s.chans.length))); s.chans.push(mkChan('synth', 'piano', 'Soft piano', 3)); return s }
 /** A song around sounds that were just picked, laid one under the other. */
 export function songOf(list: Sound[], name = list[0]?.name ?? 'New song'): Song { const s = mkSong(name); s.pats.push(mkPat('Pattern 1', 0)); list.forEach((x, i) => { s.sounds[x.id] = x; if (!s.tracks[i]) s.tracks.push(mkTrack(`Track ${i + 1}`)); s.clips.push(soundClip(s, x, 0, s.tracks[i].id)) }); return s }
-export { drumBuffer, DRUM_ROOT, songLen, soundLen }
+

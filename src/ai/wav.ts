@@ -2,7 +2,7 @@ import type { Asset } from '../core/types'
 import { block, RATE } from '../engine/media'
 
 /** The rate we send audio at. Speech services downsample to about this anyway, so it keeps files small. */
-export const OUT_RATE = 16000
+const OUT_RATE = 16000
 const STEP = Math.round(RATE / OUT_RATE)   // 48000 → 16000 is exactly 3
 
 /** Longest span we'll pull in one go, so a huge file can't eat all the memory. */
@@ -34,7 +34,7 @@ export async function extractWav(a: Asset, from = 0, to = a.dur): Promise<ClipAu
 }
 
 /** Wrap 16-bit mono PCM in a WAV container. */
-export function wavBlob(pcm: Int16Array, rate: number): Blob {
+function wavBlob(pcm: Int16Array, rate: number): Blob {
   const bytes = pcm.length * 2, buf = new ArrayBuffer(44 + bytes), v = new DataView(buf)
   const put = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)) }
   put(0, 'RIFF'); v.setUint32(4, 36 + bytes, true); put(8, 'WAVE')

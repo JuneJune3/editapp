@@ -26,12 +26,12 @@ export async function patPic(id: string, n = 56) { const p = patternPixels(id); 
 let small: { k: string; s: Surface } | null = null
 const PN = 132, thumbFor = () => { const o = open()!, k = o.id + o.at; if (small?.k !== k) { const im = picture(o.hist[o.at]?.doc ?? o.doc, 300), c = new OffscreenCanvas(PN, PN), x = c.getContext('2d', { willReadFrequently: true })!, z = PN / Math.min(im.width, im.height); x.imageSmoothingQuality = 'high'; x.drawImage(im, (PN - im.width * z) / 2, (PN - im.height * z) / 2, im.width * z, im.height * z); small = { k, s: Surface.from(new Uint8Array(x.getImageData(0, 0, PN, PN).data.buffer), PN, PN) } } return small!.s }
 /** What a filter does to the open picture, small. Distances shrink with the picture so the look is the same. */
-export async function filterPic(f: FilterDef) { const p = defaults(f.params), l = mkLayer({ name: '', id: 'fp', pix: thumbFor() }), d = mkDoc('', PN, PN, [l]); for (const q of f.params) if (q.t === 'num' && q.unit === 'px') p[q.k] = Math.max(q.min, q.d * .32); const r = run(d, l, filterJob(f, p)); return r ? url(new Uint8ClampedArray(keep(l, r).pix!.read(0, 0, PN, PN)), PN, PN) : '' }
+async function filterPic(f: FilterDef) { const p = defaults(f.params), l = mkLayer({ name: '', id: 'fp', pix: thumbFor() }), d = mkDoc('', PN, PN, [l]); for (const q of f.params) if (q.t === 'num' && q.unit === 'px') p[q.k] = Math.max(q.min, q.d * .32); const r = run(d, l, filterJob(f, p)); return r ? url(new Uint8ClampedArray(keep(l, r).pix!.read(0, 0, PN, PN)), PN, PN) : '' }
 /** Filters as small pictures of your own photo. */
 export const FilterGrid = ({ list, on, cur }: { list: FilterDef[]; on: (f: FilterDef) => void; cur?: string }) => { const k = useSteady()?.id; return <div className="pfgrid">{list.map(f => <button key={f.id} aria-pressed={f.id === cur} onClick={() => on(f)}><LazyPic k={`ff-${k}-${f.id}`} make={() => filterPic(f)} /><span>{f.name.replace('/', '/\u200b')}</span></button>)}</div> }
 let base: Surface | null = null
 /** A style on a rounded star-like badge, drawn by the real thing. */
-export async function stylePic(fx: Styles, n = 72) {
+async function stylePic(fx: Styles, n = 72) {
   if (!base) { const r = rasterPath([rectPath(14, 14, 44, 44, [12, 12, 12, 12]), { ...polyPath(23, 23, 26, 26, 5, 52, 2), op: 'sub' }], n, n), px = new Uint8Array(n * n * 4); for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const X = x + r.x, Y = y + r.y; if (X < 0 || Y < 0 || X >= n || Y >= n) continue; const j = (Y * n + X) * 4; px[j] = px[j + 1] = px[j + 2] = 178; px[j + 3] = r.a[y * r.w + x] } base = Surface.from(px, n, n) }
   const d = mkDoc('', n, n, [mkLayer({ name: '', id: 'sp', pix: base, fx: scaleFx(fx, .3) }), mkLayer({ name: '', kind: 'fill', id: 'sb', paint: { k: 'color', c: [.27, .28, .31] } })]); return url(gpu().flat(d), n, n)
 }

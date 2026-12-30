@@ -1,10 +1,10 @@
 import { uid } from '../core/anim'
 import { run as algo } from './algo/client'
-import type { Adjust, AdjustKind, Blend, Doc, FilterUse, Gradient, Layer, Mask, Paint, RGB, Sel, Styles, SubPath } from './types'
-import { active, chosen, each, find, fresh, insert, mapL, mkDoc, mkLayer, nextName, patch, put, shiftMask, solidPix, walk, where, lockedPix } from './doc'
+import type { Adjust, AdjustKind, Blend, Doc, Gradient, Layer, Mask, Paint, RGB, Sel, Styles, SubPath } from './types'
+import { active, chosen, each, find, fresh, insert, mapL, mkDoc, mkLayer, nextName, patch, put, shiftMask, walk, where } from './doc'
 import { isPhone } from '../ui/platform'
 import { cut, uni2, type Rect } from './gpu'
-import { act, doc, edit, fail, open, openDoc, pset, ps, quiet, say, switchTo, usePhoto, seal } from './store'
+import { act, doc, edit, fail, open, openDoc, pset, ps, quiet, say, switchTo, seal } from './store'
 import { bake, flat, fit, gpu, invalidate, seen } from './engine'
 import { adjustJob, clearPreview, filterJob, keep, run, through } from './proc'
 import { filter } from './filters'
@@ -12,10 +12,10 @@ import { defaults } from './filters/kit'
 import { adjDef, mkAdjust } from './adjust'
 import { redo } from './smart'
 import { Surface } from './surface'
-import { bezier, invM, toQuad, boxQuad, download, drawMesh, drawQuad, mapM, mapQuad, mulM, netMesh, netOf, quadBox, roundOut, surfUp, upload, type Interp, type M3, type Quad } from './transform'
+import { bezier, invM, toQuad, boxQuad, download, drawMesh, drawQuad, mapM, mapQuad, mulM, netOf, quadBox, roundOut, surfUp, upload, type Interp, type M3, type Quad } from './transform'
 import { allSel, combine, invert, mkSel, moveSel, selSurface, surfaceSel, type Combine } from './select'
-import { mapSubs, moveSubs, newPath, rasterPath, toPath } from './path'
-import { own, patternPixels } from './patterns'
+import { mapSubs, moveSubs, newPath, rasterPath } from './path'
+import { own } from './patterns'
 
 /** Everything the menus do. Each one is a step in the history. */
 const box = (l: Layer): Rect | null => { if (l.kind === 'group') return (l.kids ?? []).reduce<Rect | null>((r, k) => uni2(r, box(k)), null); if (l.kind === 'fill' || l.kind === 'adjust') return null; const b = l.pix?.box; return b ? [b[0] + l.x, b[1] + l.y, b[2] + l.x, b[3] + l.y] : null }
@@ -225,7 +225,7 @@ export function cropTo(r: Rect, o: { del?: boolean; angle?: number; w?: number; 
 const unlock = (l: Layer) => l
 const trimTo = (s: Surface, r: Rect): Surface => { const b = s.box; if (!b || (b[0] >= r[0] && b[1] >= r[1] && b[2] <= r[2] && b[3] <= r[3])) return s; const c = cut(b, r); if (!c) return new Surface(4); return Surface.from(s.read(c[0], c[1], c[2] - c[0], c[3] - c[1]), c[2] - c[0], c[3] - c[1], 4, c[0], c[1]) }
 export function perspCrop(q: Quad) { const w = Math.round((Math.hypot(q[2] - q[0], q[3] - q[1]) + Math.hypot(q[4] - q[6], q[5] - q[7])) / 2), h = Math.round((Math.hypot(q[6] - q[0], q[7] - q[1]) + Math.hypot(q[4] - q[2], q[5] - q[3])) / 2); if (w < 2 || h < 2) return; edit('Perspective Crop', d => { const m = invM(toQuad(w, h, q)) as M3, e = { ...d, sel: null, layers: d.layers.map(l => transformed(l, { m, from: boxQuad(docRect(d)) }, d)) }; return reframe(e, w, h, 0, 0) }); fit() }
-export function resized(d: Doc, w: number, h: number, how: Interp, styles = true): Doc { const kx = w / d.w, ky = h / d.h, k = Math.sqrt(kx * ky), m: M3 = [kx, 0, 0, 0, ky, 0, 0, 0, 1], big = { ...d, w: Math.max(d.w, w), h: Math.max(d.h, h) }, from = boxQuad(docRect(d)); const f = (l: Layer): Layer => { const o = transformed(l, { m, from, how }, big); return o }; const st = (l: Layer): Layer => styles && l.fx ? { ...l, fx: scaleFx(l.fx, k) } : l
+function resized(d: Doc, w: number, h: number, how: Interp, styles = true): Doc { const kx = w / d.w, ky = h / d.h, k = Math.sqrt(kx * ky), m: M3 = [kx, 0, 0, 0, ky, 0, 0, 0, 1], big = { ...d, w: Math.max(d.w, w), h: Math.max(d.h, h) }, from = boxQuad(docRect(d)); const f = (l: Layer): Layer => { const o = transformed(l, { m, from, how }, big); return o }; const st = (l: Layer): Layer => styles && l.fx ? { ...l, fx: scaleFx(l.fx, k) } : l
   const sel = (s: Sel): Sel | null => { const a = new Uint8Array(w * h); for (let y = 0; y < h; y++) { const sy = Math.min(s.h - 1, Math.floor((y + .5) / ky)); for (let x = 0; x < w; x++) a[y * w + x] = s.a[sy * s.w + Math.min(s.w - 1, Math.floor((x + .5) / kx))] } return mkSel(w, h, a) }
   return { ...d, w, h, layers: d.layers.map(l => each(f(l), st)), sel: d.sel && sel(d.sel), quick: undefined, chans: d.chans.flatMap(c => { const s = sel(c.sel); return s ? [{ ...c, sel: s }] : [] }), paths: d.paths.map(p => ({ ...p, subs: mapSubs(p.subs, (x, y) => [x * kx, y * ky]) })), guides: { v: d.guides.v.map(v => v * kx), h: d.guides.h.map(v => v * ky) } } }
 export function scaleFx(f: Styles, k: number): Styles { const s = (o: any) => o && { ...o, ...Object.fromEntries(['size', 'dist', 'soften', 'x', 'y'].filter(q => typeof o[q] === 'number').map(q => [q, Math.round(o[q] * k * 100) / 100])), ...(o.pat ? { pat: { ...o.pat, scale: o.pat.scale * k } } : {}), ...(o.texture ? { texture: { ...o.texture, scale: o.texture.scale * k } } : {}) }; return Object.fromEntries(Object.entries(f).map(([q, v]) => [q, Array.isArray(v) ? v.map(s) : v && typeof v === 'object' ? s(v) : v])) as any }
@@ -236,5 +236,5 @@ export const revealAll = () => { const d = doc(), b = d.layers.reduce<Rect | nul
 export const cropToSel = () => { const s = doc().sel; if (s) cropTo(s.box) }
 export async function contentScale(w: number, h: number, protect?: string) { const d = doc(), l = act(); if (!paintable(l)) return; const b = l.pix?.box; if (!b) return; const W = b[2] - b[0], H = b[3] - b[1], c = d.chans.find(c => c.id === protect); pset({ busy: 'Scaling' }); try { const p = c && (() => { const a = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + b[0] + l.x, Y = y + b[1] + l.y; if (X >= 0 && Y >= 0 && X < d.w && Y < d.h) a[y * W + x] = c.sel.a[Y * d.w + X] } return a })(), o = await algo<Uint8ClampedArray>('contentScale', l.pix!.read(b[0], b[1], W, H), W, H, w, h, { protect: p }); edit('Content-Aware Scale', d => patch(d, l.id, l => ({ ...l, x: Math.round(l.x + b[0] + (W - w) / 2), y: Math.round(l.y + b[1] + (H - h) / 2), pix: Surface.from(o, w, h) }))) } catch (e) { fail(e) } finally { pset({ busy: null }) } }
 export const definePattern = () => { const d = doc(), r = d.sel?.box ?? docRect(d), w = Math.min(1024, r[2] - r[0]), h = Math.min(1024, r[3] - r[1]), id = uid('q'); own.list = [{ id, name: d.name, w, h, px: new Uint8ClampedArray(seen([r[0], r[1], r[0] + w, r[1] + h])) }, ...own.list]; pset({ pattern: id }); void import('./io/keep').then(k => k.saveOwn()); say('Pattern saved. It’s in the Patterns panel.') }
-export { quiet, usePhoto, toPath, moveSel, patternPixels, lockedPix, solidPix }
-export type { FilterUse }
+export { quiet,   moveSel,    }
+

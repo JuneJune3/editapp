@@ -21,7 +21,7 @@ export async function loadOrt() {
   ort.env.wasm.numThreads = (globalThis as any).crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1
   return { ort, base: base() }
 }
-export function loadModel(): Promise<Model> {
+function loadModel(): Promise<Model> {
   return loading ??= (async () => {
     const { ort } = await loadOrt()
     const s = await ort.InferenceSession.create(base() + 'u2netp.onnx', { executionProviders: ['wasm'], graphOptimizationLevel: 'all' })

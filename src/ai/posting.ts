@@ -110,7 +110,7 @@ export interface PhoneReminders { can: boolean; on: boolean; ask(): Promise<void
 const usePhone = create<{ can: boolean; on: boolean }>(() => ({ can: false, on: false }))
 export const usePhoneReminders = (): PhoneReminders => ({ ...usePhone(), ask: async () => { const r = await native!.remindAsk(); usePhone.setState({ on: r.on }); if (!r.on) toast('Your phone keeps notifications from EditApp off. You can turn them on in its settings.') } })
 /** What the phone should ring for: planned, not posted, still to come, soonest first. */
-export const toRing = (clips: Clip[], now = Date.now()) => clips.filter(c => c.at && !c.posted && !c.wait).map(c => ({ id: c.id, title: c.title.slice(0, 120), at: new Date(c.at!).getTime() })).filter(c => c.at > now).sort((a, b) => a.at - b.at).slice(0, 60)
+const toRing = (clips: Clip[], now = Date.now()) => clips.filter(c => c.at && !c.posted && !c.wait).map(c => ({ id: c.id, title: c.title.slice(0, 120), at: new Date(c.at!).getTime() })).filter(c => c.at > now).sort((a, b) => a.at - b.at).slice(0, 60)
 let sent = ''
 async function handOver() { const list = toRing(useClips.getState().clips), k = JSON.stringify(list); if (k === sent) return; sent = k; await native!.remind({ list }).catch(() => { sent = '' }) }
 async function startPhone() {

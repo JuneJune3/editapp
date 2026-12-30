@@ -2,10 +2,10 @@ import type { Knot, ShapeData, SubPath } from './types'
 import { uid } from '../core/anim'
 
 export const pt = (x: number, y: number): Knot => ({ x, y, ix: x, iy: y, ox: x, oy: y })
-export const mapKnot = (k: Knot, f: (x: number, y: number) => [number, number]): Knot => { const a = f(k.x, k.y), i = f(k.ix, k.iy), o = f(k.ox, k.oy); return { ...k, x: a[0], y: a[1], ix: i[0], iy: i[1], ox: o[0], oy: o[1] } }
+const mapKnot = (k: Knot, f: (x: number, y: number) => [number, number]): Knot => { const a = f(k.x, k.y), i = f(k.ix, k.iy), o = f(k.ox, k.oy); return { ...k, x: a[0], y: a[1], ix: i[0], iy: i[1], ox: o[0], oy: o[1] } }
 export const mapSubs = (s: SubPath[], f: (x: number, y: number) => [number, number]): SubPath[] => s.map(p => ({ ...p, pts: p.pts.map(k => mapKnot(k, f)) }))
 export const moveSubs = (s: SubPath[], dx: number, dy: number) => mapSubs(s, (x, y) => [x + dx, y + dy])
-export function trace(x: { moveTo(x: number, y: number): void; bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number): void; closePath(): void }, s: SubPath) {
+function trace(x: { moveTo(x: number, y: number): void; bezierCurveTo(a: number, b: number, c: number, d: number, e: number, f: number): void; closePath(): void }, s: SubPath) {
   const p = s.pts; if (!p.length) return; x.moveTo(p[0].x, p[0].y)
   for (let i = 1; i < p.length; i++) x.bezierCurveTo(p[i - 1].ox, p[i - 1].oy, p[i].ix, p[i].iy, p[i].x, p[i].y)
   if (s.closed && p.length > 1) { const a = p[p.length - 1], b = p[0]; x.bezierCurveTo(a.ox, a.oy, b.ix, b.iy, b.x, b.y); x.closePath() }

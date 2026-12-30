@@ -172,7 +172,7 @@ export function decontaminate(px: Uint8ClampedArray, w: number, h: number, alpha
   paste(out, w, c, P, 4); return out
 }
 /** Split a picture into the thing and what's behind it, given how solid each pixel is. Starts tiny and refines size by size. */
-export function split(px: Uint8ClampedArray, alpha: Uint8Array, w: number, h: number): { F: Float32Array; B: Float32Array } {
+function split(px: Uint8ClampedArray, alpha: Uint8Array, w: number, h: number): { F: Float32Array; B: Float32Array } {
   let F = new Float32Array(3), B = new Float32Array(3), pw = 1, ph = 1; const steps = Math.max(1, Math.ceil(Math.log2(Math.max(w, h))))
   { const n = w * h; let f = 0, b = 0; for (let i = 0; i < n; i += 7) { const a = alpha[i] / 255; f += a; b += 1 - a; for (let s = 0; s < 3; s++) { F[s] += px[i * 4 + s] * a; B[s] += px[i * 4 + s] * (1 - a) } } for (let s = 0; s < 3; s++) { F[s] /= f || 1; B[s] /= b || 1 } }
   for (let l = 1; l <= steps; l++) {

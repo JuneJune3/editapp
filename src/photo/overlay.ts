@@ -1,5 +1,5 @@
-import { doc, open, opt, ps } from './store'
-import { paintOver, size, toScreen } from './engine'
+import { open, opt, ps } from './store'
+import { paintOver, toScreen } from './engine'
 import { cropPts, ov, penOpen, rotKnob, toolNow, workPath } from './tools'
 import { xf } from './bend'
 import { chosen, find } from './doc'
@@ -15,7 +15,7 @@ import type { SubPath } from './types'
 import { isPhone } from '../ui/platform'
 
 type X = CanvasRenderingContext2D
-export const AC = '#ff6b45'
+const AC = '#ff6b45'
 const S = (x: number, y: number) => toScreen(x, y)
 /** A line that shows on any picture: dark underneath, light on top. */
 function duo(x: X, c = '#fff', w = 1, dash: number[] = []) { x.setLineDash([]); x.lineWidth = w + 1.4; x.strokeStyle = '#0008'; x.stroke(); x.setLineDash(dash); x.lineWidth = w; x.strokeStyle = c; x.stroke(); x.setLineDash([]) }
@@ -25,7 +25,7 @@ function subsPath(x: X, subs: SubPath[]) { x.beginPath(); for (const s of subs) 
 let tipShape: { id: string; c: OffscreenCanvas } | null = null
 /** The outline of a picture brush for the pointer. */
 function outlineOf(id: string) { if (tipShape?.id === id) return tipShape.c; const t = tipOf(id); if (!t) return null; const n = 128, k = n / Math.max(t.w, t.h), c = new OffscreenCanvas(n, n), x = c.getContext('2d')!, d = x.createImageData(n, n), g = (i: number, j: number) => { const u = Math.floor((i - (n - t.w * k) / 2) / k), v = Math.floor((j - (n - t.h * k) / 2) / k); return u >= 0 && v >= 0 && u < t.w && v < t.h ? t.a[v * t.w + u] > 100 : false }; for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) if (g(i, j) && (!g(i - 1, j) || !g(i + 1, j) || !g(i, j - 1) || !g(i, j + 1))) { const o = (j * n + i) * 4; d.data[o] = d.data[o + 1] = d.data[o + 2] = 255; d.data[o + 3] = 230 } x.putImageData(d, 0, 0); tipShape = { id, c }; return c }
-export function drawOver(x: X, w: number, h: number) {
+function drawOver(x: X, w: number, h: number) {
   const s = ps(), o = open(); if (!o?.view) return; const d = o.doc, v = o.view, z = v.z, t = toolNow(); x.lineJoin = 'round'
   // ---- guides and grid ----
   if (s.show.grid) { const st = gridStep(z), n = 4; x.lineWidth = 1; for (let i = 0; i * st <= d.w; i++) { x.strokeStyle = i % n ? '#7f8a9a30' : '#7f8a9a66'; x.beginPath(); x.moveTo(...S(i * st, 0)); x.lineTo(...S(i * st, d.h)); x.stroke() } for (let i = 0; i * st <= d.h; i++) { x.strokeStyle = i % n ? '#7f8a9a30' : '#7f8a9a66'; x.beginPath(); x.moveTo(...S(0, i * st)); x.lineTo(...S(d.w, i * st)); x.stroke() } }
@@ -84,4 +84,4 @@ function rulers(x: X, w: number, h: number) {
   x.save(); x.strokeStyle = '#555c68'; x.beginPath(); x.rect(0, R, R, h); x.clip(); x.beginPath(); for (let k = Math.floor((R - v.y) / z / st) * st; k * z + v.y < h; k += sub) { const p = Math.round(k * z + v.y) + .5, big = Math.abs(k / st - Math.round(k / st)) < 1e-6; x.moveTo(R, p); x.lineTo(big ? 0 : R - 4, p); if (big) [...('' + Math.round(k))].forEach((c, i) => x.fillText(c, 3, p + 9 + i * 9)) } x.stroke(); if (ov.hover) { x.beginPath(); x.moveTo(0, ov.hover.sy); x.lineTo(R, ov.hover.sy); x.strokeStyle = AC; x.stroke() } x.restore(); x.fillStyle = '#2b2f36'; x.fillRect(0, 0, R, R)
 }
 paintOver.f = drawOver
-export { doc, size }
+

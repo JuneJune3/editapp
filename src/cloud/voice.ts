@@ -38,7 +38,7 @@ function meterOf(stream: MediaStream): (() => number) | undefined {
     return () => { a.getFloatTimeDomainData(b); let s = 0; for (const x of b) s += x * x; return Math.sqrt(s / b.length) }
   } catch { return undefined }
 }
-export function micError(e: unknown): Error {
+function micError(e: unknown): Error {
   const n = (e as { name?: string })?.name
   return new Error(n === 'NotAllowedError' ? 'EditApp isn’t allowed to use the microphone. Allow it in your browser or phone settings, then try again.' : n === 'NotFoundError' ? 'No microphone was found.' : n === 'NotReadableError' ? 'Another app is using the microphone.' : 'The microphone couldn’t be started.')
 }

@@ -15,7 +15,7 @@ import { AllCaptions, WordColors } from './wordcolor'
 import { moveMarks } from '../core/textmarks'
 import { ColorSection, ColorTool, fxOf, oneOn, type ColorKind } from './color'
 import { useTime } from './playback'
-import { addEffect, comp, copyEffects, editFx, editLayers, editMask, fit, freeze, get, jumpKey, layer, moveFx, set, setProp, setSpeed, toggleAnim, toggleKey, toggleRemap, useS } from './store'
+import { comp, copyEffects, editFx, editLayers, editMask, fit, freeze, get, jumpKey, moveFx, set, setProp, setSpeed, toggleAnim, toggleKey, toggleRemap, useS } from './store'
 import { mkMask } from '../core/factory'
 const ANIMS = TEXT_ANIMS.map(a => [a, PLUS_ANIMS.includes(a) ? `${a} (Plus)` : a] as [string, string])
 
@@ -111,4 +111,4 @@ export function EffectControls() {
   </div>
 }
 export function add(l: Layer, pts: MaskPoint[], id?: (m: Mask) => void) { const m = mkMask(pts, l.masks.length + 1); editLayers('Add mask', [l.id], x => { x.masks.push(m) }); set({ mask: m.id, fx: null, tab: 'fx' }); id?.(m) }
-export { addEffect, layer }
+

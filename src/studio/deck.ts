@@ -5,7 +5,7 @@ import type { Playing } from './synth'
 
 /** Plays the song live. Notes are handed to the sound card a moment ahead, so edits are heard almost at once and nothing stutters. */
 const AHEAD = .16, TICK = 30
-export class Deck {
+class Deck {
   ctx: AudioContext | null = null; mix: Mixer | null = null; playing = false; mode: Mode = 'song'
   private runs: Run[] = []; private next = 0; private fresh = true; private timer: ReturnType<typeof setInterval> | undefined; private sounds = new Set<{ h: { stop(at: number): void; end: number }; c: Clip }>(); private notes = new Set<{ stop(at: number): void; end: number }>(); private keys = new Map<number, Playing>(); private id = 0
   /** Set by the store. */

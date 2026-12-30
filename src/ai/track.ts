@@ -5,7 +5,7 @@ export interface Spot { t: number; x: number; y: number; w: number; h: number; /
 export interface Path { spots: Spot[]; /** how much of the time it was really seen, 0 to 1 */ seen: number }
 
 const tilt = (f: Face) => Math.atan2(f.pts[1][1] - f.pts[0][1], f.pts[1][0] - f.pts[0][0]) * 180 / Math.PI
-export const spotOf = (t: number, f: Face): Spot => ({ t, x: f.x + f.w / 2, y: f.y + f.h / 2, w: f.w, h: f.h, a: tilt(f), pts: f.pts })
+const spotOf = (t: number, f: Face): Spot => ({ t, x: f.x + f.w / 2, y: f.y + f.h / 2, w: f.w, h: f.h, a: tilt(f), pts: f.pts })
 /** Join the faces seen in each frame into one path per person: each face goes to the nearest path that's a believable step away. */
 export function linkFaces(frames: { t: number; faces: Face[] }[]): Path[] {
   const open: { spots: Spot[]; last: number }[] = []

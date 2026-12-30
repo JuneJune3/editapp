@@ -28,7 +28,7 @@ export function plan(p: Project, compId: string, o: { range: [number, number]; t
 
 const POP: Ease = [.34, 1.56, .64, 1], SOFT: Ease = [.05, .9, .1, 1]
 /** The mark and “Made with EditApp”, on a dark card. */
-export function ending({ w, h, fps }: Pick<Comp, 'w' | 'h' | 'fps'>): Comp {
+function ending({ w, h, fps }: Pick<Comp, 'w' | 'h' | 'fps'>): Comp {
   const c = mkComp({ name: 'Made with EditApp', w, h, fps, dur: END, bg: [.071, .075, .086] }), u = Math.min(w, h) * .19 / 32, cy = h / 2 - 32 * u * .42
   const card = mkLayer('solid', c, { size: [w, h] }, [w, h], { fill: pr([.071, .075, .086]) })
   const hub = mkLayer('null', c, { name: 'Mark' }, [100, 100]); hub.p.pos = pr([w / 2, cy, 0]); hub.p.anchor = pr([50, 50, 0]); hub.p.scale = { v: [100, 100, 100], k: [mkKey(0, [40, 40, 100], POP), mkKey(.38, [100, 100, 100])] }

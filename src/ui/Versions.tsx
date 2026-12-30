@@ -12,7 +12,7 @@ const when = (t: number) => { const m = Math.round((Date.now() - t) / 6e4), d = 
 
 function Page() {
   const id = useS(s => s.project.id), [list, setList] = useState<Version[] | null>(null)
-  const load = () => versions(id).then(setList)
+  const load = () => versions(id).then(setList).catch(e => { setList([]); fail(e) })
   useEffect(() => { void load() }, [id])
   const back = async (v: Version) => { try { if (await restoreVersion(v)) { shut(); toast(`Back to how it was ${when(v.at).toLowerCase()}.`, false, { label: 'Undo', run: undo }) } } catch (e) { fail(e) } }
   return <Sheet title="Version history" onClose={shut} foot={<button className="c-b" onClick={async () => { await keepVersion('You saved this one'); await load(); toast('This version is kept.') }}><History size={15} />Keep this version</button>}>

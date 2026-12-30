@@ -2,7 +2,7 @@ import { plusIn } from '../plus/gate'
 import { create } from 'zustand'
 import type { Project } from '../core/types'
 import { bareDoc, refit, safeDoc, toTemplateDoc, type Choices } from './doc'
-export { refit, toTemplateDoc }
+
 import { exportMp4 } from '../engine/exporter'
 import { Renderer } from '../engine/renderer'
 import { online, plain } from '../cloud/net'
@@ -12,8 +12,7 @@ import { isOwn, keepTemplate, savedDoc } from './saved'
 import { refreshCredits } from '../ai/builtin'
 import { openNew } from '../ui/library'
 import { check, confirmLeave, usedFonts } from '../ui/persist'
-import { desktop } from '../ui/platform'
-import { comp, edit, get, importMedia, loadProject, set } from '../ui/store'
+import { comp, edit, get, importMedia, set } from '../ui/store'
 
 /**
  * Templates: anyone signed in can share an edit (text, effects, timing, transitions) without the media, and it's up right away.

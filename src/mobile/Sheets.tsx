@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, ArrowDown, ArrowUp, Box, Check, ImageDown, ChevronLeft, Copy, Diamond, Download, Film, FlipHorizontal2, FlipVertical2, Music2, Move3d, Plus, RotateCcw, RotateCw, Scale3d, Scissors, Share2, Sun, Trash2, Zap, Maximize, Shrink, Move, Sparkles, Palette, SlidersHorizontal, Play, Blend, SquareDashed, Layers } from 'lucide-react'
+import { Activity, ArrowDown, ArrowUp, Box, Check, ImageDown, ChevronLeft, Diamond, Download, Film, FlipHorizontal2, FlipVertical2, Music2, Move3d, Plus, RotateCcw, RotateCw, Scale3d, Scissors, Share2, Trash2, Zap, Maximize, Shrink, Move, Sparkles, Palette, SlidersHorizontal, Play, Blend, SquareDashed, Layers } from 'lucide-react'
 import { animated, bezier, EASES, evalProp, LINEAR, num, setKey, vec } from '../core/anim'
 import { CATS, EFFECTS, FX, type Param } from '../core/effects'
 import { fitScale, meta, PROP_NAMES, shownProps } from '../core/factory'
 import { PRESETS, presetFrom, TRANSITIONS, VELOCITY } from '../core/presets'
 import { useAsk } from './ask'
 import type { BlendMode, Ease, Layer, Prop, PropRef, TextDoc, Val } from '../core/types'
-import { END, isTall } from '../ui/render'
+import { isTall } from '../ui/render'
 import { QUICK, quick, useExport } from '../ui/useExport'
-import { change, setting, useSettings } from '../account/settings'
+import { change } from '../account/settings'
 import { useAcc } from '../cloud/supa'
 import { SHAPES, TEXT_ANIMS } from '../engine/raster'
 import { TextPresetGrid } from '../ui/textfx'
@@ -18,15 +18,15 @@ import { exportStill, type StillKind } from '../ui/photo'
 import { FormatPick, useFormat, whereTo } from '../ui/formats'
 import { shot } from '../ui/library'
 import { HEIGHTS, QUALITY, RATES, useOut } from './out'
-import { four, layerSize } from '../engine/renderer'
+import { layerSize } from '../engine/renderer'
 import { Color, cx, drag, Num, Slider } from '../ui/bits'
 import { clipShape, SIZES } from '../ui/Dialogs'
 import { isHint, showIt, useHint } from '../ui/hint'
 import { addFontFile, FONTS, loadFont, savePresets, usedFonts } from '../ui/persist'
-import { desktop, download, native, safeName } from '../ui/platform'
+import { desktop, download } from '../ui/platform'
 import { preview, useTime } from '../ui/playback'
 import { maskShape, add as addMask } from '../ui/Props'
-import { applyPreset, applyVelocity, beatSync, comp, edit, editComp, editFx, editLayers, editMask, endMerge, fail, findBeats, get, propOf, relink, resizeComp, selected, set, setKeyAt, setProp, setSpeed, setTransition, snapT, splitAtBeats, toast, useS } from '../ui/store'
+import { applyPreset, applyVelocity, beatSync, comp, editComp, editFx, editLayers, editMask, endMerge, findBeats, get, propOf, relink, resizeComp, selected, set, setKeyAt, setProp, setSpeed, setTransition, snapT, splitAtBeats, toast, useS } from '../ui/store'
 import { BLENDS } from '../ui/Timeline'
 import { COLOR_TABS, colorsToAll, ColorTool, fxOf, resetColor, type ColorKind } from '../ui/color'
 import { addFx, addLayerFor, close, dropFx, easeHere, label, mains, oneFx, open, pick, setEaseHere, toggleKey, keyHere, useM } from './ops'
@@ -36,7 +36,7 @@ import { PLUS_ANIMS } from '../plus/list'
 import { NotShown, PlusTag } from '../plus/PlusSheet'
 
 const useSel = () => useS(s => s.project.comps[s.comp].layers.find(l => l.id === s.sel[0]))
-export function Panel({ title, children, right, back, tall, tabs }: { title: string; children: React.ReactNode; right?: React.ReactNode; back?: () => void; tall?: boolean; /** goes where the title would be */ tabs?: React.ReactNode }) {
+function Panel({ title, children, right, back, tall, tabs }: { title: string; children: React.ReactNode; right?: React.ReactNode; back?: () => void; tall?: boolean; /** goes where the title would be */ tabs?: React.ReactNode }) {
   return <section className={cx('m-sheet', tall && 'tall', !!tabs && 'tabbed')} aria-label={title}><header>{tabs ?? <>{back ? <button aria-label="Back" onClick={back}><ChevronLeft size={20} /></button> : <span className="w" />}<h2>{title}</h2></>}<span className="r">{right}<button className="ok" aria-label="Done" onClick={close}><Check size={20} /></button></span></header><div className="m-sb">{children}</div></section>
 }
 /** Slider row with a keyframe diamond. */
@@ -208,7 +208,7 @@ export function FormatForm({ v, on }: { v: { w: number; h: number; fps: number; 
     <div className="m-row2 color"><span>Background</span><div className="c">{[[0, 0, 0], [1, 1, 1]].map(b => <button key={b[0]} className="m-bg" aria-label={b[0] ? 'White' : 'Black'} aria-pressed={v.bg.join() === b.join()} style={{ background: b[0] ? '#fff' : '#000' }} onClick={() => on({ bg: b as [number, number, number] })} />)}<Color v={v.bg} label="Other color" on={b => on({ bg: b as [number, number, number] })} /></div></div></>
 }
 function FormatSheet() { const c = useS(s => s.project.comps[s.comp]); return <Panel title="Format"><FormatForm v={c} on={o => editComp('Format', (k, p) => resizeComp(k, o, p), 'format')} /></Panel> }
-function SoundSheet() { const all = useS(s => s.project.assets), snd = Object.values(all).filter(a => a.kind === 'audio'), from = (accept: string) => pick('sound', accept).then(ok => { if (ok) close() }); return <Panel title="Sound"><div className="m-btns lg col"><button className="pri" onClick={() => from('audio/*,.mp3,.m4a,.wav,.ogg,.flac')}><Music2 size={16} />Song from this device</button><button onClick={() => from('video/*')}><Film size={16} />Sound from a video</button></div>{snd.map(a => <button key={a.id} className="m-item" onClick={() => { import('./ops').then(o => o.addSound(a.id)); close() }}><Music2 size={16} /><span className="n">{a.name}</span><Plus size={16} /></button>)}<p className="m-note">After adding a song, tap it and choose Beats to mark every beat.</p></Panel> }
+function SoundSheet() { const all = useS(s => s.project.assets), snd = Object.values(all).filter(a => a.kind === 'audio'), from = (accept: string) => pick('sound', accept).then(ok => { if (ok) close() }); return <Panel title="Sound"><div className="m-btns lg col"><button className="pri" onClick={() => from('audio/*,.mp3,.m4a,.wav,.ogg,.flac')}><Music2 size={16} />Song from this device</button><button onClick={() => from('video/*')}><Film size={16} />Sound from a video</button></div>{snd.map(a => <button key={a.id} className="m-item" onClick={() => { void import('./ops').then(o => o.addSound(a.id)); close() }}><Music2 size={16} /><span className="n">{a.name}</span><Plus size={16} /></button>)}<p className="m-note">After adding a song, tap it and choose Beats to mark every beat.</p></Panel> }
 function MissingSheet() { const a = useS(s => s.project.assets), list = Object.values(a).filter(a => !available(a)); return <Panel title="Missing clips">{list.length ? list.map(a => <button key={a.id} className="m-item" onClick={() => relink(a.id)}><span className="n">{a.name}</span>Find</button>) : <p className="m-note">Everything is here.</p>}</Panel> }
 
 // ---- export -------------------------------------------------------------
@@ -244,4 +244,4 @@ export function Sheets() {
   }
   return null
 }
-export { Sun, Copy, edit }
+

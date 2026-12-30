@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { doc, open, opt, ps, pset, redo, setBrush, setOpt, undo, usePhoto, brushOf, edit, quiet, pick, act, seal } from '../store'
-import { insets, mount, redraw, setView2, size, toDoc, turnTo, zoomAt, zoomStep, actual, fit } from '../engine'
+import { doc, open, opt, ps, pset, redo, setBrush, setOpt, undo, usePhoto, brushOf, edit, act, seal } from '../store'
+import { insets, mount, redraw, setView2, toDoc, zoomAt, zoomStep, actual, fit } from '../engine'
 import '../overlay'
 import { confirm, delPts, down, escape, finishPoly, GROUPS, guideDown, held, hover, ov, polyBack, polyOn, setTool, toolNow, xfHit, type Drag, type Ptr } from '../tools'
 import { typing } from '../typing'
@@ -10,8 +10,8 @@ import * as L from '../liquify'
 import * as R from '../refine'
 import { paste as pasteOwn } from '../ops'
 import { TOOLS } from './defs'
-import { menus, openAdjust, togglePanel, styleDlg, actionItems } from './menus'
-import { openFiles, placeFiles, placePick, exportAs } from '../io/files'
+import { menus, togglePanel, actionItems } from './menus'
+import { openFiles, placeFiles } from '../io/files'
 import { PAINTERS } from '../paintops'
 import type { Item } from '../../ui/bits'
 import { RULER } from '../overlay'
@@ -97,4 +97,4 @@ export function useKeys() {
     addEventListener('keydown', kd); addEventListener('keydown', md); addEventListener('keyup', ku); addEventListener('blur', blur); addEventListener('paste', paste); return () => { removeEventListener('keydown', kd); removeEventListener('keydown', md); removeEventListener('keyup', ku); removeEventListener('blur', blur); removeEventListener('paste', paste); held.t = null }
   }, [])
 }
-export { quiet, pick, size, turnTo, styleDlg, openAdjust, placePick, exportAs }
+

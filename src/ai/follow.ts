@@ -6,7 +6,7 @@ import { Follower, greyOf, linkFaces, type Path, type Spot } from './track'
 
 export type OnStep = (done: number, total: number) => void
 /** Moments to look at, a few a second. Longer clips get fewer, so a phone is never busy for more than a minute or so. */
-export const moments = (from: number, to: number, a: Asset, most: number) => { if (a.kind === 'image') return [from]; const n = Math.max(2, Math.min(600, Math.ceil((to - from) * most))); return Array.from({ length: n }, (_, i) => from + (to - from - .001) * i / (n - 1)) }
+const moments = (from: number, to: number, a: Asset, most: number) => { if (a.kind === 'image') return [from]; const n = Math.max(2, Math.min(600, Math.ceil((to - from) * most))); return Array.from({ length: n }, (_, i) => from + (to - from - .001) * i / (n - 1)) }
 const back = (k: number, s: Spot): Spot => ({ ...s, x: s.x * k, y: s.y * k, w: s.w * k, h: s.h * k, pts: s.pts?.map(p => [p[0] * k, p[1] * k]) })
 
 /** Everyone's face through a stretch of a layer, biggest first. Times are on the timeline, places in the clip's own pixels. */
