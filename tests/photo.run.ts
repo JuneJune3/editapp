@@ -219,7 +219,9 @@ async function onComputer() {
   await K('Control+d')
   await E(`A.tools.setTool('wand')`)
   await click(440, 300)
-  await until(`photo.ps().docs.find(d => d.id === photo.ps().cur).doc.sel?.box[2] === 573 || !!photo.ps().docs.find(d => d.id === photo.ps().cur).doc.sel`)
+  await until(
+    `photo.ps().docs.find(d => d.id === photo.ps().cur).doc.sel?.box[2] === 573 || !!photo.ps().docs.find(d => d.id === photo.ps().cur).doc.sel`,
+  )
   await rest()
   ok(
     'the wand picks one color',
@@ -368,7 +370,8 @@ async function onComputer() {
   await K('j')
   await E(`A.store.setBrush({ size: 44 })`)
   await click(120, 420)
-  const healed = (n: number) => until(`photo.ps().docs.find(d => d.id === photo.ps().cur).hist.filter(h => h.label === 'Spot Healing Brush Tool').length >= ${n}`)
+  const healed = (n: number) =>
+    until(`photo.ps().docs.find(d => d.id === photo.ps().cur).hist.filter(h => h.label === 'Spot Healing Brush Tool').length >= ${n}`)
   await healed(1)
   ok('Spot Healing removes a speck', near(await px(120, 420), [32, 96, 192, 255], 14), await px(120, 420))
   // three specks, tapped faster than one is worked out, and painting on right after
@@ -382,8 +385,16 @@ async function onComputer() {
   await healed(4)
   await rest()
   const spots = [await px(60, 60), await px(200, 60), await px(280, 60)]
-  ok('several specks tapped quickly are all healed', spots.every(s => near(s, [32, 96, 192, 255], 14)), spots)
-  ok('a stroke made meanwhile stays, and nothing is left behind', near(await px(360, 60), [0, 0, 0, 255]) && (await D('d.layers.length')) === 1, [await px(360, 60), await D('d.layers.map(l => l.name)')])
+  ok(
+    'several specks tapped quickly are all healed',
+    spots.every(s => near(s, [32, 96, 192, 255], 14)),
+    spots,
+  )
+  ok(
+    'a stroke made meanwhile stays, and nothing is left behind',
+    near(await px(360, 60), [0, 0, 0, 255]) && (await D('d.layers.length')) === 1,
+    [await px(360, 60), await D('d.layers.map(l => l.name)')],
+  )
   await K('m')
   await drag([
     [270, 130],
