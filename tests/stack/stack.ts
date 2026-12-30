@@ -77,6 +77,13 @@ export async function stack() {
   }
 
   // ---- people ------------------------------------------------------------
+  /** Which of Google and Discord each account is connected to. */
+  const ways = new Map<string, { identity_id: string; provider: string; identity_data: { email: string } }[]>()
+  const waysOf = (id: string, email: string) => {
+    if (!ways.has(id)) ways.set(id, [{ identity_id: randomUUID(), provider: 'google', identity_data: { email } }])
+    return ways.get(id)!
+  }
+  const linking = { on: true, taken: false }
   const session = async (id: string, how = 'oauth', age = 0) => {
     const u = (await pool.query('select * from auth.users where id = $1', [id])).rows[0]
     if (!u) return null
@@ -88,7 +95,7 @@ export async function stack() {
         email: u.email,
         user_metadata: u.raw_user_meta_data,
         app_metadata: { provider: 'google' },
-        identities: [{ provider: 'google' }],
+        identities: waysOf(id, u.email),
         created_at: u.created_at,
       }
     return {
@@ -189,6 +196,28 @@ export async function stack() {
         ])
         return send(200, (await session(me))!.user)
       }
+      if (u.pathname === '/auth/v1/user/identities/authorize') {
+        if (!me) return send(401, { msg: 'bad token' })
+        if (!linking.on)
+          return send(404, { code: 'manual_linking_disabled', error_code: 'manual_linking_disabled', msg: 'Manual linking is disabled' })
+        // what Discord's page would do after "Authorize"
+        const to = new URL(u.searchParams.get('redirect_to')!)
+        if (linking.taken) {
+          to.searchParams.set('error', 'server_error')
+          to.searchParams.set('error_code', 'identity_already_exists')
+          to.searchParams.set('error_description', 'Identity is already linked to another user')
+        } else to.searchParams.set('code', `${me}~${u.searchParams.get('provider')}`)
+        return send(200, { url: to.toString() })
+      }
+      const way = u.pathname.match(/^\/auth\/v1\/user\/identities\/([0-9a-f-]+)$/)
+      if (way && q.method === 'DELETE') {
+        if (!me || (ways.get(me)?.length ?? 0) < 2) return send(422, { code: 'single_identity_not_deletable', msg: 'only one' })
+        ways.set(
+          me,
+          ways.get(me)!.filter(x => x.identity_id !== way[1]),
+        )
+        return send(200, {})
+      }
       if (u.pathname === '/auth/v1/user') {
         const s = me && (await session(me))
         return s ? send(200, s.user) : send(401, { msg: 'bad token' })
@@ -199,6 +228,13 @@ export async function stack() {
         if (u.searchParams.get('grant_type') === 'refresh_token') {
           const s = await session(String(b.refresh_token).slice(2))
           return s ? send(200, s) : send(400, { error_description: 'gone' })
+        }
+        if (u.searchParams.get('grant_type') === 'pkce') {
+          const [id, provider] = String(b.auth_code).split('~'),
+            s = await session(id)
+          if (!s) return send(400, { error_description: 'gone' })
+          waysOf(id, '').push({ identity_id: randomUUID(), provider, identity_data: { email: 'other@test.invalid' } })
+          return send(200, await session(id))
         }
         if (u.searchParams.get('grant_type') === 'password') {
           const x = (
@@ -451,6 +487,7 @@ export async function stack() {
     session,
     asPerson,
     files,
+    linking,
     jwt,
     /** Live connections stay open but nothing gets through, like walking out of Wi-Fi range. */
     silent(v: boolean) {

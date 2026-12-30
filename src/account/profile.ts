@@ -2,7 +2,7 @@ import { endPlus, loadPlus } from './plus'
 import { create } from 'zustand'
 import { refreshCredits } from '../ai/builtin'
 import { plain } from '../cloud/net'
-import { me, setNick, signOut, supa, useAcc } from '../cloud/supa'
+import { me, setNick, setPhoto, signOut, supa, useAcc } from '../cloud/supa'
 import { doors } from '../cloud/links'
 import { leaveRoom } from '../cloud/room'
 import { getData, setData } from '../ui/platform'
@@ -39,14 +39,47 @@ export async function saveProfile(v: Partial<Pick<Profile, 'name' | 'username' |
   const who = me()
   if (!who) return
   const { error } = await supa().from('people').update(v).eq('id', who.id)
-  if (error)
-    throw /people_username_ok/.test(error.message)
-      ? new Error('Usernames are 3 to 20 letters, numbers or underscores.')
-      : /people_username|duplicate/.test(error.message)
-        ? new Error('That username is taken.')
-        : plain(error)
+  if (error) throw said(error)
+  if (useMine.getState().l?.length) void loadMine()
   await loadProfile()
 }
+// ---- several profiles under one sign-in
+export interface Mine {
+  id: string
+  name: string
+  username: string
+  bio: string
+  on: boolean
+  first: boolean
+  templates: number
+}
+export const MOST_PROFILES = 5
+/** Null until the server says it has profiles at all. An empty list means there's only the one everyone starts with. */
+export const useMine = create<{ l: Mine[] | null }>(() => ({ l: null }))
+export async function loadMine() {
+  const who = me()
+  if (!who) return useMine.setState({ l: null })
+  const { data, error } = await supa().rpc('my_profiles')
+  if (error || me()?.id !== who.id) return
+  const l = (data ?? []) as Mine[]
+  useMine.setState({ l })
+  await setPhoto(who.id, !l.length || !!l.find(x => x.on)?.first)
+}
+const said = (error: { message: string }) =>
+  /people_username_ok/.test(error.message)
+    ? new Error('Usernames are 3 to 20 letters, numbers or underscores.')
+    : /people_username|duplicate/.test(error.message)
+      ? new Error('That username is taken.')
+      : plain(error)
+const profileCall = async (f: string, a: object) => {
+  const { error } = await supa().rpc(f, a)
+  if (error) throw said(error)
+  await Promise.all([loadProfile(), loadMine()])
+}
+export const addProfile = (name: string, username: string) => profileCall('add_profile', { name, username })
+export const switchProfile = (id: string) => profileCall('use_profile', { p: id })
+export const dropProfile = (id: string) => profileCall('drop_profile', { p: id })
+
 /** Take everything out of the account and close it. Projects on this device stay. */
 export async function deleteAccount() {
   const who = me()
@@ -116,7 +149,11 @@ export function startProfile() {
     }
   })
   void loadProfile().catch(() => {})
+  void loadMine().catch(() => {})
   useAcc.subscribe((a, b) => {
-    if (a.me?.id !== b.me?.id) void loadProfile().catch(() => {})
+    if (a.me?.id === b.me?.id) return
+    useMine.setState({ l: null })
+    void loadProfile().catch(() => {})
+    void loadMine().catch(() => {})
   })
 }

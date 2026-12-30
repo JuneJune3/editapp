@@ -469,16 +469,17 @@ export function TemplateRow() {
 
 function Page() {
   const who = ui(s => s.who),
+    by = ui(s => s.by),
     [p, setP] = useState<CreatorPage | null | undefined>(undefined)
   useEffect(() => {
     setP(undefined)
-    void creatorPage(who)
+    void creatorPage(who, by)
       .then(setP)
       .catch(e => {
         fail(e)
         setP(null)
       })
-  }, [who])
+  }, [who, by])
   return (
     <Shell
       title={p?.name ?? 'Creator'}

@@ -35,12 +35,13 @@ import { openTemplates } from '../templates/Templates'
 import { cx, Fan } from '../ui/bits'
 import { fail, toast } from '../ui/store'
 import { Friends } from './Friends'
-import { deleteAccount, loadProfile, saveProfile, useProfile, type Profile } from './profile'
+import { deleteAccount, loadMine, loadProfile, saveProfile, useMine, useProfile, type Profile } from './profile'
 import { getPlus, loadPlus, startTrial, stopPlus, trialEnds, usePlus, type Every } from './plus'
 import { Gets, PlanPick, useLess } from '../plus/PlusSheet'
 import { SupportCard } from './Support'
 import { change, useSettings } from './settings'
 import { SettingsPage } from './SettingsPage'
+import { Connected, Profiles } from './Profiles'
 import './account.css'
 
 /** Your account: who you are, your friends, and how the app behaves. */
@@ -362,11 +363,13 @@ function Me() {
   useEffect(() => {
     if (who) {
       void loadProfile().catch(() => {})
+      void loadMine().catch(() => {})
       void refreshCredits().catch(() => {})
       void loadPlus().catch(() => {})
       void loadSwitches().catch(() => {})
     }
   }, [who?.id])
+  const shown = useMine(s => s.l?.find(x => x.on))
   const [todo, setTodo] = useState(0)
   useEffect(() => {
     if (admin)
@@ -392,7 +395,7 @@ function Me() {
   return (
     <>
       <section className="ac-who">
-        <Face id={who.id} name={p?.name ?? who.name} size={64} />
+        <Face id={shown && !shown.first ? shown.id : who.id} name={p?.name ?? who.name} size={64} />
         <div>
           <h3>
             {p?.name ?? who.name}
@@ -407,7 +410,8 @@ function Me() {
           </button>
         )}
       </section>
-      {edit && p && <EditProfile p={p} done={() => setEdit(false)} />}
+      {edit && p && <EditProfile key={shown?.id} p={p} done={() => setEdit(false)} />}
+      <Profiles />
       <section className="ac-card">
         <header>
           <Sparkles size={17} />
@@ -485,6 +489,7 @@ function Me() {
           </div>
         </section>
       )}
+      <Connected />
       {pw && p?.email && <Password p={p} done={() => setPw(false)} />}
       <section className="ac-list">
         {p?.email && !pw && (

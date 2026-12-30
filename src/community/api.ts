@@ -143,7 +143,12 @@ export interface CreatorPage {
   creator?: boolean
   templates: Template[]
 }
-export async function creatorPage(handle: string): Promise<CreatorPage | null> {
+/** `template` finds the profile a template was made with. A server that doesn't know profiles yet answers nothing, and the account is asked for instead. */
+export async function creatorPage(handle: string, template?: string): Promise<CreatorPage | null> {
+  if (template) {
+    const { data, error } = await supa().rpc('creator_page', { handle: 't:' + template })
+    if (!error && data) return data as CreatorPage
+  }
   const { data, error } = await supa().rpc('creator_page', { handle })
   err(error)
   return data as CreatorPage | null

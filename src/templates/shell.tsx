@@ -12,6 +12,7 @@ export const ui = create<{
   view: View
   t: Template | null
   who: string
+  /** a template by them, which tells their profiles apart */ by?: string
   rev: number
   /** what scrolling goes through, and where Back goes */ list: Template[]
   from: View
@@ -23,7 +24,7 @@ export const openTemplate = (t: Template, list: Template[] = [t]) =>
   ui.setState(s => ({ open: true, view: 'one', t, list, from: s.open && s.view === 'page' ? 'page' : 'feed' }))
 /** From one template back to where it was opened. */
 export const back = () => (ui.getState().from === 'page' ? ui.setState({ view: 'page', from: 'feed' }) : shut())
-export const openCreator = (who: string) => ui.setState({ open: true, view: 'page', who })
+export const openCreator = (who: string, by?: string) => ui.setState({ open: true, view: 'page', who, by })
 export const makeTemplate = () => openTemplates('publish')
 export const leave = () => ui.setState({ open: false, page: false, view: 'feed' })
 const shut = () => (ui.getState().page && ui.getState().view !== 'feed' ? ui.setState({ view: 'feed' }) : leave())
