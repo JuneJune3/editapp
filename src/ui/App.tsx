@@ -352,6 +352,7 @@ const MENUS: [string, () => Item[]][] = [
       '-',
       { label: 'Find clips…', run: openAIClips },
       { label: 'Auto captions…', run: () => openTools('captions') },
+      { label: 'Song captions…', run: () => openTools('song') },
       { label: 'Cut to the beat…', run: () => openTools('beat') },
       { label: 'Auto velocity…', run: () => openTools('velocity') },
       { label: 'Remove pauses…', run: () => openTools('silence') },

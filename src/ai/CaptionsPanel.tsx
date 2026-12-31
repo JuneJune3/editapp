@@ -1,20 +1,23 @@
 import { animPic, locked } from '../plus/gate'
 import { PLUS_ANIMS } from '../plus/list'
 import { PlusTag } from '../plus/PlusSheet'
-import { useEffect, useMemo, useState } from 'react'
-import { AudioLines, Check, Wand2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AudioLines, Check, MicVocal, Play, Square, Type, Wand2 } from 'lucide-react'
 import { Color, cx, Slider } from '../ui/bits'
-import { comp, editComp, get, toast, useS } from '../ui/store'
+import { comp, editComp, get, set, toast, useS } from '../ui/store'
 import { getData, setData } from '../ui/platform'
 import { FONTS, loadFont } from '../ui/persist'
 import { useLooks } from '../ui/looks'
 import { Tile } from '../ui/textfx'
 import { layoutText, TEXT_ANIMS } from '../engine/raster'
-import { previewStyle, rgb, TEXT_CATS, TEXT_PRESETS, type TextPreset } from '../core/textPresets'
-import type { Layer } from '../core/types'
+import { lookOf, previewStyle, rgb, TEXT_CATS, TEXT_PRESETS, type TextPreset } from '../core/textPresets'
+import type { Asset, Layer } from '../core/types'
 import { useBrand } from './brand'
 import { AIGate, CreditsLine, useAIReady } from './ready'
 import { transcribeAsset } from './transcribe'
+import { alignWords, musicSpan } from './song'
+import { allWords, type Seg } from './words'
+import { extractPcm } from './wav'
 import { buildCaptions, CAP_STYLE, chunkCaptions, dressCaption, fitCaption, isCaption, keyWord, styled, type CapStyle } from './captions'
 import { HUES, Sheet, shut, talkers } from './Tools'
 import './captions.css'
@@ -23,6 +26,13 @@ const SLOT = 'caption-style',
   SAY = ['This', 'is', 'how', 'captions', 'look']
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const like = (a?: number[], b?: number[]) => !!a && !!b && rgb(a) === rgb(b)
+
+/** The part of a file a clip shows, in the file's own time. */
+const used = (l: Layer, a: Asset): [number, number] => {
+  const sv = l.p.speed,
+    sp = sv && !sv.k?.length && typeof sv.v === 'number' && sv.v > 0 ? sv.v / 100 : 1
+  return [Math.max(0, (l.in - l.start) * sp), Math.min(a.dur, (l.out - l.start) * sp)]
+}
 
 /** A little stage that talks, so every choice can be seen before anything is made. */
 function Demo({ p, s }: { p: TextPreset; s: CapStyle }) {
@@ -103,8 +113,89 @@ function Hues({ v, on, extra, label }: { v?: number[]; on: (c: number[]) => void
   )
 }
 
-/** Make captions out of what's said, or change how the ones you have look. */
-export function Captions() {
+const fine = (s: number) => `${Math.floor(s / 60)}:${(Math.floor((s % 60) * 10) / 10).toFixed(1).padStart(4, '0')}`
+/** Long files are looked at from the part that's on the edit, and no more than this at a time. */
+const MOST = 600
+
+/** Where the song starts and ends in the clip: found by listening to how it sounds, and movable by hand. */
+function Span({ a, all, v, on }: { a: Asset; all: [number, number]; v: [number, number] | null; on: (v: [number, number]) => void }) {
+  const [state, setState] = useState<'look' | 'found' | 'none'>('look'),
+    [play, setPlay] = useState<'' | 'start' | 'end'>(''),
+    halt = useRef(() => {})
+  useEffect(() => {
+    let live = true
+    setState('look')
+    void (async () => {
+      const m = musicSpan(await extractPcm(a, all[0], Math.min(all[1], all[0] + MOST)), 16000)
+      if (!live) return
+      setState(m ? 'found' : 'none')
+      on(m ? [all[0] + m[0], Math.min(all[1], all[0] + m[1])] : all)
+    })().catch(() => {
+      if (!live) return
+      setState('none')
+      on(all)
+    })
+    return () => {
+      live = false
+    }
+  }, [a.id, all[0], all[1]])
+  useEffect(() => () => halt.current(), [])
+  const hear = async (which: 'start' | 'end') => {
+    halt.current()
+    if (play === which || !v) return
+    const cx = new AudioContext()
+    halt.current = () => {
+      halt.current = () => {}
+      setPlay('')
+      void cx.close()
+    }
+    setPlay(which)
+    const [p, q] = which === 'start' ? [v[0], Math.min(v[1], v[0] + 5)] : [Math.max(v[0], v[1] - 5), v[1]],
+      x = await extractPcm(a, p, q)
+    if (cx.state === 'closed' || !x.length) return
+    const b = cx.createBuffer(1, x.length, 16000),
+      n = cx.createBufferSource()
+    b.copyToChannel(x as Float32Array<ArrayBuffer>, 0)
+    n.buffer = b
+    n.connect(cx.destination)
+    n.onended = () => cx.state !== 'closed' && halt.current()
+    n.start()
+  }
+  if (state === 'look' || !v)
+    return (
+      <p className="c-note" role="status">
+        Finding the song…
+      </p>
+    )
+  const row = (name: string, which: 'start' | 'end', at: number, put: (t: number) => void) => (
+    <div className="cap-row">
+      <label>{name}</label>
+      <Slider v={at} min={all[0]} max={all[1]} step={0.1} label={`Song ${name.toLowerCase()}`} on={put} />
+      <b>{fine(at)}</b>
+      <button className="c-b" aria-label={`Hear where it ${name.toLowerCase()}`} onClick={() => void hear(which)}>
+        {play === which ? <Square size={13} /> : <Play size={13} />}
+      </button>
+    </div>
+  )
+  return (
+    <div className="ai-field">
+      <label>Where the song is</label>
+      <p className="c-note">
+        {state === 'found'
+          ? `Found from ${fine(v[0])} to ${fine(v[1])}. Move an end if it’s off.`
+          : 'I couldn’t tell where the song is, so it’s set to the whole clip. Set the ends yourself if there’s talking in it.'}
+      </p>
+      {row('Starts', 'start', v[0], t => on([Math.min(t, v[1] - 1), v[1]]))}
+      {row('Ends', 'end', v[1], t => on([v[0], Math.max(t, v[0] + 1)]))}
+    </div>
+  )
+}
+
+/** Captions for what's sung. */
+export const SongCaptions = () => <Captions song />
+
+/** Make captions out of what's said or sung, or change how the ones you have look. */
+export function Captions({ song = false }: { song?: boolean }) {
   useS(s => s.project)
   useS(s => s.comp)
   const sel = useS(s => s.sel),
@@ -122,21 +213,47 @@ export function Captions() {
     put = (o: Partial<CapStyle>) => setS(x => ({ ...x, ...o }))
   const [tab, setTab] = useState<'looks' | 'fx' | 'text' | 'place'>('looks'),
     [cat, setCat] = useState<string>('Social'),
-    [redo, setRedo] = useState(have.length > 0)
+    [redo, setRedo] = useState(have.length > 0 && !song)
   const [busy, setBusy] = useState<string | null>(null),
     [err, setErr] = useState('')
+  // the texts on the edit, for captions that look just like one of them
+  const texts = comp().layers.filter(l => l.type === 'text' && l.text?.text.trim() && !isCaption(l)),
+    drawn = texts.map(l => ({ ...lookOf(l, l.text!.text.replace(/\s+/g, ' ').slice(0, 24))!, id: 'l:' + l.id }))
+  const [name, setName] = useState(''),
+    [typed, setTyped] = useState(''),
+    [how, setHow] = useState<'listen' | 'paste'>('listen'),
+    [span, setSpan] = useState<[number, number] | null>(null)
+  const from = layers.find(l => l.id === src),
+    file = from?.asset ? (get().project.assets[from.asset] as Asset | undefined) : undefined,
+    part = from && file ? used(from, file) : null
   useEffect(() => {
     void getData<Partial<CapStyle> | null>(SLOT, null).then(o => {
       if (o) put(o)
+      // someone who made a text for their song most likely wants the captions to look like it
+      if (song && drawn.length && !have.length) {
+        const sel1 = drawn.find(d => sel.includes(d.id.slice(2))) ?? drawn[0]
+        setCat('Your texts')
+        pick(sel1)
+      }
     })
   }, [])
-  const look = [...mine, ...TEXT_PRESETS].find(p => p.id === s.look) ?? TEXT_PRESETS.find(p => p.id === 'caption')!,
+  const look = [...drawn, ...mine, ...TEXT_PRESETS].find(p => p.id === s.look) ?? TEXT_PRESETS.find(p => p.id === 'caption')!,
     p = useMemo(() => styled(look, s), [look, s])
   useEffect(() => {
     void loadFont(p.font, p.weight, p.italic)
   }, [p.font, p.weight, p.italic])
-  const keep = () => void setData(SLOT, s),
+  const own = s.look.startsWith('l:') ? texts.find(l => 'l:' + l.id === s.look) : undefined
+  const keep = () => own || void setData(SLOT, s),
     wide = (c: { w: number; h: number }) => (l: Layer) => layoutText(l, c, 0.5).w
+  const pick = (x: TextPreset) => {
+    const mineToo = x.id.startsWith('l:')
+    setS(({ font: _a, fill: _b, caps: _c, outline: _d, edge: _e, plate: _f, fx: _g, ...rest }) => ({
+      ...rest,
+      look: x.id,
+      anim: 'look',
+      ...(mineToo ? { pos: 'own' as const, size: 100 } : rest.pos === 'own' ? { pos: 'bottom' as const } : {}),
+    }))
+  }
   const change = async () => {
     await loadFont(p.font, p.weight, p.italic)
     let n = 0
@@ -144,7 +261,7 @@ export function Captions() {
       for (const l of c.layers)
         if (isCaption(l) && !l.locked) {
           if (l.text!.text.includes('\n')) l.text!.text = l.text!.text.replace(/\s*\n\s*/g, ' ')
-          dressCaption(l, c, look, s)
+          dressCaption(l, c, look, s, own)
           fitCaption(l, c, wide(c))
           n++
         }
@@ -162,22 +279,39 @@ export function Captions() {
     setErr('')
     setBusy('Getting ready…')
     try {
-      const sv = l.p.speed,
-        sp = sv && !sv.k?.length && typeof sv.v === 'number' && sv.v > 0 ? sv.v / 100 : 1
-      const range: [number, number] = [Math.max(0, (l.in - l.start) * sp), Math.min(a.dur, (l.out - l.start) * sp)]
-      const segs = await transcribeAsset(a, t => setBusy(t), range)
-      if (!segs.length) throw new Error('No speech was found in that clip.')
+      let segs: Seg[]
+      if (song) {
+        segs = await transcribeAsset(a, t => setBusy(t), span ?? used(l, a), { name: name.trim() })
+        if (!segs.length) throw new Error('I couldn’t make out any words there. Check where the song starts and ends.')
+        if (how === 'paste') {
+          const fit = alignWords(typed, allWords(segs))
+          if (!fit) throw new Error('Those words don’t match what’s sung in this part. Check that it’s the right song.')
+          segs = fit
+        }
+      } else {
+        segs = await transcribeAsset(a, t => setBusy(t), used(l, a))
+        if (!segs.length) throw new Error('No speech was found in that clip.')
+      }
       await loadFont(p.font, p.weight, p.italic)
-      let made = 0
-      editComp('Auto captions', k => {
+      let made = 0,
+        first = ''
+      editComp(song ? 'Song captions' : 'Auto captions', k => {
         const from = k.layers.find(x => x.id === src)!,
-          ls = buildCaptions(k, from, chunkCaptions(segs, s.words), look, s)
-        for (const x of ls) fitCaption(x, k, wide(k))
+          ls = buildCaptions(k, from, chunkCaptions(segs, s.words), look, s, own)
+        for (const x of ls) {
+          if (song && name.trim()) x.name = `${name.trim().slice(0, 20)}: ${x.text!.text.slice(0, 24)}`
+          fitCaption(x, k, wide(k))
+        }
         made = ls.length
+        first = ls[0]?.id ?? ''
         k.layers.unshift(...ls)
       })
       keep()
-      toast(`Added ${made} captions. Tap one to edit its words.`)
+      if (song && first) {
+        // the first one is ready in the text editor, and its look can go to all of them from there
+        set({ sel: [first], tab: 'fx', time: comp().layers.find(x => x.id === first)!.in + 0.05 })
+        toast(`Added ${made} captions. Change one in the text editor, then tap “Same look for all captions”.`)
+      } else toast(`Added ${made} captions. Tap one to edit its words.`)
       shut()
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
@@ -187,18 +321,20 @@ export function Captions() {
   }
   const fix = redo && have.length > 0,
     ready = useAIReady()
-  if (!fix && !ready) return <AIGate name="Auto captions" onClose={shut} />
+  const title = song ? 'Song captions' : 'Auto captions'
+  if (!fix && !ready) return <AIGate name={title} onClose={shut} />
   if (busy)
     return (
-      <Sheet title="Auto captions" back>
+      <Sheet title={title} back>
         <div className="ai-prog">
           <div className="ai-spin" />
           <p>{busy}</p>
-          <p className="c-note">A minute of speech takes a few seconds.</p>
+          <p className="c-note">A minute of {song ? 'music' : 'speech'} takes a few seconds.</p>
         </div>
       </Sheet>
     )
-  const list = cat === 'Yours' ? mine : cat === 'All' ? TEXT_PRESETS : TEXT_PRESETS.filter(x => x.cat === cat)
+  const list =
+    cat === 'Your texts' ? drawn : cat === 'Yours' ? mine : cat === 'All' ? TEXT_PRESETS : TEXT_PRESETS.filter(x => x.cat === cat)
   const seg = <T extends string | number>(v: T, all: readonly (readonly [T, string])[], on: (v: T) => void) => (
     <div className="ai-seg">
       {all.map(([k, n]) => (
@@ -216,7 +352,7 @@ export function Captions() {
   )
   return (
     <Sheet
-      title="Auto captions"
+      title={title}
       back
       foot={
         fix ? (
@@ -225,7 +361,7 @@ export function Captions() {
             Change {have.length === 1 ? 'the caption' : `all ${have.length} captions`}
           </button>
         ) : (
-          <button className="c-b pri" disabled={!src} onClick={run}>
+          <button className="c-b pri" disabled={!src || (song && (!span || (how === 'paste' && !typed.trim())))} onClick={run}>
             <Wand2 size={15} />
             Add captions
           </button>
@@ -242,7 +378,9 @@ export function Captions() {
           v => setRedo(!!v),
         )}
       {!fix && !layers.length ? (
-        <p className="c-lead">Add a clip with talking in it first. Captions follow what's said.</p>
+        <p className="c-lead">
+          {song ? 'Add a clip with a song in it first, or a song.' : 'Add a clip with talking in it first. Captions follow what’s said.'}
+        </p>
       ) : (
         <>
           <Demo p={p} s={s} />
@@ -264,6 +402,59 @@ export function Captions() {
               </ul>
             </div>
           )}
+          {!fix && song && file && part && (
+            <>
+              <div className="ai-field">
+                <label htmlFor="song-name">Song name</label>
+                <input
+                  id="song-name"
+                  className="c-in"
+                  value={name}
+                  maxLength={100}
+                  placeholder="Name and artist"
+                  autoComplete="off"
+                  onChange={e => setName(e.target.value)}
+                />
+                <p className="c-note">It helps the AI hear the words right.</p>
+              </div>
+              <Span key={file.id} a={file} all={part} v={span} on={setSpan} />
+              <div className="ai-field">
+                <label>Words</label>
+                {seg(
+                  how,
+                  [
+                    ['listen', 'The AI writes them down'],
+                    ['paste', 'I have them'],
+                  ] as const,
+                  setHow,
+                )}
+                {how === 'paste' ? (
+                  <>
+                    <textarea
+                      className="c-in"
+                      rows={5}
+                      aria-label="The words of the song"
+                      placeholder="Type or paste the words. The whole song is fine, only the part in your clip is used."
+                      value={typed}
+                      onChange={e => setTyped(e.target.value.slice(0, 12000))}
+                    />
+                    <p className="c-note">The AI puts each word at the moment it’s sung. Only use words you’re allowed to.</p>
+                  </>
+                ) : (
+                  <p className="c-note">
+                    <MicVocal size={12} /> Singing is harder to hear than talking, so check the words after. Only use songs you’re allowed
+                    to.
+                  </p>
+                )}
+              </div>
+              {!drawn.length && (
+                <p className="c-note">
+                  <Type size={12} /> Want your own design? Add a text, make it look how you like, then come back. It shows up under Your
+                  texts.
+                </p>
+              )}
+            </>
+          )}
           <div className="cap-tabs" role="tablist">
             {(
               [
@@ -281,12 +472,19 @@ export function Captions() {
           {tab === 'looks' && (
             <>
               <div className="tp-cats" role="tablist">
-                {['Social', 'All', ...(mine.length ? ['Yours'] : []), ...TEXT_CATS.filter(c => c !== 'Social')].map(c => (
+                {[
+                  ...(drawn.length ? ['Your texts'] : []),
+                  'Social',
+                  'All',
+                  ...(mine.length ? ['Yours'] : []),
+                  ...TEXT_CATS.filter(c => c !== 'Social'),
+                ].map(c => (
                   <button key={c} role="tab" aria-selected={cat === c} onClick={() => setCat(c)}>
                     {c}
                   </button>
                 ))}
               </div>
+              {cat === 'Your texts' && <p className="c-note">The captions look and stand just like the text you pick.</p>}
               <div className="cap-looks">
                 {list.map(x => (
                   <Tile
@@ -294,12 +492,7 @@ export function Captions() {
                     p={x}
                     active={s.look === x.id}
                     onPick={() => {
-                      if (!x.plus || !locked('text look', x.name, x.cat === 'Plus' ? 'tl-' + x.id : undefined))
-                        setS(({ font: _a, fill: _b, caps: _c, outline: _d, edge: _e, plate: _f, fx: _g, ...rest }) => ({
-                          ...rest,
-                          look: x.id,
-                          anim: 'look',
-                        }))
+                      if (!x.plus || !locked('text look', x.name, x.cat === 'Plus' ? 'tl-' + x.id : undefined)) pick(x)
                     }}
                   />
                 ))}
@@ -419,6 +612,7 @@ export function Captions() {
                 {seg(
                   s.pos,
                   [
+                    ...(own ? ([['own', 'Like the text']] as const) : []),
                     ['top', 'Top'],
                     ['middle', 'Middle'],
                     ['bottom', 'Bottom'],

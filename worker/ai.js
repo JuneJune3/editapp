@@ -114,7 +114,19 @@ export default {
         return fail(e.message, 402)
       }
       try {
-        const r = await env.AI.run(STT, { audio, task: 'transcribe', vad_filter: true, condition_on_previous_text: false })
+        // singing isn't cut out as noise, and the song's name helps with how its words are spelled
+        const song = url.searchParams.get('song') === '1',
+          name = (url.searchParams.get('name') || '')
+            .replace(/[\p{C}\s]+/gu, ' ')
+            .trim()
+            .slice(0, 120),
+          r = await env.AI.run(STT, {
+            audio,
+            task: 'transcribe',
+            vad_filter: !song,
+            condition_on_previous_text: false,
+            ...(song && name ? { initial_prompt: `Song: ${name}` } : {}),
+          })
         const segments = (r.segments || []).map(s => ({
           start: s.start,
           end: s.end,

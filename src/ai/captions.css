@@ -15,6 +15,7 @@
 .cap-top {
   align-items: start;
 }
+.cap-own,
 .cap-middle {
   align-items: center;
 }
