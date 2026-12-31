@@ -44,6 +44,8 @@ const tool = (p: string) => mod('ai/Tools.tsx', `m.openTools('${p}')`),
   net = (on: boolean) => mod('cloud/net.ts', `m.useNet.setState({ on: ${on} })`)
 await net(false)
 await tool('captions')
+await page.click('.c-sheet footer .pri')
+await page.waitForTimeout(300)
 ok('someone who never signed in is told to, once', /signed in/.test(await page.locator('.c-sheet').innerText()))
 await page.keyboard.press('Escape')
 await mod('ai/local/use.ts', 'm.allow(true)')

@@ -16,6 +16,7 @@ import { useBrand } from './brand'
 import { AIGate, CreditsLine, useAIReady } from './ready'
 import { transcribeAsset } from './transcribe'
 import { alignWords, musicSpan } from './song'
+import { lineCaptions, readTime, scrollScript, spreadScript, wordCount } from './script'
 import { allWords, type Seg } from './words'
 import { extractPcm } from './wav'
 import { buildCaptions, CAP_STYLE, chunkCaptions, dressCaption, fitCaption, isCaption, keyWord, styled, type CapStyle } from './captions'
@@ -34,10 +35,27 @@ const used = (l: Layer, a: Asset): [number, number] => {
   return [Math.max(0, (l.in - l.start) * sp), Math.min(a.dur, (l.out - l.start) * sp)]
 }
 
+/** Whole styles in one tap. Everything in them can be changed after. `words` 0 is a line at a time, -1 the whole script rolling up. */
+const STYLES: { name: string; about: string; s: Partial<CapStyle> & { look: string }; write?: true }[] = [
+  { name: 'One word', about: 'Big, in the middle', s: { look: 'punch', words: 1, lit: 'off', pos: 'middle', size: 170, anim: 'Pop' } },
+  { name: 'Short and quick', about: 'Three words that pop', s: { look: 'caption', words: 3, lit: 'pop', pos: 'bottom', size: 110 } },
+  { name: 'Karaoke', about: 'Fills up as you go', s: { look: 'caption', words: 5, lit: 'fill', pos: 'bottom', anim: 'None' } },
+  { name: 'Highlighter', about: 'A box on each word', s: { look: 'caption', words: 4, lit: 'box', pos: 'middle', anim: 'None' } },
+  { name: 'Typed out', about: 'Letter by letter', s: { look: 'type', words: 6, lit: 'off', pos: 'middle' } },
+  { name: 'Subtitles', about: 'Small and calm', s: { look: 'subtitle', words: 6, lit: 'off', pos: 'bottom' } },
+  { name: 'Line by line', about: 'Just as you wrote it', s: { look: 'caption', words: 0, lit: 'color', pos: 'middle' }, write: true },
+  {
+    name: 'Teleprompter',
+    about: 'All of it rolls up',
+    s: { look: 'subtitle', words: -1, lit: 'off', pos: 'middle', size: 130 },
+    write: true,
+  },
+]
+
 /** A little stage that talks, so every choice can be seen before anything is made. */
 function Demo({ p, s }: { p: TextPreset; s: CapStyle }) {
   const [i, setI] = useState(0),
-    n = Math.max(1, s.words),
+    n = s.words > 0 ? s.words : 5,
     said = Math.min(SAY.length - 1, i),
     first = Math.floor(said / n) * n,
     now = SAY.slice(first, first + n),
@@ -198,7 +216,8 @@ export const SongCaptions = () => <Captions song />
 export function Captions({ song = false }: { song?: boolean }) {
   useS(s => s.project)
   useS(s => s.comp)
-  const sel = useS(s => s.sel),
+  const ready = useAIReady(),
+    sel = useS(s => s.sel),
     fonts = useS(s => s.fonts),
     layers = talkers(),
     have = comp().layers.filter(l => isCaption(l) && !l.locked)
@@ -223,6 +242,18 @@ export function Captions({ song = false }: { song?: boolean }) {
     [typed, setTyped] = useState(''),
     [how, setHow] = useState<'listen' | 'paste'>('listen'),
     [span, setSpan] = useState<[number, number] | null>(null)
+  // captions someone writes themselves: when they show, and for how long
+  const [write, setWrite] = useState(!song && !layers.length),
+    [voice, setVoice] = useState(layers.length > 0),
+    [last, setLast] = useState<number | null>(null),
+    [gate, setGate] = useState(false)
+  const start = get().time < comp().dur - 0.5 ? get().time : 0,
+    room = comp().dur - start,
+    takes = readTime(typed),
+    least = Math.max(1, Math.ceil(wordCount(typed) * 0.15)),
+    lasts = Math.max(least, last ?? (layers.length ? Math.min(takes, room) : takes)),
+    even = write && !(voice && layers.length > 0),
+    grows = start + lasts > comp().dur + 0.05
   const from = layers.find(l => l.id === src),
     file = from?.asset ? (get().project.assets[from.asset] as Asset | undefined) : undefined,
     part = from && file ? used(from, file) : null
@@ -243,7 +274,7 @@ export function Captions({ song = false }: { song?: boolean }) {
     void loadFont(p.font, p.weight, p.italic)
   }, [p.font, p.weight, p.italic])
   const own = s.look.startsWith('l:') ? texts.find(l => 'l:' + l.id === s.look) : undefined
-  const keep = () => own || void setData(SLOT, s),
+  const keep = () => own || void setData(SLOT, { ...s, words: s.words > 0 ? s.words : 3 }),
     wide = (c: { w: number; h: number }) => (l: Layer) => layoutText(l, c, 0.5).w
   const pick = (x: TextPreset) => {
     const mineToo = x.id.startsWith('l:')
@@ -253,6 +284,39 @@ export function Captions({ song = false }: { song?: boolean }) {
       anim: 'look',
       ...(mineToo ? { pos: 'own' as const, size: 100 } : rest.pos === 'own' ? { pos: 'bottom' as const } : {}),
     }))
+  }
+  const style = (x: (typeof STYLES)[number]) => {
+    setS(o => ({ ...CAP_STYLE, color: o.color, ...x.s }))
+    if (x.s.words! < 0) setVoice(false)
+  }
+  /** Captions out of what was typed, one after another, without listening to anything. */
+  const place = async () => {
+    await loadFont(p.font, p.weight, p.italic)
+    let made = 0,
+      first = ''
+    editComp('Written captions', c => {
+      let ls: Layer[]
+      if (s.words < 0) ls = scrollScript(c, typed, start, lasts, look, s, wide(c), own)
+      else {
+        const segs = spreadScript(typed, lasts),
+          stage = { start, in: start, out: start + lasts, p: {} } as unknown as Layer
+        ls = buildCaptions(c, stage, s.words ? chunkCaptions(segs, s.words) : lineCaptions(segs), look, s, own)
+        for (const x of ls) fitCaption(x, c, wide(c))
+      }
+      if (start + lasts > c.dur) {
+        const was = c.dur
+        c.dur = Math.ceil((start + lasts) * 10) / 10
+        // what plays and gets exported grows with it, unless someone picked a part
+        if (c.work[1] > was - 0.01) c.work = [c.work[0], c.dur]
+      }
+      made = ls.length
+      first = ls[0]?.id ?? ''
+      c.layers.unshift(...ls)
+    })
+    keep()
+    if (first) set({ sel: [first], tab: 'fx', time: comp().layers.find(x => x.id === first)!.in + 0.05 })
+    toast(s.words < 0 ? 'Your script rolls up the picture.' : `Added ${made} ${made === 1 ? 'caption' : 'captions'}. Tap one to change it.`)
+    shut()
   }
   const change = async () => {
     await loadFont(p.font, p.weight, p.italic)
@@ -271,6 +335,8 @@ export function Captions({ song = false }: { song?: boolean }) {
     shut()
   }
   const run = async () => {
+    if (even) return place()
+    if (!ready) return setGate(true)
     const g = get(),
       c = comp(),
       l = c.layers.find(x => x.id === src),
@@ -291,13 +357,25 @@ export function Captions({ song = false }: { song?: boolean }) {
       } else {
         segs = await transcribeAsset(a, t => setBusy(t), used(l, a))
         if (!segs.length) throw new Error('No speech was found in that clip.')
+        if (write) {
+          const fit = alignWords(typed, allWords(segs))
+          if (!fit) throw new Error('That doesn’t match what’s said in the clip. Pick “One after another” to show it anyway.')
+          segs = fit
+        }
       }
       await loadFont(p.font, p.weight, p.italic)
       let made = 0,
         first = ''
       editComp(song ? 'Song captions' : 'Auto captions', k => {
         const from = k.layers.find(x => x.id === src)!,
-          ls = buildCaptions(k, from, chunkCaptions(segs, s.words), look, s, own)
+          ls = buildCaptions(
+            k,
+            from,
+            write && s.words < 1 ? lineCaptions(segs) : chunkCaptions(segs, s.words > 0 ? s.words : 6),
+            look,
+            s,
+            own,
+          )
         for (const x of ls) {
           if (song && name.trim()) x.name = `${name.trim().slice(0, 20)}: ${x.text!.text.slice(0, 24)}`
           fitCaption(x, k, wide(k))
@@ -319,10 +397,9 @@ export function Captions({ song = false }: { song?: boolean }) {
       setBusy(null)
     }
   }
-  const fix = redo && have.length > 0,
-    ready = useAIReady()
+  const fix = redo && have.length > 0
   const title = song ? 'Song captions' : 'Auto captions'
-  if (!fix && !ready) return <AIGate name={title} onClose={shut} />
+  if (!fix && !ready && (song || gate)) return <AIGate name={title} onClose={song ? shut : () => setGate(false)} />
   if (busy)
     return (
       <Sheet title={title} back>
@@ -361,7 +438,11 @@ export function Captions({ song = false }: { song?: boolean }) {
             Change {have.length === 1 ? 'the caption' : `all ${have.length} captions`}
           </button>
         ) : (
-          <button className="c-b pri" disabled={!src || (song && (!span || (how === 'paste' && !typed.trim())))} onClick={run}>
+          <button
+            className="c-b pri"
+            disabled={(!even && !src) || (write && !wordCount(typed)) || (song && (!span || (how === 'paste' && !typed.trim())))}
+            onClick={run}
+          >
             <Wand2 size={15} />
             Add captions
           </button>
@@ -377,14 +458,90 @@ export function Captions({ song = false }: { song?: boolean }) {
           ],
           v => setRedo(!!v),
         )}
-      {!fix && !layers.length ? (
+      {!fix &&
+        !song &&
+        seg(
+          write ? 1 : 0,
+          [
+            [0, 'What’s said in a clip'],
+            [1, 'I write them'],
+          ],
+          v => {
+            setWrite(!!v)
+            if (!v && s.words < 1) put({ words: 3 })
+          },
+        )}
+      {!fix && !layers.length && !write ? (
         <p className="c-lead">
-          {song ? 'Add a clip with a song in it first, or a song.' : 'Add a clip with talking in it first. Captions follow what’s said.'}
+          {song
+            ? 'Add a clip with a song in it first, or a song.'
+            : 'Add a clip with talking in it first, and the captions follow what’s said. Or write them yourself.'}
         </p>
       ) : (
         <>
           <Demo p={p} s={s} />
-          {!fix && layers.length > 1 && (
+          {!fix && write && (
+            <>
+              <textarea
+                className="c-in cap-script"
+                rows={6}
+                aria-label="Your script"
+                placeholder={'Write or paste everything here.\nIt gets cut into captions for you.'}
+                value={typed}
+                onChange={e => setTyped(e.target.value.slice(0, 12000))}
+              />
+              {layers.length > 0 && s.words >= 0 && (
+                <div className="ai-field">
+                  <label>When they show</label>
+                  {seg(
+                    voice ? 1 : 0,
+                    [
+                      [1, 'As I say them'],
+                      [0, 'One after another'],
+                    ],
+                    v => setVoice(!!v),
+                  )}
+                  {voice && <p className="c-note">The AI listens to the clip and puts each word where it’s said.</p>}
+                </div>
+              )}
+              {even && (
+                <>
+                  <div className="cap-row">
+                    <label>Lasts</label>
+                    <Slider
+                      v={lasts}
+                      min={least}
+                      max={Math.max(room, takes * 2, least + 1)}
+                      step={0.1}
+                      label="How long it lasts"
+                      on={setLast}
+                    />
+                    <b>{fine(lasts)}</b>
+                  </div>
+                  <p className="c-note">
+                    {start > 0.05 ? `Starts at the playhead, ${fine(start)}. ` : ''}
+                    {grows ? 'Your edit gets longer to fit it. ' : ''}No AI and no credits.
+                  </p>
+                </>
+              )}
+            </>
+          )}
+          <div className="ai-field">
+            <label>Quick styles</label>
+            <div className="cap-styles">
+              {STYLES.filter(x => (x.write ? write && !fix : true)).map(x => (
+                <button
+                  key={x.name}
+                  aria-pressed={Object.entries(x.s).every(([k, v]) => s[k as keyof CapStyle] === v)}
+                  onClick={() => style(x)}
+                >
+                  <b>{x.name}</b>
+                  <span>{x.about}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {!fix && !even && layers.length > 1 && (
             <div className="ai-field">
               <label>Clip</label>
               <ul className="ai-src">
@@ -602,6 +759,7 @@ export function Captions({ song = false }: { song?: boolean }) {
                       [4, '4'],
                       [5, '5'],
                       [6, '6'],
+                      ...(write ? ([[0, 'Line'], ...(even ? [[-1, 'All']] : [])] as [number, string][]) : []),
                     ],
                     words => put({ words }),
                   )}
@@ -625,7 +783,7 @@ export function Captions({ song = false }: { song?: boolean }) {
         </>
       )}
       {err && <p className="ai-err">{err}</p>}
-      {!fix && <CreditsLine />}
+      {!fix && !even && <CreditsLine />}
     </Sheet>
   )
 }
