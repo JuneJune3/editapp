@@ -190,7 +190,7 @@ const MENUS: Record<Exclude<Menu, ''>, () => Tool[]> = {
     tool('Add text', Type, sheet('newtext')),
     tool('Text looks', Sparkles, sheet('newtext', { a: 'looks' })),
     tool('Captions', Captions, () => openTools('captions')),
-    tool('Lyrics', MicVocal, () => openTools('lyrics')),
+    tool('Song captions', MicVocal, () => openTools('song')),
     tool('Opening line', Heading, () => openTools('hook')),
     tool('Emojis', Smile, () => openTools('moments')),
   ],

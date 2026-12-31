@@ -35,7 +35,7 @@ createServer((q, r) => {
   r.statusCode = 404
   r.end()
 }).listen(8123)
-let bad = 0
+let bad = 0 // the emulator sometimes starts without a working connection, see online()
 const ok = (n: string, v: unknown, i: unknown = '') => {
     if (!v) bad++
     console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : i)
@@ -46,6 +46,14 @@ d.setDefaultTimeout(60000)
 const P = 'app.editapp.mobile',
   sh = async (c: string) => (await d.shell(c)).toString().trim(),
   version = async () => /versionName=(\S+)/.exec(await sh(`dumpsys package ${P}`))?.[1]
+/** Turns the emulated Wi-Fi off and on until this computer can be reached from it. */
+const online = async () => {
+  for (let i = 0; i < 6; i++) {
+    if (/ 0% packet loss/.test(await sh('ping -c 2 -W 3 10.0.2.2'))) return console.log('connection after', i, 'tries')
+    await sh('svc wifi disable; sleep 3; svc wifi enable; sleep 12')
+  }
+  console.log('no connection:', (await sh('dumpsys connectivity | grep -iE "Active default network|NetworkAgentInfo" | head -5')).slice(0, 600))
+}
 const start = async () => {
   await sh(`am force-stop ${P}`)
   await sh(`am start -n ${P}/.MainActivity`)
@@ -66,6 +74,7 @@ try {
   const was = await version()
   console.log('installed', was)
   await sh(`run-as ${P} sh -c 'echo http://10.0.2.2:8123/latest.json > files/feed'`)
+await online()
   let p = await start()
   const first = await ask(p, 'updateState', '{ auto: true }')
   ok('it knows Android hasn’t allowed updates yet', first.allowed === false, first)

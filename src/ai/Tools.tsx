@@ -91,6 +91,7 @@ export type ToolPanel =
   | 'hook'
   | 'moments'
   | 'lyrics'
+  | 'song'
   | 'match'
   | 'photo3d'
   | 'duet'
@@ -230,6 +231,14 @@ function Home() {
       <h3 className="ai-h">Words</h3>
       <div className="ai-cards two">
         {card(AudioLines, 'Auto captions', 'Looks, effects and words that light up as they’re said', () => go('captions'), AI, !on)}
+        {card(
+          MicVocal,
+          'Song captions',
+          'Say which song it is and its words appear in time, in your own design',
+          () => go('song'),
+          AI,
+          !on,
+        )}
         {card(TextSelect, 'Edit by words', 'Strike words out and the video closes up', () => go('words'), AI)}
         {card(Heading, 'Opening line', 'A first line that makes people stay', () => go('hook'), AI)}
         {card(Smile, 'Emojis and zooms', 'On the moments that deserve it', () => go('moments'), AI, !on)}
@@ -831,6 +840,7 @@ const track = () => import('./TrackPanel'),
   caps = () => import('./CaptionsPanel')
 const PANELS: Partial<Record<ToolPanel, React.LazyExoticComponent<() => React.JSX.Element>>> = {
   captions: from(caps, 'Captions'),
+  song: from(caps, 'SongCaptions'),
   track: from(track, 'Track'),
   words: from(words, 'EditWords'),
   find: from(words, 'FindSaid'),

@@ -83,9 +83,13 @@ export interface CapStyle {
   key: boolean
   /** 100 is the usual size */
   size: number
-  pos: 'bottom' | 'middle' | 'top'
+  /** 'own' is where the text it's taken from stands */
+  pos: 'bottom' | 'middle' | 'top' | 'own'
   words: number
 }
+
+/** What a text on the edit has besides its look, so captions can be exactly like it. */
+export type Own = Pick<Layer, 'p' | 'effects' | 'threeD'>
 export const CAP_STYLE: CapStyle = {
   look: 'caption',
   anim: 'look',
@@ -154,7 +158,7 @@ export function keyWord(text: string): { a: number; b: number } | null {
 export const isCaption = (l: Layer) => l.type === 'text' && !!l.text && (!!l.cap || l.name.startsWith('Caption: '))
 
 /** Dress one caption. Its words and when they're said stay. */
-export function dressCaption(l: Layer, c: { w: number; h: number }, look: TextPreset, s: CapStyle) {
+export function dressCaption(l: Layer, c: { w: number; h: number }, look: TextPreset, s: CapStyle, own?: Own) {
   const t = l.text!,
     long = l.out - l.in,
     p = styled(look, s),
@@ -176,9 +180,24 @@ export function dressCaption(l: Layer, c: { w: number; h: number }, look: TextPr
   const k = s.key ? keyWord(t.text) : null
   if (k) t.marks = paintLetters([], k.a, k.b, s.color, t.text.length)
   else delete t.marks
-  l.p.pos = pr([c.w / 2, Math.round({ bottom: 0.78, middle: 0.5, top: 0.2 }[s.pos] * c.h), 0])
+  l.p.pos = pr([c.w / 2, Math.round({ bottom: 0.78, middle: 0.5, top: 0.2, own: 0.5 }[s.pos] * c.h), 0])
   l.p.scale = pr([100, 100, 100])
   l.p.size = pr(Math.round(((Math.min(c.w, c.h) / 11) * s.size) / 100))
+  if (!own) return
+  // where it ended up, if it moves
+  const end = (k: string) => {
+    const q = own.p[k]
+    return q && (q.k?.length ? q.k[q.k.length - 1].v : q.v)
+  }
+  for (const k of ['track', 'lead', 'scale', 'rot', 'rotX', 'rotY', 'opacity', ...(s.pos === 'own' ? ['pos'] : [])]) {
+    const v = end(k)
+    if (v !== undefined) l.p[k] = { v: Array.isArray(v) ? [...v] : v }
+  }
+  l.p.size = pr(Math.round(((end('size') as number) * s.size) / 100))
+  l.threeD = own.threeD
+  const has = new Set(l.effects.map(e => e.type))
+  for (const e of own.effects)
+    if (!has.has(e.type) && !['dglow', 'shadow'].includes(e.type)) l.effects.push({ ...JSON.parse(JSON.stringify(e)), id: uid('e') })
 }
 /** Break a wide caption over two lines, and only then make it smaller. `wide` measures it. */
 export function fitCaption(l: Layer, c: { w: number }, wide: (l: Layer) => number) {
@@ -243,7 +262,7 @@ export function lightUp(l: Layer, cap: Cap, lit: Lit | null | undefined, at: (t:
 }
 
 /** Caption layers over a clip. Source times become comp times through the clip's start and speed. */
-export function buildCaptions(c: Comp, src: Layer, caps: Cap[], look: TextPreset, s: CapStyle): Layer[] {
+export function buildCaptions(c: Comp, src: Layer, caps: Cap[], look: TextPreset, s: CapStyle, own?: Own): Layer[] {
   const sv = src.p.speed,
     sp = sv && !sv.k?.length && typeof sv.v === 'number' && sv.v > 0 ? sv.v / 100 : 1
   const out: Layer[] = []
@@ -257,7 +276,7 @@ export function buildCaptions(c: Comp, src: Layer, caps: Cap[], look: TextPreset
     const l = mkLayer('text', c, { name: `Caption: ${cap.text.slice(0, 24)}`, in: t0, start: t0, out: t1 })
     l.text!.text = cap.text
     lightUp(l, cap, { mode: 'color', color: s.color }, t => src.start + t / sp) // when each word is said, kept even if nothing lights up, so it can be turned on later
-    dressCaption(l, c, look, s)
+    dressCaption(l, c, look, s, own)
     out.push(l)
   }
   return out

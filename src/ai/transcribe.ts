@@ -4,6 +4,7 @@ import { callAI, refreshCredits } from './builtin'
 import { getData, setData } from '../ui/platform'
 import { hearHere } from './local/speech'
 import { onDevice } from './local/use'
+import { sungOnly } from './song'
 import { cutOut, holes, type Seg } from './words'
 
 export type { Seg }
@@ -26,12 +27,18 @@ interface Kept {
   heard: [number, number][]
 }
 /** What's said in a file. It's kept on this device, so nothing is listened to twice and credits are spent once. */
-export async function transcribeAsset(a: Asset, on: OnStage, range: [number, number] = [0, a.dur]): Promise<Seg[]> {
-  const slot = 'script-' + a.id,
+export async function transcribeAsset(
+  a: Asset,
+  on: OnStage,
+  range: [number, number] = [0, a.dur],
+  song?: { name: string },
+): Promise<Seg[]> {
+  // singing is listened to in another way, and another name can change what's heard
+  const slot = song ? `sung-${a.id}-${song.name.toLowerCase()}` : 'script-' + a.id,
     kept = await getData<Kept>(slot, { segs: [], heard: [] })
   let { segs, heard } = kept
   for (const h of holes(heard, range)) {
-    const got = (await listen(a, on, h)).filter(s => s.text)
+    const got = (song ? sungOnly(await listen(a, on, h, song), song.name) : await listen(a, on, h)).filter(s => s.text)
     segs = [...segs.filter(s => s.end <= h[0] + 0.05 || s.start >= h[1] - 0.05), ...got].sort((x, y) => x.start - y.start)
     heard = [...heard, h]
     await setData(slot, { segs, heard } satisfies Kept)
@@ -44,7 +51,7 @@ export const knownScript = async (a: Asset): Promise<Seg[] | null> => {
   return k && !holes(k.heard, [0, a.dur]).length ? k.segs : null
 }
 // The AI takes about a minute of sound at a time.
-async function listen(a: Asset, on: OnStage, [from, to]: [number, number]): Promise<Seg[]> {
+async function listen(a: Asset, on: OnStage, [from, to]: [number, number], song?: { name: string }): Promise<Seg[]> {
   if (onDevice()) return hearHere(a, on, [from, to])
   const out: Seg[] = [],
     step = 60,
@@ -56,7 +63,7 @@ async function listen(a: Asset, on: OnStage, [from, to]: [number, number]): Prom
     const w = await extractWav(a, s, e)
     if (w.seconds < 0.4) continue
     const off = Math.floor(s) // extractWav starts on a whole second
-    const r = await callAI<{ segments: Seg[] }>('/transcribe', {
+    const r = await callAI<{ segments: Seg[] }>('/transcribe' + (song ? `?${new URLSearchParams({ song: '1', name: song.name })}` : ''), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain', 'x-seconds': String(Math.ceil(w.seconds)) },
       body: await toBase64(w.wav),
