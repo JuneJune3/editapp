@@ -174,3 +174,34 @@
   width: 17px;
   height: 17px;
 }
+/* whole styles, side by side */
+.cap-styles {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 1px 1px 6px;
+}
+.cap-styles button {
+  flex: none;
+  min-width: 112px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--p3);
+  text-align: left;
+}
+.cap-styles b {
+  display: block;
+  font-size: 13px;
+}
+.cap-styles span {
+  font-size: 11.5px;
+  color: var(--mut);
+  white-space: nowrap;
+}
+.cap-styles [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--ac);
+}
+.cap-script {
+  min-height: 130px;
+  resize: vertical;
+}

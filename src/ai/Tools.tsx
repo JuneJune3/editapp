@@ -230,7 +230,14 @@ function Home() {
       </div>
       <h3 className="ai-h">Words</h3>
       <div className="ai-cards two">
-        {card(AudioLines, 'Auto captions', 'Looks, effects and words that light up as they’re said', () => go('captions'), AI, !on)}
+        {card(
+          AudioLines,
+          'Auto captions',
+          'From what’s said, or from a script you write. One word at a time, karaoke, teleprompter and more',
+          () => go('captions'),
+          AI,
+          !on,
+        )}
         {card(
           MicVocal,
           'Song captions',

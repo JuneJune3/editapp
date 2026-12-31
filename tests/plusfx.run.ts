@@ -278,14 +278,14 @@ try {
   await b.page.waitForSelector('.ai-cards')
   await b.page.waitForTimeout(300)
   await b.shot('plusfx-ai-m')
-  await b.page.tap('.ai-card:has-text("Auto captions")')
+  await b.page.tap('.ai-card:has-text("Lyric video")')
   await b.page.waitForSelector('.plus-plans')
   const t2 = (await b.page.textContent('.c-sheet:has(.plus-err)'))!
   await b.page.waitForTimeout(300)
   await b.shot('plusfx-buy-m')
   ok(
     'once it’s for sale the AI asks for Plus right away',
-    /Auto captions needs Plus/.test(t2) && /\$2\.99/.test(t2) && /\$5\.99/.test(t2) && /\$49\.99/.test(t2) && /Save 30%/.test(t2),
+    /Lyric video needs Plus/.test(t2) && /\$2\.99/.test(t2) && /\$5\.99/.test(t2) && /\$49\.99/.test(t2) && /Save 30%/.test(t2),
     t2,
   )
   await b.page.keyboard.press('Escape')
