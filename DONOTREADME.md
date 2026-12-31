@@ -2,8 +2,6 @@
 
 A free layer-based video editor for velocity edits, shakes, 3D and motion graphics, with a full photo editor inside. No watermark, and up to 5 people can edit a project together.
 
-**Made with Claude.** The idea, design choices and direction are JuneJune3's. The code was written by [Claude](https://claude.ai), Anthropic's AI. EditApp isn't an Anthropic product.
-
 ![The editor](docs/img/editor.jpg)
 
 ## Download
@@ -128,3 +126,5 @@ npm run build:android  # prepare android/, then build it with Gradle or Android 
 ## License
 
 MIT. Bundled parts keep their own licenses: see [NOTICE](NOTICE.md). EditApp is an independent project.
+
+Made by JuneJune3 with help from Claude.
