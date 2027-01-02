@@ -444,7 +444,7 @@ export function flatten(pts: MaskPoint[], closed: boolean, steps = 24): number[]
   return o
 }
 /** Outline(s) centred on 0,0. */
-function shapePaths(l: Layer, lt: number): { pts: number[][]; closed: boolean }[] {
+export function shapePaths(l: Layer, lt: number): { pts: number[][]; closed: boolean }[] {
   const s = l.shape!,
     w = num(l.p.w, lt, 300) / 2,
     h = num(l.p.h, lt, 300) / 2,

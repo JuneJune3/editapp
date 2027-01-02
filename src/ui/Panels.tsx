@@ -1,3 +1,4 @@
+import { assetsOf } from '../core/mesh'
 import { Moving, PlusTag } from '../plus/PlusSheet'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -8,6 +9,7 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   Clapperboard,
+  Box,
   FileAudio,
   FileVideo,
   FolderPlus,
@@ -70,11 +72,19 @@ export function ProjectPanel() {
     a = p.assets[sel],
     uses = useMemo(() => {
       const m = new Map<string, number>()
-      for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.asset) m.set(l.asset, (m.get(l.asset) ?? 0) + 1)
+      for (const c of Object.values(p.comps)) for (const l of c.layers) for (const id of assetsOf(l)) m.set(id, (m.get(id) ?? 0) + 1)
       return m
     }, [p.comps])
   const Icon = ({ a }: { a: Asset }) =>
-    a.kind === 'video' ? <FileVideo size={14} /> : a.kind === 'audio' ? <FileAudio size={14} /> : <ImageIcon size={14} />
+    a.kind === 'video' ? (
+      <FileVideo size={14} />
+    ) : a.kind === 'audio' ? (
+      <FileAudio size={14} />
+    ) : a.kind === 'model' ? (
+      <Box size={14} />
+    ) : (
+      <ImageIcon size={14} />
+    )
   return (
     <div className="proj">
       <div className="info">
@@ -82,7 +92,7 @@ export function ProjectPanel() {
           <>
             <b title={a.name}>{a.name}</b>
             <span>
-              {a.kind !== 'audio' && `${a.w} × ${a.h}`}
+              {a.kind === 'model' ? '3D model' : a.kind !== 'audio' && `${a.w} × ${a.h}`}
               {a.fps ? `, ${a.fps} fps` : ''}
               {a.dur ? `, ${dur(a.dur)}` : ''}
             </span>

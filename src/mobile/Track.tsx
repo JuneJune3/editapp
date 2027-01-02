@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Box, ImagePlus, Music2, Plus, Shapes, Sparkles, Type, Volume2, VolumeX, Image as ImageIcon } from 'lucide-react'
+import { Box, ImagePlus, Music2, Plus, Shapes, Sparkles, Type, Volume2, VolumeX, Image as ImageIcon, Video } from 'lucide-react'
 import { FX } from '../core/effects'
 import { LABELS } from '../core/factory'
 import { animated } from '../core/anim'
@@ -23,14 +23,14 @@ const fmt = (t: number, fps: number) => {
   return f ? `${f}f` : `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
 /** The kind of row that goes with each menu of tools. */
-const ROWS: Record<Menu, Kind | ''> = { '': '', audio: 'audio', text: 'text', effects: 'fx', overlay: 'overlay' }
+const ROWS: Record<Menu, Kind | ''> = { '': '', audio: 'audio', text: 'text', effects: 'fx', overlay: 'overlay', '3d': 'overlay' }
 
 function Clip({ l, pps, h, vis, sel, ghost }: { l: Layer; pps: number; h: number; vis: [number, number]; sel: boolean; ghost: boolean }) {
   const slim = h === H.slim
   const a = useS(s => (l.asset ? s.project.assets[l.asset] : undefined)),
     t = useS(s => (sel ? s.time : 0)),
     k = kindOf(l),
-    I = l.type === 'shape' ? Shapes : l.type === 'camera' ? Box : ICON[k],
+    I = l.type === 'shape' ? Shapes : l.type === 'camera' ? Video : l.type === 'mesh' ? Box : ICON[k],
     x = l.in * pps,
     w = (l.out - l.in) * pps
   if (x > vis[1] || x + w < vis[0]) return null

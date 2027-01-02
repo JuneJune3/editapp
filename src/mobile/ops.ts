@@ -14,7 +14,7 @@ export interface Sheet {
   b?: string
 }
 /** Which row of tools is open: the first one, or what's behind one of its buttons. */
-export type Menu = '' | 'audio' | 'text' | 'effects' | 'overlay'
+export type Menu = '' | 'audio' | 'text' | 'effects' | 'overlay' | '3d'
 /** View state that only the mobile layout has. */
 export const useM = create<{ sheet: Sheet | null; menu: Menu; full: boolean }>(() => ({ sheet: null, menu: '', full: false }))
 export const open = (n: string, o: Partial<Sheet> = {}) => useM.setState({ sheet: { n, ...o } })
@@ -360,11 +360,11 @@ export async function replaceClip() {
   const [id] = (await importMedia(undefined, false, 'video/*,image/*')) ?? []
   if (!id) return
   const a = get().project.assets[id]
-  if (a.kind === 'audio') return toast('Pick a video or a picture')
+  if (a.kind !== 'video' && a.kind !== 'image') return toast('Pick a video or a picture')
   const c = comp(),
     n = layerFromAsset(a, c, l.in)
   editLayers('Replace', [l.id], x => {
-    x.type = a.kind
+    x.type = a.kind as 'video' | 'image'
     x.asset = id
     x.name = n.name
     x.audio = a.hasAudio

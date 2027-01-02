@@ -4,7 +4,8 @@ import { TriangleAlert } from 'lucide-react'
 import type { Comp, Layer } from '../core/types'
 import { num, vec } from '../core/anim'
 import { contentBox, flatten } from '../engine/raster'
-import { layerMVP, layerSize, project } from '../engine/renderer'
+import { Fly } from '../space/Fly'
+import { layerMVP, layerSize, outline, project } from '../engine/renderer'
 import { cx } from '../ui/bits'
 import { preview, useTime } from '../ui/playback'
 import { editMask, endMerge, get, layer, set, setProp, useS } from '../ui/store'
@@ -22,6 +23,7 @@ export function Stage() {
     playing = useS(s => s.playing),
     missing = useS(s => s.missing.length),
     full = useM(s => s.full),
+    fly = useM(s => s.sheet?.n === 'cam'),
     shared = useRoom(s => !!s.id),
     t = useTime()
   const [sz, setSz] = useState({ w: 390, h: 400 }),
@@ -255,12 +257,15 @@ export function Stage() {
         const v = project(c, M, x, y)
         return v ? [v[0] * z + ox, v[1] * z + oy] : null
       },
-      q = [
-        [b[0], b[1]],
-        [b[2], b[1]],
-        [b[2], b[3]],
-        [b[0], b[3]],
-      ].map(p => pt(p[0], p[1]))
+      hull = l.mesh && outline(c, l, t),
+      q = hull
+        ? hull.map(v => [v[0] * z + ox, v[1] * z + oy])
+        : [
+            [b[0], b[1]],
+            [b[2], b[1]],
+            [b[2], b[3]],
+            [b[0], b[3]],
+          ].map(p => pt(p[0], p[1]))
     if (q.some(p => !p)) return null
     const k = l.masks.find(m => m.id === mask),
       mp =
@@ -271,7 +276,7 @@ export function Stage() {
     return (
       <>
         <polygon className="m-sel" points={q.map(p => p!.join()).join(' ')} />
-        {!mask && q.map((p, i) => <circle key={i} cx={p![0]} cy={p![1]} r="4.5" className="m-dot" />)}
+        {!mask && !hull && q.map((p, i) => <circle key={i} cx={p![0]} cy={p![1]} r="4.5" className="m-dot" />)}
         {mp && <polygon className="m-mask" points={mp.map(p => p!.join()).join(' ')} />}
       </>
     )
@@ -285,6 +290,7 @@ export function Stage() {
         {over}
       </svg>
       <SpotsLeft />
+      {fly && <Fly z={z} />}
       {missing > 0 && (
         <button className="m-lost" onClick={() => open('missing')}>
           <TriangleAlert size={14} />

@@ -1,0 +1,503 @@
+/* the camera in your hands */
+.fly {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  touch-action: none;
+  cursor: move;
+}
+.fly-on {
+  box-shadow: inset 0 0 0 3px #ff3b3b;
+}
+.fly-n {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 96px;
+  text-shadow: 0 2px 24px #000;
+  pointer-events: none;
+}
+.fly-r {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: #000b;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fly-r i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff3b3b;
+  animation: fly-b 1s infinite;
+}
+@keyframes fly-b {
+  50% {
+    opacity: 0.25;
+  }
+}
+.cb {
+  display: grid;
+  gap: 10px;
+}
+.cb-float {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 4;
+  width: min(430px, calc(100% - 24px));
+  transform: translateX(-50%);
+  padding: 9px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--p1) 92%, transparent);
+  box-shadow: 0 8px 30px #0009;
+  cursor: default;
+}
+.cb-float .cb {
+  gap: 7px;
+}
+.cb-float .cb-go button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0;
+}
+.cb-float .cb-go span {
+  display: none;
+}
+.cb-none {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--p3);
+}
+.cb-none p {
+  flex: 1;
+  margin: 0;
+  line-height: 1.35;
+}
+.cb-none button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--ac);
+  color: #22110b;
+  font-weight: 700;
+}
+.cb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cb-seg {
+  display: flex;
+  flex: 1;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--p3);
+}
+.cb-seg button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--mut);
+  font-weight: 600;
+}
+.cb-seg [aria-pressed='true'] {
+  background: var(--p1);
+  color: var(--tx);
+}
+.cb-i {
+  display: grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--p3);
+}
+.cb-go {
+  display: flex;
+  gap: 8px;
+}
+.cb-go button {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: 11px;
+  background: var(--p3);
+  text-align: center;
+}
+.cb-go b {
+  font-size: 13px;
+}
+.cb-go span {
+  color: var(--mut);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.cb-go .dot {
+  color: #ff4d4d;
+}
+.cb-go .on {
+  background: #ff3b3b;
+  color: #fff;
+}
+.cb-go [aria-pressed='true'] {
+  background: var(--ac);
+  color: #22110b;
+}
+.cb-go .on span {
+  color: inherit;
+}
+.cb-views {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cb-views span {
+  display: flex;
+  flex: none;
+  align-items: center;
+  border-radius: 9px;
+  background: var(--p3);
+}
+.cb-views span.on {
+  box-shadow: inset 0 0 0 2px var(--ac);
+}
+.cb-views span button {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  font-weight: 700;
+  line-height: 32px;
+}
+.cb-views span button + button {
+  align-items: center;
+  padding: 0 9px 0 2px;
+  color: var(--mut);
+}
+.cb-views small {
+  color: var(--mut);
+  font-weight: 500;
+}
+.cb-views em {
+  color: var(--mut);
+  font-style: normal;
+  line-height: 32px;
+}
+.cb-sel {
+  flex: none;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  background: var(--p3);
+}
+/* shapes, scenes and drawing */
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.sp-grid button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 12px 6px 10px;
+  border-radius: 12px;
+  background: var(--p3);
+  font-weight: 600;
+}
+.sp-grid svg {
+  width: 58px;
+}
+.sp-grid .a {
+  fill: #ffc3ab;
+}
+.sp-grid .b {
+  fill: var(--ac);
+}
+.sp-grid .c {
+  fill: #a8391b;
+}
+.sp-wide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--p3);
+  text-align: left;
+}
+.sp-wide b,
+.sp-wide small {
+  display: block;
+}
+.sp-wide small {
+  color: var(--mut);
+}
+.sp-pics {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+}
+.sp-pics > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--ac);
+  color: #22110b;
+  font-weight: 700;
+}
+.sp-pics > .t {
+  width: 46px;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  background: var(--p3);
+  color: var(--tx);
+}
+.sp-pics img,
+.so-pics img,
+.so-sides img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sp-scenes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.sp-scenes button {
+  overflow: hidden;
+  padding-bottom: 9px;
+  border-radius: 12px;
+  background: var(--p3);
+  text-align: left;
+}
+.sp-scenes img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  background: var(--p2);
+}
+.sp-scenes b,
+.sp-scenes span {
+  display: block;
+  padding: 0 10px;
+}
+.sp-scenes b {
+  padding-top: 8px;
+}
+.sp-scenes span {
+  color: var(--mut);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+.sp-draw {
+  display: grid;
+  gap: 10px;
+}
+.sp-pad {
+  justify-self: center;
+  width: min(100%, 340px);
+  border-radius: 14px;
+  background:
+    linear-gradient(#ffffff0d 1px, transparent 1px) 0 0/10% 10%,
+    linear-gradient(90deg, #ffffff0d 1px, transparent 1px) 0 0/10% 10%,
+    var(--p1);
+  touch-action: none;
+  cursor: crosshair;
+}
+.sp-pad path {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.sp-pad .d {
+  fill: var(--ac3);
+  stroke: var(--ac);
+  stroke-width: 1.4;
+}
+.sp-pad .m {
+  stroke: var(--ac5);
+  stroke-width: 1;
+}
+.sp-pad .n {
+  stroke: #fff;
+  stroke-width: 1.2;
+}
+.sp-pad circle {
+  fill: #fff;
+}
+.sp-pad line {
+  stroke: #ffffff55;
+  stroke-width: 0.6;
+  stroke-dasharray: 2 2;
+}
+.sp-row {
+  display: flex;
+  gap: 8px;
+}
+.sp-row .ai-seg {
+  flex: 1;
+}
+.sp-i {
+  display: grid;
+  width: 38px;
+  height: 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--p3);
+}
+.sp-i:disabled {
+  opacity: 0.4;
+}
+.sp-ready {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+}
+.sp-ready button {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--p3);
+}
+.sp-ready path {
+  fill: var(--tx);
+}
+/* one solid */
+.so {
+  display: grid;
+  gap: 9px;
+  padding-bottom: 4px;
+}
+.so-sides,
+.so-pics {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.so-sides button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  background: var(--p3);
+  font-weight: 600;
+}
+.so-sides i {
+  width: 20px;
+  height: 20px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.so-sides [aria-pressed='true'],
+.so-pics [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--ac);
+}
+.so-pics button {
+  display: grid;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  overflow: hidden;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--p3);
+}
+.so-pics img {
+  border-radius: 8px;
+}
+.so-pics .so-new {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  padding: 0 13px;
+  font-weight: 700;
+}
+.so-size {
+  display: grid;
+  gap: 4px;
+}
+.so-spin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.so-spin .ai-seg {
+  flex: 1;
+}
+.so-spin label {
+  width: 54px;
+  color: var(--mut);
+}
+.so-cam {
+  margin: 0 12px 8px;
+}
+
+.so .cap-row,
+.sp-draw .cap-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+}
+.so .cap-row label,
+.sp-draw .cap-row label {
+  width: 54px;
+  color: var(--mut);
+}
+.so .cap-row b,
+.sp-draw .cap-row b {
+  width: 42px;
+  text-align: right;
+}
+
+.ec .so {
+  padding: 2px 10px 6px;
+}

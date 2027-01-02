@@ -1,6 +1,7 @@
 // The templates that come with the app are ordinary projects with empty spots, and every one of them holds together.
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { assetsOf } from '../src/core/mesh'
 import { FX } from '../src/core/effects'
 import { readLink } from '../src/cloud/linkparse'
 import { CATS, spots, STARTERS, starterDoc } from '../src/templates/starters'
@@ -33,6 +34,10 @@ describe('ready-made templates', () => {
         if (c === main) {
           expect(l.in).toBeGreaterThanOrEqual(0)
           expect(l.out).toBeLessThanOrEqual(s.dur + 1e-6)
+        }
+        for (const id of assetsOf(l)) {
+          used.add(id)
+          expect(p.assets[id]).toBeTruthy()
         }
         if (l.asset) {
           used.add(l.asset)

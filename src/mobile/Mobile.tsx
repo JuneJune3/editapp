@@ -53,6 +53,9 @@ import {
   Gauge,
   Zap,
   Search,
+  Clapperboard,
+  FileBox,
+  Move3d,
 } from 'lucide-react'
 import { openSounds } from '../sounds/open'
 import type { Layer } from '../core/types'
@@ -66,7 +69,6 @@ import { preview, useTime } from '../ui/playback'
 import { change, setting } from '../account/settings'
 import { comp, deleteSel, editLayers, edit, findBeats, get, redo, set, split, toast, undo, useS } from '../ui/store'
 import {
-  addLayerFor,
   close,
   detach,
   dup,
@@ -104,6 +106,8 @@ import { saveOpenEdit } from '../ai/posting'
 import { openTools } from '../ai/Tools'
 import { openLook, useLook } from '../ideas/Look'
 import { makeTemplate, openTemplates } from '../templates/Templates'
+import { addModel, makeSolid } from '../space/solid'
+import { allThree, flatOnes } from '../space/cam'
 
 export const setMode = async (mode: 'mobile' | 'pro') => {
   preview.pause()
@@ -200,6 +204,15 @@ const MENUS: Record<Exclude<Menu, ''>, () => Tool[]> = {
     tool('Follow a face', ScanFace, () => openTools('track')),
     tool('3D photo', Box, () => openTools('photo3d')),
   ],
+  '3d': () => [
+    tool('Shapes', Box, () => openTools('space')),
+    tool('Scenes', Clapperboard, () => openTools('scenes')),
+    tool('Camera', Video, sheet('cam')),
+    tool('Draw your own', Pencil, () => openTools('draw')),
+    tool('Add model', FileBox, () => void addModel().then(l => l && open('solid'))),
+    tool('Clips to 3D', Move3d, () => (flatOnes(comp()).length ? allThree() : toast('Everything is 3D already'))),
+    tool('3D photo', ImageIcon, () => openTools('photo3d')),
+  ],
   overlay: () => [
     tool('Add overlay', Images, () => void pick('overlay')),
     tool('Shapes', Shapes, sheet('shapes')),
@@ -219,21 +232,13 @@ const ROOT = (): Tool[] => [
   tool('Text', Type, into('text')),
   tool('Effects', Sparkles, into('effects')),
   tool('Overlay', Layers2, into('overlay')),
+  tool('3D', Box, into('3d')),
   tool('Captions', Captions, () => openTools('captions')),
   tool('AI tools', WandSparkles, () => openTools()),
   tool('Filters', Palette, sheet('filters')),
   tool('Adjust', SlidersHorizontal, sheet('adjust')),
   tool('Format', Frame, sheet('format')),
-  tool('Camera', Video, () => {
-    const c = comp(),
-      k = c.layers.find(x => x.type === 'camera')
-    if (k) set({ sel: [k.id] })
-    else {
-      addLayerFor('camera')
-      if (!c.layers.some(x => x.threeD)) toast('Turn on 3D for the clips the camera should move around')
-    }
-    open('transform')
-  }),
+  tool('Camera', Video, sheet('cam')),
   tool('Learn', GraduationCap, openLook),
 ]
 /** What can be done to the selected clip, the everyday ones first. */
@@ -257,7 +262,13 @@ function forClip(l: Layer): Tool[] {
     vol = tool('Volume', Volume2, sheet('volume'))
   const studio = tool('Edit sound', SlidersVertical, () => void studioFor(l))
   if (l.type === 'audio') return [cut, studio, vol, speed, tool('Beats', Activity, sheet('speed', { a: 'beat' })), del, cp]
-  if (l.type === 'camera') return [tool('Move', Move, sheet('transform')), tool('Curve', Activity, sheet('curve')), del]
+  if (l.type === 'camera')
+    return [
+      tool('Move', Video, sheet('cam')),
+      tool('Numbers', SlidersHorizontal, sheet('transform')),
+      tool('Curve', Activity, sheet('curve')),
+      del,
+    ]
   if (l.type === 'adjust')
     return [
       tool('Edit effect', SlidersHorizontal, sheet('fxlist')),
@@ -276,8 +287,14 @@ function forClip(l: Layer): Tool[] {
           tool('Animation', Play, sheet('anim')),
         ]
       : l.type === 'shape'
-        ? [tool('Edit shape', Pencil, sheet('shape')), tool('Animation', Play, sheet('anim'))]
-        : []),
+        ? [
+            tool('Edit shape', Pencil, sheet('shape')),
+            tool('Make solid', Box, () => makeSolid(l) && open('solid')),
+            tool('Animation', Play, sheet('anim')),
+          ]
+        : l.type === 'mesh'
+          ? [tool('Edit 3D', Box, sheet('solid')), tool('Camera', Video, sheet('cam'))]
+          : []),
     ...(clip ? [speed, vol] : []),
     ...(pic ? [tool('Animation', Play, sheet('anim'))] : []),
     tool('Effects', WandSparkles, sheet('effects')),
@@ -286,23 +303,27 @@ function forClip(l: Layer): Tool[] {
     del,
     tool('Move', Move, sheet('transform')),
     ...(pic ? [tool('Cut out', WandSparkles, () => openTools('cutout')), tool('Replace', Replace, () => void replaceClip())] : []),
-    tool('Mask', SquareDashed, sheet('mask')),
+    ...(l.type === 'mesh' ? [] : [tool('Mask', SquareDashed, sheet('mask'))]),
     tool('Blend', Blend, sheet('blend')),
     ...(pic ? [tool('Green screen', Contrast, sheet('chroma'))] : []),
     ...(l.type === 'video' ? [studio] : []),
     ...(clip ? [tool('Reverse', Rewind, reverse), tool('Freeze', Snowflake, () => freezeHere()), tool('Get sound', Music2, detach)] : []),
     tool('Curve', Activity, sheet('curve')),
-    tool(
-      '3D',
-      Box,
-      () => {
-        editLayers('3D', [l.id], x => {
-          x.threeD = !x.threeD
-        })
-        toast(l.threeD ? '3D off' : '3D on. Use Move to tilt it.')
-      },
-      { on: l.threeD },
-    ),
+    ...(l.type === 'mesh'
+      ? []
+      : [
+          tool(
+            '3D',
+            Box,
+            () => {
+              editLayers('3D', [l.id], x => {
+                x.threeD = !x.threeD
+              })
+              toast(l.threeD ? '3D off' : '3D on. Use Move to tilt it.')
+            },
+            { on: l.threeD },
+          ),
+        ]),
     ...(l.main
       ? [tool('To overlay', Layers2, () => toTrack(false))]
       : [tool('Order', Layers, sheet('order')), ...(pic ? [tool('To main', ImageIcon, () => toTrack(true))] : [])]),
@@ -443,7 +464,9 @@ function Editor() {
     quality = useS(s => s.quality),
     blur = useS(s => s.blur),
     on = useNet(s => s.on),
-    solo = !!sheet && ['transform', 'curve', 'fx', 'volume', 'mask', 'blend', 'speed', 'shape', 'chroma', 'anim'].includes(sheet.n)
+    solo =
+      !!sheet &&
+      ['transform', 'curve', 'fx', 'volume', 'mask', 'blend', 'speed', 'shape', 'chroma', 'anim', 'cam', 'solid'].includes(sheet.n)
   const rename = () =>
     useAsk.setState({
       q: {

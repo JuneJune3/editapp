@@ -513,7 +513,11 @@ export function newLayer(kind: 'text' | 'solid' | 'adjust' | 'null' | 'camera' |
   addLayer(l)
   return l
 }
-export async function importMedia(files?: File[] | string[], place = false, accept = 'video/*,image/*,audio/*,.mkv,.mov') {
+export async function importMedia(
+  files?: File[] | string[],
+  place = false,
+  accept = 'video/*,image/*,audio/*,.mkv,.mov,.glb,.gltf,.obj,.stl',
+) {
   let list: { name: string; blob?: Blob; path?: string }[]
   if (!files && desktop) files = await desktop.pickMedia()
   if (!files) files = await pickFiles(accept)
@@ -827,7 +831,11 @@ export function placeComp(id: string, t = get().time) {
 export function removeAsset(id: string) {
   edit('Remove from project', p => {
     delete p.assets[id]
-    for (const c of Object.values(p.comps)) c.layers = c.layers.filter(l => l.asset !== id)
+    for (const c of Object.values(p.comps)) {
+      c.layers = c.layers.filter(l => l.asset !== id && l.mesh?.file !== id)
+      // a solid stays when a picture on it goes
+      for (const l of c.layers) for (const [k, v] of Object.entries(l.mesh?.pics ?? {})) if (v === id) delete l.mesh!.pics![k]
+    }
   })
   set({ sel: [] })
 }
@@ -1178,7 +1186,10 @@ export function paste() {
       }
     }
     const ok = n.filter(
-      l => (!l.asset || s.project.assets[l.asset]) && (!l.comp || (s.project.comps[l.comp] && !nests(s.project, l.comp, s.comp))),
+      l =>
+        (!l.asset || s.project.assets[l.asset]) &&
+        (!l.mesh?.file || s.project.assets[l.mesh.file]) &&
+        (!l.comp || (s.project.comps[l.comp] && !nests(s.project, l.comp, s.comp))),
     )
     editComp('Paste', k => {
       const at = Math.max(
@@ -1250,6 +1261,10 @@ export function resizeComp(k: Comp, v: Partial<Pick<Comp, 'name' | 'w' | 'h' | '
       const q = l.p.pos,
         mv = (a: any) => [a[0] + dx, a[1] + dy, a[2] ?? 0]
       l.p.pos = q.k ? { v: q.v, k: q.k.map(x => ({ ...x, v: mv(x.v) })) } : { v: mv(q.v) }
+      if (l.p.poi) {
+        const o = l.p.poi
+        l.p.poi = o.k ? { v: o.v, k: o.k.map(x => ({ ...x, v: mv(x.v) })) } : { v: mv(o.v) }
+      }
       if (['text', 'shape', 'adjust'].includes(l.type)) {
         const a = l.p.anchor.v as number[]
         l.p.anchor = { v: [a[0] + dx, a[1] + dy, 0] }
@@ -1294,6 +1309,6 @@ export function fit(cover: boolean) {
 }
 export function toggle3D() {
   editLayers('3D layer', get().sel, l => {
-    if (!['audio', 'camera', 'adjust'].includes(l.type)) l.threeD = !l.threeD
+    if (!['audio', 'camera', 'adjust', 'mesh'].includes(l.type)) l.threeD = !l.threeD
   })
 }

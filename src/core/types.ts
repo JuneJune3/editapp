@@ -17,7 +17,7 @@ export interface Prop {
 }
 export type Props = Record<string, Prop>
 
-export type LayerType = 'video' | 'image' | 'audio' | 'text' | 'shape' | 'solid' | 'adjust' | 'null' | 'camera' | 'comp'
+export type LayerType = 'video' | 'image' | 'audio' | 'text' | 'shape' | 'solid' | 'adjust' | 'null' | 'camera' | 'comp' | 'mesh'
 export type BlendMode =
   | 'normal'
   | 'add'
@@ -104,6 +104,20 @@ interface ShapeDoc {
   closed?: boolean
 }
 
+/** A solid thing in 3D space. */
+export interface MeshDoc {
+  kind: MeshKind
+  /** how wide, tall and deep it is at 100% */
+  dims: [number, number, number]
+  /** draw: outlines between -0.5 and 0.5, holes included. spin: one side of a vase, from top to bottom */
+  paths?: number[][][]
+  /** file: the asset the model is in */
+  file?: string
+  /** pictures and videos on its sides: asset ids by side number, or `all` for the rest */
+  pics?: Record<string, string>
+}
+export type MeshKind = 'cube' | 'ball' | 'cylinder' | 'cone' | 'pyramid' | 'ring' | 'draw' | 'spin' | 'file'
+
 export interface Layer {
   id: string
   type: LayerType
@@ -133,6 +147,9 @@ export interface Layer {
   masks: Mask[]
   text?: TextDoc
   shape?: ShapeDoc
+  mesh?: MeshDoc
+  /** a camera that swings around what it looks at between keyframes, instead of cutting straight across */
+  arc?: boolean
   /** made by auto captions, so all of them can be changed together */
   cap?: boolean
   /** words in a template that stay as whoever made it wrote them */
@@ -188,7 +205,7 @@ export interface Part {
 export interface Asset {
   id: string
   name: string
-  kind: 'video' | 'image' | 'audio'
+  kind: 'video' | 'image' | 'audio' | 'model'
   path?: string
   w: number
   h: number
@@ -196,6 +213,8 @@ export interface Asset {
   fps: number
   hasAudio: boolean
   bytes: number
+  /** how deep a model is next to its width and height */
+  deep?: number
   /** made in the audio studio: the song it came from, so it can be opened there again */
   song?: string
   /** from the sound library, so a template can bring the same sound along */

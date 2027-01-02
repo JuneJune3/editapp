@@ -28,6 +28,7 @@ import {
   ScanFace,
   Scissors,
   Search,
+  Shapes,
   Smile,
   Sparkles,
   TextSelect,
@@ -101,6 +102,9 @@ export type ToolPanel =
   | 'sizes'
   | 'brand'
   | 'countdown'
+  | 'space'
+  | 'scenes'
+  | 'draw'
 const ui = create<{ open: boolean; panel: ToolPanel }>(() => ({ open: false, panel: 'home' }))
 export const openTools = (panel: ToolPanel = 'home') => ui.setState({ open: true, panel })
 export const shut = () => ui.setState({ open: false })
@@ -264,6 +268,7 @@ function Home() {
       <h3 className="ai-h">Look and layout</h3>
       <div className="ai-cards two">
         {card(Palette, 'Match colors', 'Give one clip the colors of another', () => go('match'))}
+        {card(Shapes, '3D shapes and scenes', 'Cubes, balls, models and rooms, with your pictures on them', () => go('space'))}
         {card(Box, '3D photo', 'A still photo that moves like film', () => go('photo3d'), sale ? 'Plus' : undefined)}
         {card(Columns2, 'Split screen', 'Duets, reactions and side by side', () => go('duet'))}
         {card(ArrowLeftRight, 'Before and after', 'Your raw clips next to the edit', () => go('before'))}
@@ -844,6 +849,7 @@ const track = () => import('./TrackPanel'),
   magic = () => import('./MagicPanel'),
   brandy = () => import('./BrandPanel'),
   look = () => import('./LookPanel'),
+  space = () => import('../space/Space'),
   caps = () => import('./CaptionsPanel')
 const PANELS: Partial<Record<ToolPanel, React.LazyExoticComponent<() => React.JSX.Element>>> = {
   captions: from(caps, 'Captions'),
@@ -867,6 +873,9 @@ const PANELS: Partial<Record<ToolPanel, React.LazyExoticComponent<() => React.JS
   sizes: from(look, 'Sizes'),
   brand: from(brandy, 'BrandKit'),
   countdown: from(brandy, 'Countdown'),
+  space: from(space, 'Shapes3D'),
+  scenes: from(space, 'Scenes3D'),
+  draw: from(space, 'Draw3D'),
 }
 
 export function Tools() {

@@ -11,7 +11,7 @@ use std::{
 pub type Res<T> = Result<T, String>;
 pub const MEDIA: &[&str] = &[
     "mp4", "mov", "m4v", "mkv", "webm", "avi", "ts", "png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "mp3", "wav", "m4a", "aac",
-    "ogg", "opus", "flac",
+    "ogg", "opus", "flac", "glb", "gltf", "obj", "stl",
 ];
 
 pub fn ext(p: &Path) -> String {

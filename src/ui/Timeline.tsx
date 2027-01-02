@@ -592,7 +592,7 @@ const Head = memo(function Head({ l, i, c, sel, open }: { l: Layer; i: number; c
       <Btn
         title="3D layer"
         on={l.threeD}
-        disabled={!pic || l.type === 'adjust'}
+        disabled={!pic || l.type === 'adjust' || l.type === 'mesh'}
         onClick={() => {
           const v = !l.threeD
           tog('3D layer', x => {

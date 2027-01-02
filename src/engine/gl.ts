@@ -10,12 +10,30 @@ export interface RT extends Tex {
   busy: boolean
   used: number
 }
+/** Triangles that live on the graphics card. */
+export interface Solid {
+  a: WebGLVertexArrayObject
+  b: WebGLBuffer
+}
+interface Deep {
+  f: WebGLFramebuffer
+  c: WebGLRenderbuffer
+  z: WebGLRenderbuffer
+  w: number
+  h: number
+  busy: boolean
+  used: number
+}
 export type Uni = number | boolean | number[] | Float32Array | Tex
 const VERT = `#version 300 es
 layout(location=0) in vec2 a; out vec2 uv; void main(){ uv=a; gl_Position=vec4(a*2.-1.,0,1); }`
 const QUAD = `#version 300 es
 layout(location=0) in vec2 a; uniform mat4 mvp; uniform vec4 rect; out vec2 uv;
 void main(){ vec2 p=mix(rect.xy,rect.zw,a); uv=p; gl_Position=mvp*vec4(p,0,1); }`
+
+const MESH = `#version 300 es
+layout(location=0) in vec3 a; layout(location=1) in vec3 n; layout(location=2) in vec2 t; uniform mat4 mvp,mv; uniform vec3 size; out vec2 uv; out vec3 nn,pp;
+void main(){ uv=t; vec3 p=a*size; pp=(mv*vec4(p,1)).xyz; nn=mat3(transpose(inverse(mat3(mv))))*(n/size); gl_Position=mvp*vec4(p,1); }`
 
 const HEAD = `#version 300 es
 precision highp float; precision highp int;
@@ -66,15 +84,15 @@ export class GL {
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1)
   }
-  prog(frag: string, quad = false) {
-    const key = (quad ? 'q' : 'f') + frag
+  prog(frag: string, quad: boolean | 'mesh' = false) {
+    const key = (quad === 'mesh' ? 'm' : quad ? 'q' : 'f') + frag
     let e = this.progs.get(key)
     if (e) return e
     const gl = this.gl,
       p = gl.createProgram()!
     for (const [type, src] of [
-      [gl.VERTEX_SHADER, quad ? QUAD : VERT],
-      [gl.FRAGMENT_SHADER, HEAD + frag],
+      [gl.VERTEX_SHADER, quad === 'mesh' ? MESH : quad ? QUAD : VERT],
+      [gl.FRAGMENT_SHADER, HEAD + (quad === 'mesh' ? 'in vec3 nn, pp;\n' : '') + frag],
     ] as [number, string][]) {
       const sh = gl.createShader(type)!
       gl.shaderSource(sh, src)
@@ -130,6 +148,13 @@ export class GL {
   gc() {
     this.tick++
     if (this.tick % 30) return
+    this.deeps = this.deeps.filter(d => {
+      if (d.busy || this.tick - d.used < 90) return true
+      this.gl.deleteFramebuffer(d.f)
+      this.gl.deleteRenderbuffer(d.c)
+      this.gl.deleteRenderbuffer(d.z)
+      return false
+    })
     this.pool = this.pool.filter(r => {
       if (r.busy || this.tick - r.used < 90) return true
       this.gl.deleteFramebuffer(r.f)
@@ -181,7 +206,7 @@ export class GL {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
   /** Transformed quad, premultiplied. mode: over = normal, add = accumulate. */
-  quad(frag: string, u: Record<string, Uni>, dst: RT, mode: 'over' | 'add') {
+  quad(frag: string, u: Record<string, Uni>, dst: { f: WebGLFramebuffer; w: number; h: number }, mode: 'over' | 'add') {
     const gl = this.gl
     this.setup(this.prog(frag, true), u)
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f)
@@ -190,6 +215,85 @@ export class GL {
     gl.blendFunc(gl.ONE, mode === 'over' ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     gl.disable(gl.BLEND)
+  }
+  /** Hand triangles to the graphics card: see Geo in core/mesh.ts. */
+  solid(v: Float32Array): Solid {
+    const gl = this.gl,
+      a = gl.createVertexArray()!,
+      b = gl.createBuffer()!
+    gl.bindVertexArray(a)
+    gl.bindBuffer(gl.ARRAY_BUFFER, b)
+    gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW)
+    for (const [i, n, at] of [
+      [0, 3, 0],
+      [1, 3, 12],
+      [2, 2, 24],
+    ]) {
+      gl.enableVertexAttribArray(i)
+      gl.vertexAttribPointer(i, n, gl.FLOAT, false, 32, at)
+    }
+    gl.bindVertexArray(null)
+    return { a, b }
+  }
+  dropSolid(s: Solid) {
+    this.gl.deleteVertexArray(s.a)
+    this.gl.deleteBuffer(s.b)
+  }
+  tris(frag: string, u: Record<string, Uni>, s: Solid, from: number, n: number, dst: { f: WebGLFramebuffer; w: number; h: number }) {
+    const gl = this.gl
+    this.setup(this.prog(frag, 'mesh'), u)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f)
+    gl.viewport(0, 0, dst.w, dst.h)
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.bindVertexArray(s.a)
+    gl.drawArrays(gl.TRIANGLES, from, n)
+    gl.bindVertexArray(null)
+    gl.disable(gl.BLEND)
+  }
+  private deeps: Deep[] = []
+  /** A target that knows what's in front of what, with smooth edges. Give it back with `flat`. */
+  deep(w: number, h: number): Deep {
+    const gl = this.gl
+    w = Math.max(1, Math.min(this.maxTex, Math.round(w)))
+    h = Math.max(1, Math.min(this.maxTex, Math.round(h)))
+    let d = this.deeps.find(x => !x.busy && x.w === w && x.h === h)
+    if (!d) {
+      const n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number),
+        f = gl.createFramebuffer()!,
+        c = gl.createRenderbuffer()!,
+        z = gl.createRenderbuffer()!
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f)
+      gl.bindRenderbuffer(gl.RENDERBUFFER, c)
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.RGBA8, w, h)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c)
+      gl.bindRenderbuffer(gl.RENDERBUFFER, z)
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.DEPTH_COMPONENT24, w, h)
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, z)
+      d = { f, c, z, w, h, busy: true, used: this.tick }
+      this.deeps.push(d)
+    }
+    d.busy = true
+    d.used = this.tick
+    gl.bindFramebuffer(gl.FRAMEBUFFER, d.f)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clearDepth(1)
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    return d
+  }
+  depth(on: boolean) {
+    const gl = this.gl
+    if (!on) return gl.disable(gl.DEPTH_TEST)
+    gl.enable(gl.DEPTH_TEST)
+    gl.depthFunc(gl.LEQUAL)
+  }
+  flat(d: Deep, to: RT) {
+    const gl = this.gl
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, d.f)
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.f)
+    gl.blitFramebuffer(0, 0, d.w, d.h, 0, 0, d.w, d.h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    d.busy = false
   }
   upload(src: TexImageSource | OffscreenCanvas, w: number, h: number, into?: Tex): Tex {
     const gl = this.gl

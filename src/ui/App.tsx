@@ -1,3 +1,6 @@
+import { SOLIDS } from '../core/mesh'
+import { addModel, addSolid } from '../space/solid'
+import { allThree, flatOnes } from '../space/cam'
 import { LookGot } from './LookGot'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
@@ -216,7 +219,8 @@ const newItems = (): Item[] => [
   { label: 'Solid', key: 'Ctrl+Y', run: () => newLayer('solid') },
   { label: 'Adjustment layer', key: 'Ctrl+Alt+Y', run: () => newLayer('adjust') },
   { label: 'Null', run: () => newLayer('null') },
-  { label: 'Camera', run: () => newLayer('camera') },
+  { label: 'Camera', run: () => set({ tool: 'camera' }) },
+  { label: '3D shape', sub: SOLIDS.map(s => ({ label: s.name, run: () => addSolid(s.kind) })) },
   {
     label: 'Shape',
     sub: SHAPES.filter(s => s !== 'Path').map(k => ({
@@ -305,6 +309,19 @@ const MENUS: [string, () => Item[]][] = [
             c.work = [0, c.dur]
           }),
       },
+    ],
+  ],
+  [
+    '3D',
+    () => [
+      { label: 'Shapes…', run: () => openTools('space') },
+      { label: 'Scenes…', run: () => openTools('scenes') },
+      { label: 'Draw your own…', run: () => openTools('draw') },
+      { label: 'Add a 3D model…', run: () => void addModel().catch(fail) },
+      '-',
+      { label: 'Move the camera', key: 'C', run: () => set({ tool: 'camera' }) },
+      { label: 'Make everything 3D', off: !flatOnes(comp()).length, run: allThree },
+      { label: '3D photo…', run: () => openTools('photo3d') },
     ],
   ],
   ['Layer', () => [{ label: 'New', sub: newItems() }, '-', ...layerItems()]],

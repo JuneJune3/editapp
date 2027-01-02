@@ -1,3 +1,5 @@
+import { SolidEdit } from '../space/SolidEdit'
+import { makeSolid } from '../space/solid'
 import { NotShown } from '../plus/PlusSheet'
 import { PLUS_ANIMS } from '../plus/list'
 import { useRef, useState } from 'react'
@@ -450,7 +452,21 @@ export function EffectControls() {
             </div>
           )}
           {own.map(row)}
+          <button className="chip" onClick={() => makeSolid(l)}>
+            Make it solid
+          </button>
         </Section>
+      )}
+      {l.mesh && (
+        <Section id="mesh" title="3D shape">
+          <SolidEdit l={l} />
+          {own.map(row)}
+        </Section>
+      )}
+      {l.type === 'camera' && (
+        <button className="chip so-cam" onClick={() => set({ tool: 'camera' })}>
+          Move the camera…
+        </button>
       )}
       {l.type === 'solid' && (
         <Section id="solid" title="Solid">
@@ -521,7 +537,7 @@ export function EffectControls() {
           id="tr"
           title={l.type === 'camera' ? 'Camera' : 'Transform'}
           right={
-            !['camera', 'text', 'shape', 'null', 'adjust'].includes(l.type) && (
+            !['camera', 'text', 'shape', 'null', 'adjust', 'mesh'].includes(l.type) && (
               <>
                 <button className="chip" onClick={() => fit(true)}>
                   Fill
@@ -546,7 +562,7 @@ export function EffectControls() {
           )}
         </Section>
       )}
-      {!noFx && (
+      {!noFx && !l.mesh && (
         <Section
           id="mask"
           title={`Masks${l.masks.length ? ` (${l.masks.length})` : ''}`}

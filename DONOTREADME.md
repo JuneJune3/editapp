@@ -56,9 +56,19 @@ Everything is under the **AI** menu (Pro) or **AI tools** (Mobile).
 
 **Credits:** sign in to use the AI. A minute of audio costs 1 credit and picking clips costs 1. It runs on a Cloudflare Worker (`worker/ai.js`) that checks your credits in Supabase. Until EditApp Plus is for sale everyone gets 30 a day; after that the daily credits come with Plus, and the ones people earn keep working.
 
+## 3D
+
+Under **3D** in both styles. Everything in it is free and works offline.
+
+- **Shapes** with photos and videos on their sides, shapes you draw, flat shapes made solid, and models from `.glb`, `.gltf`, `.obj` and `.stl` files (without compression, up to 500,000 triangles)
+- **Scenes**: six ready-made ones with a camera move. Add your pictures first or after
+- **Camera**: drag to go around, slide or look; two fingers or the wheel go nearer. **Save view** makes keyframes, **Record** writes down your moves while the edit plays, and **Tilt phone** makes the phone the camera
+
+Solids and flat 3D layers share one space, so what's nearer hides what's behind it. A solid with effects, a blend mode or background blur is laid over the others instead.
+
 ## Templates
 
-Twenty ready-made templates come with the app and work right away, offline and without an account. Below them are the ones people share. **Use template** opens a copy with empty spots: pick your clips and photos all at once or one by one, add a song if you like, and change the words. The ready-made ones are written in `src/templates/starters.ts`; `npx tsx scripts/starters.ts` draws their previews and the website's templates page. **Make a template** turns any edit into one: say what goes in each spot, pick which words people can change, and keep it on your device or share it with everyone. Shared ones are up right away. One that's reported, or has certain words or links in it, is hidden until the app owner has looked; all of that is decided in the database (`supabase/migrations/20261224080000_everyone_shares_templates.sql`). People can also **apply to be a creator** and earn 2 AI credits each time someone new uses one of theirs. Earned credits never run out. Templates can be saved for offline use and remixed, and everyone who shares has a page. A **weekly challenge** has a new theme every Monday; the app owner checks each video before anyone sees it. **Clip battles** put two friends' clips side by side for their friends to vote on, and **Top creators** lists whose templates people use most.
+Twenty-six ready-made templates come with the app and work right away, offline and without an account. Below them are the ones people share. **Use template** opens a copy with empty spots: pick your clips and photos all at once or one by one, add a song if you like, and change the words. The ready-made ones are written in `src/templates/starters.ts`; `npx tsx scripts/starters.ts` draws their previews and the website's templates page. **Make a template** turns any edit into one: say what goes in each spot, pick which words people can change, and keep it on your device or share it with everyone. Shared ones are up right away. One that's reported, or has certain words or links in it, is hidden until the app owner has looked; all of that is decided in the database (`supabase/migrations/20261224080000_everyone_shares_templates.sql`). People can also **apply to be a creator** and earn 2 AI credits each time someone new uses one of theirs. Earned credits never run out. Templates can be saved for offline use and remixed, and everyone who shares has a page. A **weekly challenge** has a new theme every Monday; the app owner checks each video before anyone sees it. **Clip battles** put two friends' clips side by side for their friends to vote on, and **Top creators** lists whose templates people use most.
 
 ## Sounds
 

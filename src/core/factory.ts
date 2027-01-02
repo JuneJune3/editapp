@@ -1,6 +1,7 @@
 import { FX } from './effects'
 import { uid } from './anim'
-import type { Asset, Comp, Effect, Layer, LayerType, Mask, MaskPoint, Project, Prop, Props, Val } from './types'
+import { SOLIDS } from './mesh'
+import type { MeshDoc, Asset, Comp, Effect, Layer, LayerType, Mask, MaskPoint, Project, Prop, Props, Val } from './types'
 
 export const pr = (v: Val): Prop => ({ v })
 export const mkEffect = (type: string, over: Record<string, Val> = {}): Effect => ({
@@ -49,6 +50,7 @@ const COLORS: Record<LayerType, number> = {
   null: 7,
   camera: 7,
   comp: 8,
+  mesh: 4,
 }
 export const LABELS = ['#4f8fd9', '#8a6fd8', '#2fa58c', '#e0b33c', '#d9634f', '#c9508a', '#9a7be8', '#8b93a1', '#b58b5a', '#5aa84c']
 export function mkLayer(type: LayerType, c: Comp, o: Partial<Layer> = {}, size?: [number, number], p: Props = {}): Layer {
@@ -147,6 +149,17 @@ export function mkLayer(type: LayerType, c: Comp, o: Partial<Layer> = {}, size?:
     p: { ...base, ...p },
   }
 }
+/** A solid in 3D space, standing in the middle. Its sides are measured in pixels of the picture. */
+export function mkSolid(mesh: MeshDoc, c: Comp, o: Partial<Layer> = {}, p: Props = {}): Layer {
+  const [w, h] = mesh.dims
+  return mkLayer(
+    'mesh',
+    c,
+    { name: SOLIDS.find(s => s.kind === mesh.kind)?.name ?? 'Shape', threeD: true, size: [w, h], mesh, ...o },
+    [w, h],
+    { fill: pr([1, 1, 1]), shade: pr(60), shine: pr(20), ...p },
+  )
+}
 /** Scale that makes media cover or fit the comp. */
 export const fitScale = (c: Comp, w: number, h: number, cover: boolean) => {
   const a = c.w / w,
@@ -154,6 +167,14 @@ export const fitScale = (c: Comp, w: number, h: number, cover: boolean) => {
   return Math.round((cover ? Math.max(a, b) : Math.min(a, b)) * 1000) / 10
 }
 export function layerFromAsset(a: Asset, c: Comp, t: number): Layer {
+  if (a.kind === 'model') {
+    const k = (Math.min(c.w, c.h) * 0.6) / Math.max(a.w, a.h, a.deep ?? 0, 1)
+    return mkSolid(
+      { kind: 'file', file: a.id, dims: [a.w * k, a.h * k, (a.deep ?? a.w) * k].map(x => Math.max(1, Math.round(x))) as MeshDoc['dims'] },
+      c,
+      { name: a.name.replace(/\.[^.]+$/, ''), in: t, start: t, out: Math.max(t + 0.5, Math.min(c.dur, t + 5)) },
+    )
+  }
   const type: LayerType = a.kind,
     l = mkLayer(
       type,
@@ -210,6 +231,8 @@ export const PROP_NAMES: Record<string, string> = {
   feather: 'Feather',
   expand: 'Expansion',
   offset: 'Offset',
+  shade: 'Shading',
+  shine: 'Shine',
 }
 export interface PropMeta {
   kind: 'num' | 'vec' | 'color' | 'angle'
@@ -232,6 +255,8 @@ const M: Record<string, Partial<PropMeta>> = {
   roll: { kind: 'angle' },
   opacity: { min: 0, max: 100, unit: '%' },
   fillOp: { min: 0, max: 100, unit: '%' },
+  shade: { min: 0, max: 100, unit: '%' },
+  shine: { min: 0, max: 100, unit: '%' },
   volume: { min: 0, max: 400, unit: '%' },
   speed: { min: -1000, max: 2000, unit: '%' },
   remap: { step: 0.01, unit: 's' },

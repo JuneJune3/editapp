@@ -1,3 +1,4 @@
+import { isModel, readModel } from '../core/model'
 import {
   ALL_FORMATS,
   AudioBufferSink,
@@ -92,6 +93,18 @@ export async function probe(id: string, name: string, src: { blob?: Blob; path?:
     a.h = b.height
     b.close()
     return a
+  }
+  if (isModel(name)) {
+    try {
+      const { size, geo } = await readModel(await assetBlob(a), name)
+      geo.pics?.forEach(p => p.close())
+      a.kind = 'model'
+      ;[a.w, a.h, a.deep] = size.map(x => Math.max(1, Math.round(x * 1000)))
+      return a
+    } catch (e) {
+      io.blobs.delete(id)
+      throw e
+    }
   }
   try {
     const m = await openMedia(a)

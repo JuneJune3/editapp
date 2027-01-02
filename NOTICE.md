@@ -8,6 +8,7 @@
 | [Mediabunny](https://mediabunny.dev) and its AAC encoder | MPL-2.0 |
 | Mediabunny's MP3 encoder, with [LAME](https://lame.sourceforge.io) inside | MPL-2.0, and LGPL-2.0 or later for LAME |
 | [FFmpeg](https://ffmpeg.org) 7.1 sound decoders, in `public/ai/anysound.wasm`. How it's built is in `scripts/sound` | LGPL-2.1 or later |
+| [earcut](https://github.com/mapbox/earcut), for shapes you draw in 3D | ISC |
 | [ONNX Runtime](https://onnxruntime.ai), © Microsoft Corporation | MIT |
 | [Whisper](https://github.com/openai/whisper) base speech model, © 2022 OpenAI, in the form published by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0), made smaller by `scripts/speech`. An optional download | MIT |
 | [FFmpeg](https://ffmpeg.org) AAC encoder, inside the Mediabunny encoder | LGPL-2.1 or later |

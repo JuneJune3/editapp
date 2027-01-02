@@ -197,7 +197,7 @@ export function Make() {
         </summary>
         <ul>
           {spots.map(s => {
-            const Ic = ICON[s.kind]
+            const Ic = ICON[s.kind as 'video']
             return (
               <li key={s.id}>
                 <Ic size={15} />

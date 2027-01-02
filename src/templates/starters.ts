@@ -4,6 +4,8 @@ import { buildFx, PRESETS, TRANSITIONS, velocityKeys } from '../core/presets'
 import { paintLetters } from '../core/textmarks'
 import { stylize, TEXT_PRESETS } from '../core/textPresets'
 import { nextYear } from '../core/season'
+import { SCENES } from '../space/scenes'
+import { putMove } from '../space/move'
 import type { Comp, Ease, Effect, Layer, Project, Val } from '../core/types'
 
 /**
@@ -11,8 +13,8 @@ import type { Comp, Ease, Effect, Layer, Project, Val } from '../core/types'
  * works offline and without an account, and everything in it can be changed like any other project.
  * The little videos in public/tpl are made from these by scripts/starters.ts.
  */
-export type Cat = 'Edits' | 'Photos' | 'Words' | 'Vlog' | 'Gaming & sports' | 'Parties & love' | 'Shop'
-export const CATS: Cat[] = ['Edits', 'Photos', 'Words', 'Vlog', 'Gaming & sports', 'Parties & love', 'Shop']
+export type Cat = 'Edits' | 'Photos' | 'Words' | 'Vlog' | 'Gaming & sports' | 'Parties & love' | 'Shop' | '3D'
+export const CATS: Cat[] = ['Edits', 'Photos', 'Words', 'Vlog', 'Gaming & sports', 'Parties & love', 'Shop', '3D']
 export interface Starter {
   id: string
   name: string
@@ -46,6 +48,10 @@ class Kit {
   add(l: Layer, c = this.c) {
     c.layers.unshift(l)
     return l
+  }
+  /** A spot for a photo that isn't on a layer of its own. */
+  pic() {
+    return this.spot('image', 1080, 1080, 0)
   }
   private spot(kind: 'video' | 'image', w: number, h: number, dur: number) {
     const i = ++this.n,
@@ -1018,6 +1024,42 @@ export const STARTERS: Starter[] = [
     },
   },
 ]
+
+/** One of the 3D scenes as a template: its pictures are the spots. */
+const inSpace = (id: string, name: string, about: string, back: number[], at: number, add?: (k: Kit, dur: number) => void): Starter => {
+  const s = SCENES.find(x => x.id === id)!
+  return {
+    id: `s-3d${id}`,
+    name,
+    cat: '3D',
+    about,
+    tags: ['3d', 'camera', 'photos'],
+    w: 1080,
+    h: 1920,
+    dur: s.dur,
+    at,
+    build: k => {
+      k.back(back)
+      const made = s.make(
+        k.c,
+        Array.from({ length: s.pics }, () => k.pic()),
+        0,
+        s.dur,
+      )
+      k.c.layers.unshift(...made.layers)
+      putMove(k.c, made.cam, 0, s.dur)
+      add?.(k, s.dur)
+    },
+  }
+}
+STARTERS.push(
+  inSpace('cube', 'Photo cube', 'Six of your photos on a cube that turns while the camera rises past it.', [0.05, 0.05, 0.09], 2.2),
+  inSpace('tunnel', 'Picture tunnel', 'Fly straight through your photos. Good for a whole trip in eight seconds.', [0.02, 0.02, 0.05], 3.4),
+  inSpace('wall', 'Spinning wall', 'Two rings of photos turning around the camera’s view.', [0.06, 0.04, 0.05], 3.6),
+  inSpace('room', 'Gallery room', 'Walk into a room with your photos on the walls and stop at the best one.', [0.1, 0.09, 0.09], 1.2),
+  inSpace('planets', 'Planets', 'Your photos as little planets, with a gold ring.', [0.01, 0.01, 0.04], 5.4),
+  inSpace('stack', 'Falling stack', 'Photos drop onto a table one by one.', [0.09, 0.07, 0.08], 4.6),
+)
 
 /** The edit inside, fresh each time. */
 export function starterDoc(id: string): Project | null {

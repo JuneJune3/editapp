@@ -93,6 +93,9 @@ import { animPic, locked } from '../plus/gate'
 import { PLUS_ANIMS } from '../plus/list'
 import { NotShown, PlusTag } from '../plus/PlusSheet'
 
+import { CamBar } from '../space/Fly'
+import { SolidEdit } from '../space/SolidEdit'
+
 const useSel = () => useS(s => s.project.comps[s.comp].layers.find(l => l.id === s.sel[0]))
 function Panel({
   title,
@@ -417,7 +420,7 @@ function TransformSheet() {
       })
     setM('tilt')
   }
-  const can3D = !['audio', 'camera', 'adjust'].includes(l.type)
+  const can3D = !['audio', 'camera', 'adjust', 'mesh'].includes(l.type)
   const set3D = (v: boolean) => {
     editLayers('3D layer', [l.id], x => {
       x.threeD = v
@@ -1553,6 +1556,17 @@ function ShapeSheet() {
   ) : null
 }
 
+function SolidSheet() {
+  const l = useSel(),
+    t = useTime()
+  return l?.mesh ? (
+    <Panel title={l.name}>
+      <SolidEdit l={l} />
+      {rows(l, ['fill', 'shade', 'shine'], t)}
+    </Panel>
+  ) : null
+}
+
 // ---- small sheets -------------------------------------------------------
 function VolumeSheet() {
   const l = useSel(),
@@ -2089,6 +2103,14 @@ export function Sheets() {
       return <ShapesSheet />
     case 'shape':
       return <ShapeSheet />
+    case 'cam':
+      return (
+        <Panel title="Camera">
+          <CamBar />
+        </Panel>
+      )
+    case 'solid':
+      return <SolidSheet key={id} />
     case 'volume':
       return <VolumeSheet />
     case 'mask':

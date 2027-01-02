@@ -19,28 +19,14 @@ import type { Comp, Layer, MaskPoint } from '../core/types'
 import { animated, num, vec } from '../core/anim'
 import { apply, invert, mul, type M4 } from '../core/mat'
 import { contentBox, flatten } from '../engine/raster'
-import { cameraAt, layerMVP, layerSize, project, worldMatrix } from '../engine/renderer'
+import { CamBar, Fly } from '../space/Fly'
+import { cameraAt, layerMVP, layerSize, outline, project, worldMatrix } from '../engine/renderer'
 import { Btn, cx, drag, Pick, popup, type Item } from './bits'
 import { desktop, download, safeName } from './platform'
 import { preview, usePreviewTick, useTime } from './playback'
 import { add } from './Props'
-import {
-  addLayer,
-  editMask,
-  fail,
-  get,
-  importMedia,
-  newLayer,
-  placeAssets,
-  placeComp,
-  seek,
-  set,
-  setProp,
-  step,
-  toast,
-  useS,
-} from './store'
-import { mkLayer, pr } from '../core/factory'
+import { editMask, fail, get, importMedia, newLayer, placeAssets, placeComp, seek, set, setProp, step, toast, useS } from './store'
+import { pr } from '../core/factory'
 import { Cursors } from '../cloud/Cloud'
 import { point, useRoom } from '../cloud/room'
 import { addEffect, applyPreset } from './store'
@@ -76,6 +62,18 @@ export function hit(c: Comp, x: number, y: number, t: number): Layer | null {
   const p = get().project
   for (const l of c.layers) {
     if (!visible(l, t) || l.type === 'camera' || l.locked) continue
+    const hull = outline(c, l, t)
+    if (hull) {
+      // inside when it's on the same side of every edge
+      if (
+        hull.every((a, i) => {
+          const b = hull[(i + 1) % hull.length]
+          return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0
+        })
+      )
+        return l
+      continue
+    }
     const q = unproject(c, layerMVP(c, l, t), x, y)
     if (!q) continue
     const b = contentBox(l, layerSize(p, c, l), t, c),
@@ -166,7 +164,6 @@ export function Viewer() {
     const el = box.current!,
       w = (e: WheelEvent) => {
         e.preventDefault()
-        if (get().tool === 'camera' && !e.ctrlKey) return dolly(e.deltaY)
         zoomAt(Math.exp(-e.deltaY * 0.0015), e)
       }
     el.addEventListener('wheel', w, { passive: false })
@@ -215,27 +212,6 @@ export function Viewer() {
     return () => removeEventListener('keydown', k, true)
   })
 
-  function camera(): Layer {
-    let k = c.layers.find(l => l.type === 'camera')
-    if (!k) {
-      k = mkLayer('camera', c, { name: 'Camera 1', in: 0, start: 0, out: c.dur })
-      addLayer(k)
-      if (!c.layers.some(l => l.threeD)) toast('Camera added. Turn on 3D for the layers it should move around.')
-    }
-    return k
-  }
-  function dolly(dy: number) {
-    const k = camera(),
-      lt = get().time - k.start,
-      p = vec(k.p.pos, lt),
-      q = vec(k.p.poi, lt),
-      f = Math.exp(dy * 0.001)
-    setProp(
-      { layer: k.id, group: 'p', name: 'pos' },
-      p.map((v, i) => q[i] + (v - q[i]) * f),
-      'Move camera',
-    )
-  }
   const down = (e: React.PointerEvent) => {
     ;(document.activeElement as HTMLElement)?.blur?.()
     const T = get().time,
@@ -255,43 +231,6 @@ export function Viewer() {
     }
     if (e.button) return
     if (tool === 'zoom') return zoomAt(e.altKey ? 0.5 : 2, e)
-    if (tool === 'camera') {
-      const k = camera(),
-        lt = T - k.start,
-        p = vec(k.p.pos, lt),
-        q = vec(k.p.poi, lt),
-        d = p.map((v, i) => v - q[i]),
-        R = Math.hypot(...d),
-        yaw = Math.atan2(d[0], -d[2]),
-        pit = Math.asin(Math.max(-1, Math.min(1, d[1] / R)))
-      return drag(
-        e,
-        (dx, dy, ev) => {
-          if (ev.shiftKey) {
-            const s = R / num(k!.p.zoom, lt, 1000) / z
-            const mv = [-dx * s * Math.cos(yaw), -dy * s, -dx * s * Math.sin(yaw)]
-            setProp(
-              { layer: k!.id, group: 'p', name: 'poi' },
-              q.map((v, i) => v + mv[i]),
-            )
-            setProp(
-              { layer: k!.id, group: 'p', name: 'pos' },
-              p.map((v, i) => v + mv[i]),
-            )
-            return
-          }
-          const a = yaw - dx * 0.006,
-            b = Math.max(-1.5, Math.min(1.5, pit - dy * 0.006))
-          setProp(
-            { layer: k!.id, group: 'p', name: 'pos' },
-            [q[0] + R * Math.sin(a) * Math.cos(b), q[1] + R * Math.sin(b), q[2] - R * Math.cos(a) * Math.cos(b)],
-            'Orbit camera',
-          )
-        },
-        undefined,
-        'move',
-      )
-    }
     if (tool === 'text') {
       const l = newLayer('text', {}, { pos: pr([Math.round(x), Math.round(y), 0]) })
       void l
@@ -490,7 +429,21 @@ export function Viewer() {
           [b[0], b[3]],
         ].map(v => project(c, m, v[0], v[1]))
       if (q.some(v => !v)) continue
-      const Q = q as [number, number][],
+      // a solid has its handles around all of it
+      const hull = outline(c, l, t),
+        hx = hull?.map(v => v[0]) ?? [],
+        hy = hull?.map(v => v[1]) ?? [],
+        [x0, x1, y0, y1] = [Math.min(...hx), Math.max(...hx), Math.min(...hy), Math.max(...hy)]
+      const Q = (
+          hull
+            ? [
+                [x0, y0],
+                [x1, y0],
+                [x1, y1],
+                [x0, y1],
+              ]
+            : q
+        ) as [number, number][],
         an = vec(l.p.anchor, t - l.start),
         a = project(c, m, an[0], an[1]),
         mid = (i: number, j: number): [number, number] => [(Q[i][0] + Q[j][0]) / 2, (Q[i][1] + Q[j][1]) / 2]
@@ -524,9 +477,9 @@ export function Viewer() {
           if (v) out.push(<rect key={k.id} className="mkey" x={v[0] * z + ox - 3} y={v[1] * z + oy - 3} width={6} height={6} />)
         }
       }
-      out.push(<polygon key={l.id} points={Q.map(v => P(v[0], v[1])).join(' ')} className="sel" />)
+      out.push(<polygon key={l.id} points={(hull ?? Q).map(v => P(v[0], v[1])).join(' ')} className="sel" />)
       if (single && tool !== 'mask')
-        for (const [i, [v, hx, hy]] of H.entries())
+        for (const [i, [v, hx, hy]] of (hull ? H.slice(0, 4) : H).entries())
           out.push(
             <rect
               key={'h' + i}
@@ -788,6 +741,14 @@ export function Viewer() {
           <Cursors z={z} ox={ox} oy={oy} comp={c.id} />
         </svg>
         <SpotsLeft />
+        {tool === 'camera' && (
+          <>
+            <Fly z={z} />
+            <div className="cb-float" onPointerDown={e => e.stopPropagation()}>
+              <CamBar shut={() => set({ tool: 'select' })} />
+            </div>
+          </>
+        )}
         {missing.length > 0 && (
           <button className="lostbar" onPointerDown={e => e.stopPropagation()} onClick={() => set({ tab: 'project' })}>
             <TriangleAlert size={14} />

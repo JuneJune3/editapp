@@ -1,5 +1,6 @@
 import { sourceTime } from '../core/anim'
 import { soundId } from '../sounds/id'
+import { assetsOf, SIDES } from '../core/mesh'
 import type { Asset, Comp, Layer, Project } from '../core/types'
 
 /** What whoever makes a template decides: what each spot is called, and which words stay as they are. */
@@ -50,8 +51,10 @@ export function toTemplateDoc(p: Project, compId: string, o: Choices = {}): { do
       if (o.fixed?.includes(l.id)) l.fixed = true
       else if (o.fixed) delete l.fixed
     }
+  // a 3D model is somebody's file, so the layer it's on stays behind
+  for (const c of Object.values(comps)) c.layers = c.layers.filter(l => !l.mesh?.file)
   const used = new Set<string>()
-  for (const c of Object.values(comps)) for (const l of c.layers as Layer[]) if (l.asset) used.add(l.asset)
+  for (const c of Object.values(comps)) for (const l of c.layers as Layer[]) for (const id of assetsOf(l)) if (p.assets[id]) used.add(id)
   // media goes in the order it first appears on the main comp's timeline, so slots read like the edit
   const order = [...used].sort((a, b) => first(p, compId, a) - first(p, compId, b))
   const assets: Record<string, Asset> = {}
@@ -82,7 +85,11 @@ export function bareDoc(doc: Project): Project {
   const p: Project = JSON.parse(JSON.stringify(doc)),
     to = new Map(Object.keys(p.assets).map(id => [id, 'spot-' + id]))
   p.assets = Object.fromEntries(Object.values(p.assets).map(a => [to.get(a.id)!, { ...a, id: to.get(a.id)! }]))
-  for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.asset) l.asset = to.get(l.asset) ?? l.asset
+  for (const c of Object.values(p.comps))
+    for (const l of c.layers) {
+      if (l.asset) l.asset = to.get(l.asset) ?? l.asset
+      for (const [k, id] of Object.entries(l.mesh?.pics ?? {})) l.mesh!.pics![k] = to.get(id) ?? id
+    }
   return p
 }
 const spotName = (a: Asset, i: number) => `${a.kind === 'audio' ? 'Song' : a.kind === 'image' ? 'Photo' : 'Clip'} ${i + 1}`
@@ -108,6 +115,23 @@ export function safeDoc(p: Project): Project {
     delete c.cover
   }
   if (layers > 1500) bad()
+  let solids = 0
+  for (const c of comps)
+    for (const l of c.layers) {
+      const m = l.mesh
+      if (!m) continue
+      if (
+        ++solids > 400 ||
+        m.file ||
+        !(m.kind in SIDES) ||
+        !Array.isArray(m.dims) ||
+        m.dims.length !== 3 ||
+        !m.dims.every(x => num(x, 0, 20000))
+      )
+        bad()
+      const at = Array.isArray(m.paths ?? []) ? (m.paths ?? []).flat() : bad()
+      if (at.length > 4000 || at.some(q => !Array.isArray(q) || !num(q[0], -2, 2) || !num(q[1], -2, 2))) bad()
+    }
   // a comp inside itself would never finish drawing
   const seen = new Map<string, 1 | 2>(),
     walk = (id: string) => {
@@ -135,12 +159,16 @@ export function safeDoc(p: Project): Project {
   }
   return { format: 1, id: p.id, name: String(p.name ?? '').slice(0, 80), assets: p.assets, comps: p.comps, order: p.order }
 }
-const first = (p: Project, c: string, a: string) => Math.min(9e9, ...p.comps[c].layers.filter(l => l.asset === a).map(l => l.in))
+const first = (p: Project, c: string, a: string) => Math.min(9e9, ...p.comps[c].layers.filter(l => assetsOf(l).includes(a)).map(l => l.in))
 
 /** Swap a layer's media, keeping the box it covered: scale up to fill it, centred. */
 export function refit(l: Layer, from: Asset, to: Asset) {
+  if (l.mesh) {
+    for (const [k, id] of Object.entries(l.mesh.pics ?? {})) if (id === from.id) l.mesh.pics![k] = to.id
+    return
+  }
   l.asset = to.id
-  l.type = to.kind
+  l.type = to.kind as 'video' | 'image' | 'audio'
   l.audio = to.hasAudio && l.audio !== false
   if (to.kind !== 'audio' && from.w && to.w) {
     const k = Math.max(from.w / to.w, from.h / to.h),

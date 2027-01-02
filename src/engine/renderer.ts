@@ -1,16 +1,28 @@
-import type { BlendMode, Comp, Effect, Layer, Project } from '../core/types'
-import { animated, evalProp, num, sourceTime, vec } from '../core/anim'
+import type { Asset, BlendMode, Comp, Effect, Layer, Project } from '../core/types'
+import { animated, bezier, evalProp, keyBefore, num, sourceTime, vec } from '../core/anim'
 import { FX } from '../core/effects'
 import { apply, ident, lookAt, mul, ortho, perspective, rotX, rotY, rotZ, scaling, translate, type M4 } from '../core/mat'
-import { GL, type RT, type Tex } from './gl'
+import { picOf, solid, type Geo } from '../core/mesh'
+import { readModel } from '../core/model'
+import { GL, type RT, type Solid, type Tex } from './gl'
 import { blur, COPY, type FxCtx, type P } from './fxrun'
 import { MORE as RUN } from './fxmore'
 import { canDraw, draw as drawPlus, plusRev } from '../plus/run'
 import { behind, type Early } from '../plus/behind'
-import { available, isSpot, FrameProvider, type Frame } from './media'
+import { assetBlob, available, isSpot, FrameProvider, type Frame } from './media'
 import { canvas, drawMasks, drawShape, drawText, litKey } from './raster'
 
 const DRAW = `uniform float op,edge; void main(){ o=se(tex,uv,edge)*op; }`
+/** In a 3D scene, where nothing is drawn nothing may hide what's behind it. */
+const CUT = `uniform float op,edge; void main(){ vec4 c=se(tex,uv,edge)*op; if(c.a<.004) discard; o=c; }`
+const SOLID = `uniform vec3 fill,sun; uniform vec2 fit; uniform float op,shade,shine,has;
+void main(){ vec3 n=normalize(nn),v=normalize(-pp); bool back=dot(n,v)<0.; if(back){ if(op<.999) discard; n=-n; }
+ vec4 t=vec4(0); if(has>.5){ vec2 p=(uv-.5)*fit+.5,dx=dFdx(p)*.25,dy=dFdy(p)*.25;
+  t=(textureLod(tex,clamp(p+dx+dy*.5,0.,1.),0.)+textureLod(tex,clamp(p-dx-dy*.5,0.,1.),0.)+textureLod(tex,clamp(p+dy-dx*.5,0.,1.),0.)+textureLod(tex,clamp(p-dy+dx*.5,0.,1.),0.))*.25; }
+ vec3 c=t.rgb+fill*(1.-t.a); float d=max(dot(n,sun),0.),h=pow(max(dot(n,normalize(sun+v)),0.),48.);
+ c*=mix(1.,.34+.74*d+.1*max(-n.y,0.),shade); c+=h*shine*(1.-c*.5); o=vec4(min(c,1.)*op,op); }`
+/** Where the light comes from: above, a little to the left, and from the viewer's side. */
+const SUN = [-0.42, -0.62, -0.66]
 const MODES: BlendMode[] = [
   'normal',
   'add',
@@ -81,6 +93,33 @@ interface Need {
 }
 
 const zoomOf = (w: number) => w * 1.3889
+/** The camera as it's being moved by hand right now, before any of it is kept. Only the preview ever sets this, and only while it records. */
+export const live: { cam: { id: string; pos: number[]; poi: number[]; zoom: number; roll: number } | null } = { cam: null }
+/** Where a camera is, and what it looks at. One with `arc` swings around between its keyframes. */
+export function camPose(l: Layer, lt: number, w: number): { pos: number[]; poi: number[]; zoom: number; roll: number } {
+  if (live.cam?.id === l.id) return live.cam
+  const poi = vec(l.p.poi, lt),
+    out = { pos: vec(l.p.pos, lt), poi, zoom: num(l.p.zoom, lt, zoomOf(w)), roll: num(l.p.roll, lt) },
+    k = l.p.pos.k
+  if (!l.arc || !k || k.length < 2) return out
+  const i = keyBefore(k, lt)
+  if (i < 0 || i >= k.length - 1 || k[i].hold) return out
+  const turn = (q: number) => {
+      const p = vec({ v: k[q].v }, 0),
+        o = vec(l.p.poi, k[q].t),
+        d = p.map((v, n) => v - o[n]),
+        r = Math.hypot(...d) || 1
+      return [Math.atan2(d[0], -d[2]), Math.asin(Math.max(-1, Math.min(1, d[1] / r))), r]
+    },
+    a = turn(i),
+    b = turn(i + 1),
+    u = bezier(k[i].e, (lt - k[i].t) / (k[i + 1].t - k[i].t)),
+    yaw = a[0] + (((((b[0] - a[0] + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI) * u,
+    tip = a[1] + (b[1] - a[1]) * u,
+    r = Math.exp(Math.log(a[2]) + (Math.log(b[2]) - Math.log(a[2])) * u)
+  out.pos = [poi[0] + r * Math.sin(yaw) * Math.cos(tip), poi[1] + r * Math.sin(tip), poi[2] - r * Math.cos(yaw) * Math.cos(tip)]
+  return out
+}
 /** Camera view-projection for a comp at time t (falls back to a 50 mm-style default camera). */
 export function cameraAt(c: Comp, t: number): { vp: M4; view: M4; zoom: number; ap: number; focus: number } {
   const cam = c.layers.find(l => l.type === 'camera' && l.visible && t >= l.in && t < l.out)
@@ -90,15 +129,15 @@ export function cameraAt(c: Comp, t: number): { vp: M4; view: M4; zoom: number; 
     return { vp: mul(perspective(z, c.w, c.h), view), view, zoom: z, ap: 0, focus: z }
   }
   const lt = t - cam.start,
-    z = num(cam.p.zoom, lt, zoomOf(c.w))
-  let pos = vec(cam.p.pos, lt),
-    poi = vec(cam.p.poi, lt)
+    at = camPose(cam, lt, c.w),
+    z = at.zoom
+  let { pos, poi } = at
   if (cam.parent) {
     const m = worldMatrix(c, cam.parent, t)
     pos = apply(m, pos[0], pos[1], pos[2]).slice(0, 3)
     poi = apply(m, poi[0], poi[1], poi[2]).slice(0, 3)
   }
-  const view = lookAt(pos, poi, num(cam.p.roll, lt))
+  const view = lookAt(pos, poi, at.roll)
   return { vp: mul(perspective(z, c.w, c.h), view), view, zoom: z, ap: num(cam.p.aperture, lt), focus: num(cam.p.focus, lt, z) }
 }
 export function localMatrix(l: Layer, t: number): M4 {
@@ -141,6 +180,34 @@ export function project(c: Comp, m: M4, x: number, y: number): [number, number] 
   return q[3] <= 0 ? null : [((q[0] / q[3] + 1) / 2) * c.w, ((q[1] / q[3] + 1) / 2) * c.h]
 }
 
+/** The outline of a solid on the picture, in comp pixels: the corners of the box around it, and nothing when part of it is behind the camera. */
+export function outline(c: Comp, l: Layer, t: number): [number, number][] | null {
+  if (!l.mesh) return null
+  const m = layerMVP(c, l, t),
+    [w, h, d] = l.mesh.dims,
+    p: [number, number][] = []
+  for (const x of [0, w])
+    for (const y of [0, h])
+      for (const z of [-d / 2, d / 2]) {
+        const q = apply(m, x, y, z)
+        if (q[3] <= 1) return null
+        p.push([((q[0] / q[3] + 1) / 2) * c.w, ((q[1] / q[3] + 1) / 2) * c.h])
+      }
+  p.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const half = (s: [number, number][]) => {
+    const o: [number, number][] = []
+    for (const q of s) {
+      while (
+        o.length > 1 &&
+        (o.at(-1)![0] - o.at(-2)![0]) * (q[1] - o.at(-2)![1]) - (o.at(-1)![1] - o.at(-2)![1]) * (q[0] - o.at(-2)![0]) <= 0
+      )
+        o.pop()
+      o.push(q)
+    }
+    return o.slice(0, -1)
+  }
+  return [...half(p), ...half([...p].reverse())]
+}
 /** Video sizes are kept to multiples of four pixels. */
 export const four = (x: number) => Math.max(4, Math.round(x / 4) * 4)
 const RASTER_TYPES = new Set(['text', 'shape'])
@@ -153,6 +220,8 @@ export class Renderer {
   private o!: FrameOpts
   private p!: Project
   missing = new Set<string>()
+  private solids = new Map<string, { s: Solid; geo: Geo; tex: Tex[]; used: number }>()
+  private models = new Map<string, Promise<Geo>>()
   constructor(
     public canvas: OffscreenCanvas | HTMLCanvasElement,
     maxDim = 1920,
@@ -235,6 +304,13 @@ export class Renderer {
     this.frames.clear()
     this.fp.trim(mark + 1)
     g.gc()
+    for (const [k, v] of this.solids)
+      if (v.used < g.tick - 300) {
+        g.dropSolid(v.s)
+        v.tex.forEach(t => g.del(t))
+        this.solids.delete(k)
+        this.models.delete(k)
+      }
     if (this.rasters.size > 60)
       for (const [k, v] of this.rasters)
         if (v.used < g.tick - 200) {
@@ -296,6 +372,44 @@ export class Renderer {
             run:
               a.kind === 'image' ? () => this.fp.image(a) : () => this.fp.video(a, this.srcT(l, i.t, a.dur), l.interp, path + '/' + l.id),
           })
+        } else if (l.mesh) {
+          const m = l.mesh
+          for (const id of new Set(Object.values(m.pics ?? {}))) {
+            const a = this.p.assets[id]
+            if (!a || !available(a)) {
+              if (a && !isSpot(a)) this.missing.add(id)
+              continue
+            }
+            // a video on a side starts over when it ends
+            const at = a.dur > 0 ? Math.max(0, i.t - l.start) % a.dur : 0
+            out.set(`${key}#${id}`, {
+              key: `${key}#${id}`,
+              run: a.kind === 'image' ? () => this.fp.image(a) : () => this.fp.video(a, at, 'none', `${path}/${l.id}#${id}`),
+            })
+          }
+          const f = m.file ? this.p.assets[m.file] : undefined
+          if (f && !available(f)) this.missing.add(f.id)
+          else if (f && !this.solids.has('file:' + f.id))
+            out.set('file:' + f.id, {
+              key: 'file:' + f.id,
+              run: async () => {
+                let g = this.models.get('file:' + f.id)
+                if (!g) {
+                  g = assetBlob(f)
+                    .then(b => readModel(b, f.name))
+                    .then(r => r.geo)
+                  this.models.set('file:' + f.id, g)
+                }
+                const geo = await g
+                this.solids.set('file:' + f.id, {
+                  s: this.g.solid(geo.v),
+                  geo,
+                  tex: (geo.pics ?? []).map(b => this.g.upload(b, b.width, b.height)),
+                  used: this.g.tick,
+                })
+                return null
+              },
+            })
         } else if (l.comp) {
           const k = this.p.comps[l.comp]
           if (k) this.collect(k, Math.min(this.srcT(l, i.t, k.dur), k.dur - 1e-4), key, out, depth + 1)
@@ -328,10 +442,180 @@ export class Renderer {
           .sort((a, b) => z.get(b.l.id)! - z.get(a.l.id)! || a.k - b.k)
           .map(x => x.l)
       }
-      for (const l of run) A = this.layer(c, l, t, A, path, depth)
+      // solids, and the flat layers between them, are in one space: what's nearer hides what's behind it
+      for (let k = 0; k < run.length;) {
+        let n = k
+        while (n < run.length && this.joins(c, run[n], t)) n++
+        if (n > k && run.slice(k, n).some(l => l.type === 'mesh')) {
+          A = this.space(c, run.slice(k, n), t, A, path, depth)
+          k = n
+        } else A = this.layer(c, run[k++], t, A, path, depth)
+      }
       i = j
     }
     return A
+  }
+
+  /** Whether a layer can share a 3D scene with others. Ones that mix with what's behind them are laid on top instead. */
+  private joins(c: Comp, l: Layer, t: number) {
+    if (!l.threeD || l.matte || l.blend !== 'normal' || l.type === 'adjust') return false
+    return l.type !== 'mesh' || (!this.fxOf(l).length && !l.masks.length && this.dof(c, l, t) < 0.5)
+  }
+  private space(c: Comp, ls: Layer[], t: number, A: RT, path: string, depth: number): RT {
+    const g = this.g,
+      sh = c.shutter / 360 / c.fps,
+      far =
+        this.o.samples > 1 && g.hdrOk
+          ? Math.max(
+              0,
+              ...ls
+                .filter(l => l.motionBlur)
+                .map(l => {
+                  const [w, h] = layerSize(this.p, c, l)
+                  return this.moves(c, l, t, sh, { w, h } as Src)
+                }),
+            )
+          : 0,
+      N = !far ? 1 : Math.min(this.o.samples, Math.max(4, Math.ceil(far * 0.8) + 2)),
+      flat = ls.flatMap(l =>
+        l.type === 'mesh'
+          ? [{ l, t, a: 1, src: null as Src | null }]
+          : this.instances(l, t).map(i => ({ l, ...i, src: this.source(c, l, i.t, path, depth) })),
+      ),
+      acc = N > 1 ? g.rt(A.w, A.h, true, true) : null
+    let out = A
+    for (let i = 0; i < N; i++) {
+      const off = N > 1 ? ((i + 0.5) / N - 0.5) * sh : 0,
+        ready = flat.map(x => {
+          if (!x.src) return null
+          const tt = x.t + (x.l.motionBlur ? off : 0),
+            m = layerMVP(c, x.l, tt)
+          return { m, F: this.effects(c, x.l, x.src, tt, this.disp(c, m, x.src), this.dof(c, x.l, x.t)) }
+        }),
+        d = g.deep(A.w, A.h)
+      g.quad(DRAW, { tex: A, mvp: FULL, rect: [0, 0, 1, 1], edge: 1, op: 1 }, d, 'over')
+      g.depth(true)
+      flat.forEach((x, k) => {
+        if (x.l.type === 'mesh') return this.solid(c, x.l, x.t, x.l.motionBlur ? off : 0, d, path)
+        const r = ready[k]
+        if (!r) return
+        const op = Math.max(0, Math.min(1, num(x.l.p.opacity, x.t - x.l.start, 100) / 100)) * x.a,
+          [ex, ey] = r.F.ext
+        if (op > 0)
+          g.quad(
+            CUT,
+            {
+              tex: r.F.tex,
+              mvp: mul(r.m, scaling(x.src!.w, x.src!.h)),
+              rect: [0.5 - ex / 2, 0.5 - ey / 2, 0.5 + ex / 2, 0.5 + ey / 2],
+              edge: r.F.edge,
+              op,
+            },
+            d,
+            'over',
+          )
+      })
+      g.depth(false)
+      for (const r of ready) g.free(r?.F.own)
+      const n = g.rt(A.w, A.h)
+      g.flat(d, n)
+      if (acc) {
+        g.quad(DRAW, { tex: n, mvp: FULL, rect: [0, 0, 1, 1], edge: 1, op: 1 / N }, acc, 'add')
+        g.free(n)
+      } else out = n
+    }
+    for (const x of flat) g.free(x.src?.own)
+    if (acc) {
+      out = g.rt(A.w, A.h)
+      g.pass(COPY, { tex: acc }, out)
+      g.free(acc)
+    }
+    g.free(A)
+    return out
+  }
+  /** Draws a solid where the camera sees it. Needs a target that knows depth. */
+  private solid(c: Comp, l: Layer, t: number, off: number, to: { f: WebGLFramebuffer; w: number; h: number }, path: string) {
+    const g = this.g,
+      m = l.mesh!,
+      lt = t - l.start,
+      op = Math.max(0, Math.min(1, num(l.p.opacity, lt, 100) / 100)),
+      key = m.file ? 'file:' + m.file : JSON.stringify([m.kind, m.dims, m.paths])
+    if (op <= 0) return
+    let e = this.solids.get(key)
+    if (!e) {
+      if (m.file) return
+      const geo = solid(m)
+      e = { s: g.solid(geo.v), geo, tex: [], used: g.tick }
+      this.solids.set(key, e)
+    }
+    e.used = g.tick
+    const cam = cameraAt(c, t + off),
+      w = mul(worldMatrix(c, l.id, t + off), translate(m.dims[0] / 2, m.dims[1] / 2, 0)),
+      v = cam.view,
+      fill = vec(l.p.fill, lt, [1, 1, 1]),
+      base = {
+        mvp: mul(cam.vp, w),
+        mv: mul(v, w),
+        size: m.file ? m.dims : [1, 1, 1],
+        sun: [0, 1, 2].map(i => v[i] * SUN[0] + v[4 + i] * SUN[1] + v[8 + i] * SUN[2]),
+        op,
+        shade: num(l.p.shade, lt, 60) / 100,
+        shine: num(l.p.shine, lt, 20) / 100,
+      }
+    for (const p of e.geo.parts) {
+      const id = picOf(m, p.slot),
+        a = id ? this.p.assets[id] : undefined,
+        f = id ? this.frames.get(`${path}/${l.id}@${t.toFixed(5)}#${id}`) : undefined
+      let tex: Tex | undefined = f?.tex,
+        own: RT | null = null,
+        fit = [1, 1]
+      if (!tex && a) {
+        g.depth(false)
+        tex = own = this.stand(a)
+        g.depth(true)
+      }
+      if (tex && p.ratio) {
+        const r = p.ratio / (f ? f.w / f.h : a!.w / Math.max(1, a!.h) || 1)
+        fit = r > 1 ? [1, 1 / r] : [r, 1]
+      }
+      if (!tex && p.pic !== undefined) tex = e.tex[p.pic]
+      const tint = p.color && !a ? fill.slice(0, 3).map((x, i) => x * p.color![i]) : fill.slice(0, 3)
+      // without a picture `tex` still has to point at something that isn't being drawn on
+      g.tris(SOLID, { ...base, fill: tint, fit, has: !!tex, ...(tex ? { tex } : {}) }, e.s, p.from, p.n, to)
+      g.free(own)
+    }
+  }
+  /** What's shown for a clip that isn't here: a soft color for a spot that waits for one, stripes for a lost file. */
+  private stand(a: Asset): RT {
+    const g = this.g
+    if (isSpot(a)) {
+      const r = g.rt(32, 32),
+        n = Object.keys(this.p.assets).indexOf(a.id) % 5
+      g.pass(
+        `uniform vec3 a,b; void main(){ o=vec4(mix(a,b,uv.x*.4+uv.y*.6),1.); }`,
+        {
+          a: [
+            [0.2, 0.24, 0.36],
+            [0.33, 0.2, 0.33],
+            [0.16, 0.3, 0.32],
+            [0.36, 0.25, 0.18],
+            [0.24, 0.2, 0.4],
+          ][n],
+          b: [
+            [0.09, 0.1, 0.16],
+            [0.13, 0.08, 0.14],
+            [0.06, 0.12, 0.13],
+            [0.15, 0.1, 0.07],
+            [0.1, 0.08, 0.17],
+          ][n],
+        },
+        r,
+      )
+      return r
+    }
+    const r = g.rt(16, 16)
+    g.pass(`void main(){ float k=step(.5,fract((uv.x+uv.y)*4.)); o=vec4(mix(vec3(.16,.05,.08),vec3(.42,.1,.16),k),1.); }`, {}, r)
+    return r
   }
 
   private source(c: Comp, l: Layer, t: number, path: string, depth: number): Src | null {
@@ -342,35 +626,18 @@ export class Renderer {
     if (l.asset) {
       const f = this.frames.get(key)
       if (f) return { tex: f.tex, w, h, own: null }
-      const spot = this.p.assets[l.asset]
-      if (spot && isSpot(spot)) {
-        const r = g.rt(32, 32),
-          n = Object.keys(this.p.assets).indexOf(l.asset) % 5
-        g.pass(
-          `uniform vec3 a,b; void main(){ o=vec4(mix(a,b,uv.x*.4+uv.y*.6),1.); }`,
-          {
-            a: [
-              [0.2, 0.24, 0.36],
-              [0.33, 0.2, 0.33],
-              [0.16, 0.3, 0.32],
-              [0.36, 0.25, 0.18],
-              [0.24, 0.2, 0.4],
-            ][n],
-            b: [
-              [0.09, 0.1, 0.16],
-              [0.13, 0.08, 0.14],
-              [0.06, 0.12, 0.13],
-              [0.15, 0.1, 0.07],
-              [0.1, 0.08, 0.17],
-            ][n],
-          },
-          r,
-        )
-        return { tex: r, w, h, own: r }
-      } // waiting for someone's clip
-      const r = g.rt(16, 16) // offline media placeholder
-      g.pass(`void main(){ float k=step(.5,fract((uv.x+uv.y)*4.)); o=vec4(mix(vec3(.16,.05,.08),vec3(.42,.1,.16),k),1.); }`, {}, r)
+      const a = this.p.assets[l.asset],
+        r = a ? this.stand(a) : g.rt(16, 16, false, true)
       return { tex: r, w, h, own: r }
+    }
+    if (l.mesh) {
+      const d = g.deep(c.w * s, c.h * s),
+        r = g.rt(c.w * s, c.h * s)
+      g.depth(true)
+      this.solid(c, { ...l, p: { ...l.p, opacity: { v: 100 } } }, t, 0, d, path)
+      g.depth(false)
+      g.flat(d, r)
+      return { tex: r, w: c.w, h: c.h, own: r }
     }
     if (l.comp) {
       const k = this.p.comps[l.comp]
@@ -470,6 +737,7 @@ export class Renderer {
     }
     const sh = c.shutter / 360 / c.fps
     let T: RT | null = null
+    const solidly = l.type === 'mesh' // drawn as the whole picture already
     const direct = l.blend === 'normal' && !mt
     if (!direct) T = g.rt(A.w, A.h, false, true)
     for (const it of inst) {
@@ -477,7 +745,7 @@ export class Renderer {
       if (!src) continue
       const op = Math.max(0, Math.min(1, num(l.p.opacity, it.t - l.start, 100) / 100)) * it.a
       if (op > 0) {
-        const far = l.motionBlur && this.o.samples > 1 ? this.moves(c, l, it.t, sh, src) : 0
+        const far = l.motionBlur && this.o.samples > 1 && !solidly ? this.moves(c, l, it.t, sh, src) : 0
         // a short move looks the same with fewer in-between pictures
         const N = !far ? 1 : Math.min(this.o.samples, Math.max(4, Math.ceil(far * 0.8) + 2))
         const fxMove = N > 1 && this.fxOf(l).some(e => FX[e.type]?.moves || Object.values(e.p).some(animated))
@@ -486,10 +754,10 @@ export class Renderer {
         const acc = N > 1 ? g.rt(A.w, A.h, true, true) : null
         for (let i = 0; i < N; i++) {
           const tt = N > 1 ? it.t + ((i + 0.5) / N - 0.5) * sh : it.t
-          const m = layerMVP(c, l, tt)
+          const m = solidly ? ortho(c.w, c.h) : layerMVP(c, l, tt)
           if (!F || fxMove) {
             if (F) g.free(F.own)
-            F = this.effects(c, l, src, tt, this.disp(c, m, src), this.dof(c, l, it.t, src))
+            F = this.effects(c, l, src, tt, this.disp(c, m, src), this.dof(c, l, it.t))
           }
           const [ex, ey] = F.ext,
             rect = [0.5 - ex / 2, 0.5 - ey / 2, 0.5 + ex / 2, 0.5 + ey / 2]
@@ -595,15 +863,17 @@ export class Renderer {
     if (!o || !x || !y) return this.o.scale
     return (Math.max(Math.hypot(x[0] - o[0], x[1] - o[1]), Math.hypot(y[0] - o[0], y[1] - o[1])) / 10) * this.o.scale
   }
-  private dof(c: Comp, l: Layer, t: number, src: Src) {
+  private dof(c: Comp, l: Layer, t: number) {
     if (!l.threeD) return 0
     const cam = cameraAt(c, t)
     if (cam.ap <= 0) return 0
-    const z = apply(mul(cam.view, worldMatrix(c, l.id, t)), src.w / 2, src.h / 2)[2]
+    const [w, h] = layerSize(this.p, c, l),
+      z = apply(mul(cam.view, worldMatrix(c, l.id, t)), w / 2, h / 2)[2]
     return z > 1 ? Math.min(200, (cam.ap * Math.abs(z - cam.focus)) / z) : 0
   }
   forget(asset: string) {
     this.fp.flush(asset)
+    this.models.delete('file:' + asset)
   }
   dispose() {
     this.fp.dispose()

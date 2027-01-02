@@ -1,3 +1,4 @@
+import { assetsOf } from '../core/mesh'
 import { plusIn } from '../plus/gate'
 import { create } from 'zustand'
 import { soundId } from '../sounds/id'
@@ -403,7 +404,7 @@ export async function fillSlot(slot: string, f: File, again?: string, sound?: st
     throw new Error(s0.kind === 'audio' ? 'Pick a song or a video with sound.' : 'Pick a video or a photo.')
   }
   edit('Fill slot', p => {
-    for (const c of Object.values(p.comps)) for (const l of c.layers) if (l.asset === slot) refit(l, s0, a)
+    for (const c of Object.values(p.comps)) for (const l of c.layers) if (assetsOf(l).includes(slot)) refit(l, s0, a)
     delete p.assets[slot]
     if (sound) Object.assign(p.assets[a.id], { sound, name: a.name.replace(/\.[^.]+$/, '') })
   })
